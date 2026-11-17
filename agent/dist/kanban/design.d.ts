@@ -132,6 +132,7 @@ export interface DesignResult {
 export interface DesignDeps {
     chat: (req: ChatRequest) => Promise<{
         content: string;
+        reasoning?: string;
     }>;
     search: (q: string) => Promise<{
         hits: Hit[];
@@ -168,8 +169,12 @@ export declare function fileToText(path: string): Promise<string>;
 export declare function readDesign(src: string, extract?: (url: string, max: number, saveDir?: string) => Promise<string>, cwd?: string, saveDir?: string): Promise<DesignSource>;
 /** Split by headings into chunks of at most maxChars, keeping each chunk's heading path; text without headings is split by paragraphs. */
 export declare function chunkDesign(md: string, maxChars: number): Chunk[];
+declare function askJson<T = any>(deps: DesignDeps, user: string, maxTokens: number, signal?: AbortSignal): Promise<T>;
 export declare function outlineChunk(deps: DesignDeps, title: string, c: Chunk, total: number, signal?: AbortSignal): Promise<ChunkNotes>;
 export declare function makeOverview(deps: DesignDeps, title: string, notes: ChunkNotes[], budget: number, signal?: AbortSignal): Promise<Overview>;
+/** The questions a design lists itself (list items under a heading such as "Open questions" or "Research questions"):
+ * researched first, word for word, before any the model plans. The search query is the question without its question words. */
+export declare function specQuestions(markdown: string, max?: number): Question[];
 export declare function planQuestions(deps: DesignDeps, ov: Overview, notes: ChunkNotes[], max: number, signal?: AbortSignal): Promise<Question[]>;
 /** Choose which search hits to read: official documentation first, never video or social sites, at most `n`. PDFs are picked separately. */
 export declare function pickPages(hits: Hit[], n: number, extraOfficial?: string[]): Hit[];
@@ -244,3 +249,7 @@ export declare function runningDesignJob(): DesignJob | null;
 export declare const DESIGN_WAIT = "Do NOT wait for it, poll it, sleep, make another board, create tickets, read the documents yourself or write any code: the run builds the whole board on its own and takes from several minutes to an hour. End your turn now: tell the user the run has started, that they can follow it in Kanban (board menu \u203A New board from a design document) or ask you for its status, and that the draft board will wait for their review.";
 export declare function stopDesignJob(id?: string): boolean;
 export declare function describeJob(j: DesignJob | null): string;
+export declare const __test: {
+    askJson: typeof askJson;
+};
+export {};

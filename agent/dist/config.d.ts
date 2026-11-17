@@ -66,6 +66,8 @@ export declare const DEFAULT_CONFIG: {
         docker_image: string;
         ssh_host: string;
         cwd: string;
+        sandbox_write: string[];
+        sandbox_network: boolean;
     };
     approvals: {
         mode: string;
@@ -100,6 +102,7 @@ export declare const DEFAULT_CONFIG: {
     };
     web: {
         search_provider: string;
+        extract_with: "fetch" | "browser";
         searxng_url: string;
         brave_api_key_env: string;
         tavily_api_key_env: string;

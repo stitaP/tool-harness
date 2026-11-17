@@ -48,7 +48,7 @@ export interface DesignResult { board: { id: string; name: string }; epics: numb
 
 /** What the pipeline needs from the outside world; tests pass fakes. */
 export interface DesignDeps {
-  chat: (req: ChatRequest) => Promise<{ content: string }>;
+  chat: (req: ChatRequest) => Promise<{ content: string; reasoning?: string }>;
   search: (q: string) => Promise<{ hits: Hit[]; source: string; errors: string[] }>;
   /** a page or document as text; PDFs are downloaded into saveDir (when given) and converted */
   extract: (url: string, maxChars: number, saveDir?: string) => Promise<string>;
@@ -180,10 +180,14 @@ const SYS = "You are a senior engineer turning a design document into a build pl
 
 async function askJson<T = any>(deps: DesignDeps, user: string, maxTokens: number, signal?: AbortSignal): Promise<T> {
   let last = "";
+  let budget = maxTokens;
   for (let attempt = 0; attempt < 2; attempt++) {
     if (signal?.aborted) throw new Error("design run stopped");
-    const r = await deps.chat({ messages: [{ role: "system", content: SYS }, { role: "user", content: attempt ? `${user}\n\nYour previous reply was not valid JSON. Reply with the JSON object only.` : user }] as any, maxTokens, temperature: 0.2, json: true, stream: false, tier: "strong", signal });
+    const r = await deps.chat({ messages: [{ role: "system", content: SYS }, { role: "user", content: attempt ? `${user}\n\nYour previous reply was not valid JSON. Reply with the JSON object only.` : user }] as any, maxTokens: budget, temperature: 0.2, json: true, stream: false, tier: "strong", signal });
     last = r.content ?? "";
+    // A reasoning model (Flint, Qwen3 thinking…) spends tokens on its reasoning before the JSON: when the cap ran out with
+    // reasoning and no answer, the retry gets room for both instead of the same cap again
+    if (!last.trim() && (r.reasoning ?? "").trim() && attempt === 0) { budget = maxTokens + Math.max(4000, maxTokens); continue; }
     try { const j = repairJson(last); if (j && typeof j === "object") return j as T; } catch { /* retry */ }
   }
   throw new Error(`the model did not return JSON (reply started: ${cut(last.replace(/\s+/g, " "), 160)})`);
@@ -217,13 +221,17 @@ function digest(notes: ChunkNotes[], budget: number): string {
 
 export async function makeOverview(deps: DesignDeps, title: string, notes: ChunkNotes[], budget: number, signal?: AbortSignal): Promise<Overview> {
   const tech = uniq(notes.flatMap((n) => n.technologies)).slice(0, 40);
-  const j = await askJson(deps, [
+  let j: any = {};
+  for (let attempt = 0; attempt < 2; attempt++) {
+  j = await askJson(deps, [
     `Design document: "${title}". Below is a digest of every part ([n] = part number).`,
     "Plan the BUILD. Group the work into 2-10 epics in a sensible build order (foundations first). Each epic lists the part numbers it draws on.",
-    "Only plan what the document asks to be built; background, market or history parts belong to no epic.",
+    "Only plan what the document asks to be built; background, market or history parts belong to no epic." + (attempt ? " Pages, articles or content the document asks to be written ARE part of the build: a content website's pages are epics." : ""),
     'JSON shape: {"title": "short project name", "summary": "one paragraph: what is being built and for whom", "stack": ["languages, frameworks, tools the build uses"], "test_strategy": "how work is checked in this project: test runner, commands, simulators", "epics": [{"id": "E1", "title": "…", "goal": "outcome in one sentence", "sections": [0, 3]}]}',
     "", `TECHNOLOGIES NAMED: ${tech.join(", ") || "(none)"}`, "", "DIGEST:", digest(notes, budget),
   ].join("\n"), 2000, signal);
+    if (Array.isArray(j.epics) && j.epics.length) break;   // none: once more (a sampled model can return none on one try and 7 on the next, measured)
+  }
   const epics = (Array.isArray(j.epics) ? j.epics : []).slice(0, 12).map((e: any, i: number) => ({
     id: String(e?.id ?? `E${i + 1}`).trim() || `E${i + 1}`, title: cut(String(e?.title ?? `Epic ${i + 1}`).trim(), 90), goal: cut(String(e?.goal ?? "").trim(), 300),
     sections: (Array.isArray(e?.sections) ? e.sections : []).map(Number).filter((n: number) => Number.isInteger(n) && n >= 0 && n < notes.length),
@@ -236,6 +244,30 @@ export async function makeOverview(deps: DesignDeps, title: string, notes: Chunk
 }
 
 // ── 3. research ───────────────────────────────────────────────────
+/** The questions a design lists itself (list items under a heading such as "Open questions" or "Research questions"):
+ * researched first, word for word, before any the model plans. The search query is the question without its question words. */
+export function specQuestions(markdown: string, max = 20): Question[] {
+  const out: Question[] = [];
+  const lines = markdown.split(/\r?\n/);
+  let level = 0;
+  for (const line of lines) {
+    const h = /^(#{1,6})\s+(.*)$/.exec(line);
+    if (h) {
+      if (level && h[1].length <= level) level = 0;
+      if (/\b(open|research)\s+questions?\b|\bquestions?\s+to\s+(research|answer)\b/i.test(h[2])) level = h[1].length;
+      continue;
+    }
+    if (!level) continue;
+    const m = /^\s*(?:\d+[.)]|[-*+])\s+(.+)$/.exec(line);
+    if (!m) continue;
+    const q = m[1].trim();
+    const query = q.replace(/[?()]/g, " ").replace(/\b(what|which|how|when|where|why|who|is|are|does|do|did|the|a|an|and|of|in|for|to|has|have|there|since|with)\b/gi, " ").replace(/\s+/g, " ").trim();
+    out.push({ q: cut(q, 240), why: "listed in the design's open questions", query: cut(query || q, 120) });
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
 export async function planQuestions(deps: DesignDeps, ov: Overview, notes: ChunkNotes[], max: number, signal?: AbortSignal): Promise<Question[]> {
   if (max <= 0) return [];
   const unknowns = uniq(notes.flatMap((n) => n.unknowns)).slice(0, 30);
@@ -719,7 +751,10 @@ export async function designToBoard(rt: Runtime, o: DesignOptions, deps: DesignD
       findings.push(...await readCited(deps, ov, cited, sig, dir).catch(soft("research", "Cited sources skipped", [] as Finding[])));
     }
     stop();
-    const qs = await planQuestions(deps, ov, notes, max, sig).catch(soft("research", "Could not plan research questions", [] as Question[]));
+    const own = specQuestions(src.markdown, max);
+    if (own.length) say("research", `${own.length} question(s) listed in the design are researched first`);
+    const planned = own.length >= max ? [] : await planQuestions(deps, ov, notes, max - own.length, sig).catch(soft("research", "Could not plan research questions", [] as Question[]));
+    const qs = [...own, ...planned].slice(0, max);
     const ro: ResearchOpts = { pagesPer: cfg.pages_per_question ?? 2, pdfsPer: cfg.pdfs_per_question ?? 1, rounds: cfg.research_rounds ?? 2, budget, saveDir: dir };
     for (const [i, q] of qs.entries()) {
       stop();
@@ -882,3 +917,4 @@ export function describeJob(j: DesignJob | null): string {
   if (j.result) return `${head}\nBoard "${j.result.board.name}" (draft): ${j.result.stories} stories in ${j.result.epics} main features, ${j.result.findings} research findings, ${j.result.pdfs?.length ?? 0} PDF(s), ${j.result.priorArt?.length ?? 0} repo(s) judged; ${j.result.flagged ?? 0} story(ies) flagged for review.\nReport: ${j.result.report}\n${j.result.gaps.length ? `Review found ${j.result.gaps.length} gap(s): ${j.result.gaps.slice(0, 5).join("; ")}\n` : ""}Next: review the tickets (kanban show <KEY>, edit with kanban update), then kanban action=approve board="${j.result.board.name}".\n${last}`;
   return `${head}${j.error ? `\nError: ${j.error}` : ""}\n${last}${j.status === "running" ? `\n\nSTILL RUNNING. ${DESIGN_WAIT}` : ""}`;
 }
+export const __test = { askJson };

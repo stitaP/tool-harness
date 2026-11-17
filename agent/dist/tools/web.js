@@ -98,7 +98,11 @@ async function wikipedia(rt, q, n, signal) {
     const j = await res.json();
     return (j?.[1] ?? []).map((title, i) => ({ title, url: j[3]?.[i] ?? "", snippet: j[2]?.[i] ?? "" })).filter((h) => h.url);
 }
-const PROVIDERS = { duckduckgo: ddg, searxng: searx, brave, tavily };
+async function viaBrowser(rt, q, n) {
+    const { browserSearch } = await import("./sandbrowser.js");
+    return browserSearch(rt, q, n);
+}
+const PROVIDERS = { duckduckgo: ddg, searxng: searx, brave, tavily, browser: viaBrowser };
 /**
  * Search for unattended work (design research): the configured provider first; when it fails or finds nothing,
  * wait a moment and try DuckDuckGo lite, then Wikipedia. Returns the hits and which source answered.
@@ -144,6 +148,16 @@ export const webSearchTool = {
     },
 };
 export async function extractUrl(rt, url, maxChars, signal) {
+    if (rt.cfg.data.web.extract_with === "browser" && !/\.pdf(\?|#|$)/i.test(url)) { // rendered in the sandboxed browser; plain HTTP if it fails
+        try {
+            const { browserExtract } = await import("./sandbrowser.js");
+            return await browserExtract(rt, url, maxChars);
+        }
+        catch (e) {
+            if (signal?.aborted)
+                throw e;
+        }
+    }
     const res = await guardedFetch(rt, url, {}, signal);
     if (!res.ok)
         return `${url}\nHTTP ${res.status} ${res.statusText}`;

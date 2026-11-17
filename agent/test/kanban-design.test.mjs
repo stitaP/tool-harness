@@ -338,3 +338,24 @@ test("while a design run is going, a chat cannot build its own plan next to it",
     assert.doesNotMatch(await kanbanTool.handler({ action: "board_new", name: "After" }, ctx), /Refused/);
   } finally { await t.close(); }
 });
+
+test("design askJson: a reasoning reply with no answer is retried with room for the reasoning", async () => {
+  const mod = await import(dist("kanban/design.js"));
+  const caps = [];
+  const deps = {
+    chat: async (req) => { caps.push(req.maxTokens); return caps.length === 1 ? { content: "", reasoning: "thinking…" } : { content: '{"ok": true}' }; },
+  };
+  const ask = mod.__test?.askJson;
+  const j = await ask(deps, "x", 400);
+  assert.deepEqual(j, { ok: true });
+  assert.ok(caps[1] >= 4400, `retry cap ${caps[1]}`);
+});
+
+test("design: questions the design lists under 'Open questions' are taken word for word", async () => {
+  const { specQuestions } = await import(dist("kanban/design.js"));
+  const md = "# Site\n## Pages\n- index.html\n## Open questions (research these)\n1. Which toys hold a GI tag?\n2. What is India's toy market size?\n## Checks\n- tests pass\n";
+  const qs = specQuestions(md);
+  assert.deepEqual(qs.map((q) => q.q), ["Which toys hold a GI tag?", "What is India's toy market size?"]);
+  assert.match(qs[0].query, /toys hold GI tag/);
+  assert.deepEqual(specQuestions("# A\n- x\n## Notes\n- y\n"), []);
+});

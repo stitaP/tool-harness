@@ -9,6 +9,7 @@ from mlx_lm.models.cache import make_prompt_cache
 from mlx_lm.utils import load_model, load_tokenizer
 
 from .engine import EngineConfig, MoEStreamEngine
+from .wing import WingConfig, WingEngine
 
 
 def resolve(model: str) -> Path:
@@ -19,14 +20,23 @@ def resolve(model: str) -> Path:
     return Path(snapshot_download(model, allow_patterns=["*.json", "*.safetensors", "*.py", "*.jinja", "tokenizer*", "*.txt", "*.model"]))
 
 
-def load_streaming(model: str, cfg: EngineConfig | None = None):
-    """Model with only non-expert weights resident (~2 GB for Qwen3-Coder-Next) + streaming engine."""
+def load_streaming(model: str, cfg: EngineConfig | WingConfig | None = None, tokenizer_config: dict | None = None,
+                   return_config: bool = False):
+    """Model with only non-expert weights resident (~2 GB for Qwen3-Coder-Next) + streaming engine.
+
+    A `WingConfig` (default) gives the exact engine with look-ahead prefetch; an `EngineConfig` gives the older
+    approximate engine (cache-aware substitution).
+    """
     path = resolve(model)
     m, config = load_model(path, lazy=True)       # nothing is read from disk yet
-    engine = MoEStreamEngine(m, path, cfg).attach()  # swaps in streaming MoE blocks, preloads the cache
+    cfg = cfg if cfg is not None else WingConfig()
+    if isinstance(cfg, WingConfig):
+        engine = WingEngine(m, path, cfg).attach()    # swaps in streaming SwitchGLUs (only expert slots allocated)
+    else:
+        engine = MoEStreamEngine(m, path, cfg).attach()
     mx.eval(m.parameters())                       # loads the remaining (non-expert) weights only
-    tok = load_tokenizer(path)
-    return m, tok, engine
+    tok = load_tokenizer(path, tokenizer_config, eos_token_ids=config.get("eos_token_id"))
+    return (m, tok, engine, config) if return_config else (m, tok, engine)
 
 
 def generate(model, tokenizer, engine: MoEStreamEngine, prompt: str, max_tokens: int = 256,

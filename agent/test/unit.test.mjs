@@ -419,3 +419,25 @@ test("file guards: dropped-slash paths, placeholder tests, and chat writes while
   assert.equal(boardOwnsError(mk("web", [], true), "/proj/a.js"), null);
   assert.equal(boardOwnsError(mk("web", open, false), "/proj/a.js"), null);
 });
+
+test("openai provider: a reasoning reply cut off before its answer is retried once with a larger cap", async () => {
+  const { createServer } = await import("node:http");
+  const { OpenAIProvider } = await import(dist("providers/openai.js"));
+  const caps = [];
+  const srv = createServer((req, res) => {
+    let b = ""; req.on("data", (c) => (b += c)); req.on("end", () => {
+      if (req.method !== "POST") { res.statusCode = 404; return res.end(); }   // the provider's /props context probe
+      const j = JSON.parse(b); caps.push(j.max_tokens);
+      const first = caps.length === 1;
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify({ model: "m", choices: [{ finish_reason: first ? "length" : "stop", message: { role: "assistant", content: first ? "" : '{"done": true}', reasoning_content: "thinking…" } }], usage: {} }));
+    });
+  });
+  await new Promise((r) => srv.listen(0, "127.0.0.1", r));
+  try {
+    const p = new OpenAIProvider({ baseUrl: `http://127.0.0.1:${srv.address().port}/v1`, model: "m" });
+    const r = await p.chat({ messages: [{ role: "user", content: "judge" }], maxTokens: 300, stream: false });
+    assert.equal(r.content, '{"done": true}');
+    assert.deepEqual(caps, [300, 2348]);
+  } finally { srv.close(); }
+});

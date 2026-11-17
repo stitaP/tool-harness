@@ -1,11 +1,11 @@
 /**
- * Terminal execution backends: local (bash/zsh/sh or PowerShell/cmd), docker, ssh.
+ * Terminal execution backends: local (bash/zsh/sh or PowerShell/cmd), seatbelt (local inside the macOS sandbox), docker, ssh.
  * Every command runs non-interactively with a timeout; the working directory
  * persists across calls by reading it back after each command.
  */
 import { spawn, execFileSync, type ChildProcess } from "node:child_process";
-import { existsSync, createWriteStream, type WriteStream } from "node:fs";
-import { platform } from "node:os";
+import { existsSync, createWriteStream, realpathSync, type WriteStream } from "node:fs";
+import { platform, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { EventEmitter } from "node:events";
 import { newId, shortId, sha1 } from "../util/misc.js";
@@ -120,6 +120,49 @@ export class LocalBackend implements TerminalBackend {
     return { pid: child.pid, child };
   }
   describe() { return `local (${this.shell.kind}: ${this.shell.exe})`; }
+}
+
+/** macOS Seatbelt profile for SeatbeltBackend: reads allowed except the blocked folders, writes only under `writable`,
+ * network only to this machine unless `network` is true. Paths are resolved (symlinks too: /tmp is /private/tmp). */
+export function seatbeltProfile(writable: string[], blocked: string[], network: boolean): string {
+  const real = (p: string) => { try { return realpathSync(p); } catch { return resolve(p); } };
+  const q = (p: string) => JSON.stringify(real(p));
+  const home = process.env.HOME || "";
+  const exp = (p: string) => (p.startsWith("~/") ? join(home, p.slice(2)) : p);
+  const w = [...new Set([...writable, tmpdir(), "/tmp", "/private/var/folders"].filter(Boolean).map(exp))];
+  return [
+    "(version 1)",
+    "(allow default)",
+    "(deny file-write*)",
+    `(allow file-write* ${w.map((p) => `(subpath ${q(p)})`).join(" ")} (literal "/dev/null") (literal "/dev/zero") (literal "/dev/tty") (regex #"^/dev/fd/") (literal "/dev/stdout") (literal "/dev/stderr"))`,
+    ...(blocked.length ? [`(deny file-read* file-write* ${blocked.map((p) => `(subpath ${q(exp(p))})`).join(" ")})`] : []),
+    ...(network ? [] : ["(deny network-outbound)", '(allow network-outbound (remote ip "localhost:*"))', "(allow network-outbound (remote unix-socket))"]),
+  ].join("\n");
+}
+
+/** The local shell inside macOS's sandbox (`sandbox-exec`, Seatbelt): no Docker needed. Commands may write only in the
+ * working folder (the harness's start folder plus `terminal.sandbox_write`) and temp folders, cannot read the blocked paths,
+ * and reach only this machine unless `terminal.sandbox_network` is true. Web search and the browser tools run in the
+ * harness itself, not in the terminal, so research still works. */
+export class SeatbeltBackend implements TerminalBackend {
+  readonly name = "seatbelt";
+  readonly shell: ShellSpec;
+  private profile: string;
+  constructor(shellPref: string, private writable: string[], blocked: string[], private network: boolean) {
+    if (platform() !== "darwin" || !existsSync("/usr/bin/sandbox-exec")) throw new Error("terminal.backend seatbelt needs macOS (/usr/bin/sandbox-exec)");
+    this.shell = detectShell(shellPref);
+    if (this.shell.kind !== "posix") this.shell = detectShell("/bin/zsh");
+    this.profile = seatbeltProfile(writable, blocked, network);
+  }
+  exec(cmd: string, opts: ExecOptions) {
+    const cwd = existsSync(opts.cwd) ? opts.cwd : process.cwd();
+    return runChild("/usr/bin/sandbox-exec", ["-p", this.profile, this.shell.exe, ...this.shell.args(wrapForCwd(cmd, "posix"))], { ...opts, cwd }, "posix");
+  }
+  spawnBackground(cmd: string, cwd: string): BackgroundHandle {
+    const child = spawn("/usr/bin/sandbox-exec", ["-p", this.profile, this.shell.exe, ...this.shell.args(cmd)], { cwd, env: { ...childEnv(), ...NONINTERACTIVE_ENV }, stdio: ["pipe", "pipe", "pipe"], detached: true });
+    return { pid: child.pid, child };
+  }
+  describe() { return `seatbelt (macOS sandbox; writes: ${this.writable.join(", ")} + temp; network: ${this.network ? "on" : "this machine only"})`; }
 }
 
 export class DockerBackend implements TerminalBackend {

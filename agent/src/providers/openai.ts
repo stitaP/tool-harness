@@ -118,7 +118,21 @@ export class OpenAIProvider implements Provider {
     return this.contextWindow;
   }
 
+  /**
+   * A reasoning model (Flint, Qwen3 thinking, DeepSeek-R1 style) spends output tokens on its reasoning before the answer.
+   * A caller with a small cap (the goal judge asks for 300 tokens) then gets reasoning and no answer (finish_reason length):
+   * that reply is retried once with room for both, so callers need not know which models reason.
+   */
   async chat(req: ChatRequest): Promise<ChatResponse> {
+    const r = await this.chatOnce(req);
+    const cap = req.maxTokens;
+    if (cap && r.finishReason === "length" && !r.content.trim() && !r.toolCalls.length && (r.reasoning ?? "").trim() && !req.signal?.aborted) {
+      return this.chatOnce({ ...req, maxTokens: cap + Math.max(2048, cap) });
+    }
+    return r;
+  }
+
+  private async chatOnce(req: ChatRequest): Promise<ChatResponse> {
     void this.detectContext();   // the server may have restarted with another size
     const stream = req.stream !== false;
     const body: any = {

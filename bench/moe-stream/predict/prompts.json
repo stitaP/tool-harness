@@ -1,0 +1,282 @@
+[
+ {
+  "name": "a01_casual_chat",
+  "kind": "chat",
+  "messages": [
+   {
+    "role": "user",
+    "content": "Hey! I've had a genuinely weird afternoon. I went to the corner shop for milk and came home with a tub of ice cream, a bag of flour, and no milk. How does that even happen? Tell me your theory."
+   }
+  ],
+  "source": "tokenwing-tools/testing/prompts"
+ },
+ {
+  "name": "a02_technical_explain",
+  "kind": "explain",
+  "messages": [
+   {
+    "role": "user",
+    "content": "Explain how a mixture-of-experts transformer layer decides which experts to use for a token, in the grouped-routing style used by models like Mixtral and Ling. Start from the router linear layer and go step by step, mentioning the sigmoid scoring and the expert bias. Assume I know what a matmul is but not how the routing is implemented."
+   }
+  ],
+  "source": "tokenwing-tools/testing/prompts"
+ },
+ {
+  "name": "a03_python_code",
+  "kind": "code",
+  "messages": [
+   {
+    "role": "user",
+    "content": "Write a Python function `dijkstra(graph, source)` where graph is a dict mapping nodes to lists of (neighbour, weight) tuples. Use a heap, handle negative weights by raising a ValueError, and add a type-annotated version using `heapq` and `collections`. Add a docstring with a doctest example."
+   }
+  ],
+  "source": "tokenwing-tools/testing/prompts"
+ },
+ {
+  "name": "a04_cpp_code",
+  "kind": "code",
+  "messages": [
+   {
+    "role": "user",
+    "content": "Write a modern C++20 function that reads a directory recursively and returns a map from file extension to total size in bytes. Use <filesystem>, structured bindings and `std::ranges`. Skip files larger than 100 MiB and say why in a comment."
+   }
+  ],
+  "source": "tokenwing-tools/testing/prompts"
+ },
+ {
+  "name": "a05_math_word_problem",
+  "kind": "math",
+  "messages": [
+   {
+    "role": "user",
+    "content": "A train leaves station A at 60 km/h. Two hours later a second train leaves the same station on the same track travelling at 90 km/h. If the second train catches the first, how far from station A does that happen? Show your reasoning step by step."
+   }
+  ],
+  "source": "tokenwing-tools/testing/prompts"
+ },
+ {
+  "name": "a06_story",
+  "kind": "story",
+  "messages": [
+   {
+    "role": "user",
+    "content": "Write a short story, about 600 words, about a lighthouse keeper on a remote island who starts receiving letters addressed to nobody at that address. Keep the tone quiet and slightly unsettling, and end without explaining the mystery."
+   }
+  ],
+  "source": "tokenwing-tools/testing/prompts"
+ },
+ {
+  "name": "a07_bullet_list",
+  "kind": "list",
+  "messages": [
+   {
+    "role": "user",
+    "content": "Give me a bulleted list of practical things to check when a Python web service starts returning intermittent 502 errors under load. Group the bullets under short headings, and put the three most common causes first."
+   }
+  ],
+  "source": "tokenwing-tools/testing/prompts"
+ },
+ {
+  "name": "a08_translation",
+  "kind": "translate",
+  "messages": [
+   {
+    "role": "user",
+    "content": "Translate the following English paragraph into German, then into Japanese. Keep the register formal and do not add commentary.\n\nThe council voted on Tuesday to postpone the decision until the spring, citing a lack of funds and an incomplete environmental assessment. Several members said they would prefer to publish the full assessment before any vote is taken again."
+   }
+  ],
+  "source": "tokenwing-tools/testing/prompts"
+ },
+ {
+  "name": "a09_summarise_article",
+  "kind": "summary",
+  "messages": [
+   {
+    "role": "user",
+    "content": "Summarise the following article in four bullet points, then give a one-sentence takeaway.\n\nThe Amazon rainforest covers roughly 5.5 million square kilometres across nine countries, roughly nine\nper cent of the world's land surface. About 390 billion individual trees grow there, and scientists\nbelieve somewhere between three and four million species live inside the region -- around a quarter of\nall the species on the planet. The trees pump about six billion tonnes of carbon dioxide out of the\natmosphere each year, which is close to ten per cent of the annual global total.\n\nThe river system is just as remarkable. The Amazon discharges roughly 209,000 cubic metres per second\ninto the Atlantic, more than the next seven largest rivers combined, and it carries an estimated\nsix to nine million tonnes of sediment to the ocean every year. That sediment load feeds a plume of\nnutrients in the Atlantic which, in turn, supports an enormous fishery far from shore.\n\nDeforestation remains the main threat. Satellite monitoring recorded roughly 1.5 million hectares of\nprimary forest loss in 2022 alone, the lowest figure in fifteen years but still an area roughly the\nsize of Delaware disappearing every year. Conservation efforts in Brazil, Colombia, Ecuador and Peru\nhave held total loss below the peaks of the early 2000s, but the long-term trend of roads and\nfragmentation continues to raise the odds that the remaining forest is split into fragments too small\nto support the species that depend on it."
+   }
+  ],
+  "source": "tokenwing-tools/testing/prompts"
+ },
+ {
+  "name": "a10_json_output",
+  "kind": "json",
+  "messages": [
+   {
+    "role": "user",
+    "content": "Return a single valid JSON object and nothing else. It must have the keys \"features\" (array of 3 strings), \"confidence\" (number between 0 and 1), and \"labels\" (object mapping each feature string to an integer 0-10). Describe this text: \"The library API is clean, the error messages are unhelpful, and the documentation is out of date.\""
+   }
+  ],
+  "source": "tokenwing-tools/testing/prompts"
+ },
+ {
+  "name": "a11_multi_turn",
+  "kind": "multiturn",
+  "messages": [
+   {
+    "role": "user",
+    "content": "Hi, I'm trying to get better at estimating how long coding tasks take. I always underestimate. Any framework for this?"
+   },
+   {
+    "role": "assistant",
+    "content": "<think></think>A common one is to break a task into pieces you can size separately, then add them up, then multiply by a factor for the parts you can't see yet -- the unknowns, the review round, the debugging. The factor is the part people skip, and it's usually 2x for anything touching unfamiliar code."
+   },
+   {
+    "role": "user",
+    "content": "That factor of 2x feels high. Wouldn't that make you avoid committing to anything?"
+   },
+   {
+    "role": "assistant",
+    "content": "<think></think>It sounds like it, but in practice it makes you *commit* honestly. The failure mode isn't a wrong estimate, it's a quote you can't walk back. If you need to promise a date, promise the pessimistic one and treat the difference as slack."
+   },
+   {
+    "role": "user",
+    "content": "How do you actually track this? Do you write tasks down?"
+   }
+  ],
+  "source": "tokenwing-tools/testing/prompts"
+ },
+ {
+  "name": "a12_other_language",
+  "kind": "otherlang",
+  "messages": [
+   {
+    "role": "user",
+    "content": "¿Puedes explicarme de forma sencilla la diferencia entre un modelo de lenguaje y un modelo de visión-lenguaje? Usa ejemplos cotidianos y evita la jerga técnica."
+   }
+  ],
+  "source": "tokenwing-tools/testing/prompts"
+ },
+ {
+  "name": "b01_chat",
+  "kind": "chat",
+  "messages": [
+   {
+    "role": "user",
+    "content": "My neighbour keeps parking across my driveway. I don't want a feud. How do I bring it up without making things awkward?"
+   }
+  ],
+  "source": "written for this test"
+ },
+ {
+  "name": "b02_explain",
+  "kind": "explain",
+  "messages": [
+   {
+    "role": "user",
+    "content": "Explain how public-key cryptography lets two strangers agree on a secret over an open network. Use an analogy first, then the real math idea."
+   }
+  ],
+  "source": "written for this test"
+ },
+ {
+  "name": "b03_code",
+  "kind": "code",
+  "messages": [
+   {
+    "role": "user",
+    "content": "Write a JavaScript function that groups an array of objects by a key and returns a Map, then show a usage example and its output."
+   }
+  ],
+  "source": "written for this test"
+ },
+ {
+  "name": "b04_code",
+  "kind": "code",
+  "messages": [
+   {
+    "role": "user",
+    "content": "Write a SQL query that finds, for each department, the employee with the highest salary, and explain how window functions make it simpler."
+   }
+  ],
+  "source": "written for this test"
+ },
+ {
+  "name": "b05_math",
+  "kind": "math",
+  "messages": [
+   {
+    "role": "user",
+    "content": "A rectangle's length is 3 cm more than twice its width, and its area is 65 square cm. Find its dimensions. Show each step."
+   }
+  ],
+  "source": "written for this test"
+ },
+ {
+  "name": "b06_story",
+  "kind": "story",
+  "messages": [
+   {
+    "role": "user",
+    "content": "Write a short fable about a crow who learns that copying others is not the same as learning from them."
+   }
+  ],
+  "source": "written for this test"
+ },
+ {
+  "name": "b07_list",
+  "kind": "list",
+  "messages": [
+   {
+    "role": "user",
+    "content": "List the main causes of the French Revolution, grouped as political, economic and social, with one sentence each."
+   }
+  ],
+  "source": "written for this test"
+ },
+ {
+  "name": "b08_translate",
+  "kind": "translate",
+  "messages": [
+   {
+    "role": "user",
+    "content": "Translate into French and Hindi: 'The meeting has been moved to Thursday afternoon because the director is travelling.'"
+   }
+  ],
+  "source": "written for this test"
+ },
+ {
+  "name": "b09_summary",
+  "kind": "summary",
+  "messages": [
+   {
+    "role": "user",
+    "content": "Summarise the plot of Romeo and Juliet in five sentences for a twelve-year-old."
+   }
+  ],
+  "source": "written for this test"
+ },
+ {
+  "name": "b10_json",
+  "kind": "json",
+  "messages": [
+   {
+    "role": "user",
+    "content": "Return only a JSON array of three books with keys title, author, year and genre. No text outside the JSON."
+   }
+  ],
+  "source": "written for this test"
+ },
+ {
+  "name": "b11_explain",
+  "kind": "explain",
+  "messages": [
+   {
+    "role": "user",
+    "content": "What is the difference between a virus and a bacterium, and why do antibiotics work on one but not the other?"
+   }
+  ],
+  "source": "written for this test"
+ },
+ {
+  "name": "b12_otherlang",
+  "kind": "otherlang",
+  "messages": [
+   {
+    "role": "user",
+    "content": "Explique en français, simplement, pourquoi le ciel est bleu pendant la journée et rouge au coucher du soleil."
+   }
+  ],
+  "source": "written for this test"
+ }
+]

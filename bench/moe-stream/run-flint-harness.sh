@@ -1,0 +1,15 @@
+#!/bin/zsh
+# Flint 40B (UD-Q4_K_XL GGUF) on TokenWing, CPU build, for the Tool Harness agent: OpenAI API on 127.0.0.1:${PORT:-8080}/v1, model "flint".
+# Approximate decode at the near-lossless setting (skip 0.1 + cancel: ~15 tok/s, 95.0% vs 96.6% exact agreement);
+# SKIP=0 for exact. Thinking is capped at THINK_BUDGET tokens (default 1024): uncapped, Flint reasoned 6000 tokens on a planning prompt. Runs under memguard (kills the server above 12.5 GiB wired; see results/approx-flint-20261116/README.md).
+H=${0:A:h}
+SKIP=${SKIP:-0.1}
+if [ "$SKIP" != "0" ]; then export MOE_STREAM_SKIP_BELOW=$SKIP MOE_STREAM_SKIP_CANCEL=1; fi
+exec python3 $H/domain/memguard.py --log $H/results/approx-flint-20261116/memguard-harness.log -- \
+  ${TWBIN:-$HOME/Documents/AgenticAI/tokenwing/build-cpu/bin}/llama-server \
+  -m ~/Documents/AgenticAI/GGUF/flint-UD-Q4_K_XL.tokenwing.gguf -fit off -c ${CTX:-32768} -fa on -np 1 --cache-ram 0 -ngl 0 -t 5 \
+  --moe-stream model --moe-stream-slots 112 --moe-stream-io-threads 2 --moe-stream-gpu-layers 0 --moe-stream-policy decay \
+  --moe-stream-plan 1 --moe-stream-drop-stale 1 --moe-stream-lookahead 2 --moe-stream-overlap 1 --moe-stream-promote 1 \
+  --moe-stream-pred-shared 1 --moe-stream-correction $H/results/predict-flint-20261116/flint.correction \
+  --reasoning-budget ${THINK_BUDGET:-1024} --reasoning-budget-message "Enough thinking; now give the answer." \
+  --jinja --alias flint --metrics --host 127.0.0.1 --port ${PORT:-8080}
