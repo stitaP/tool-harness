@@ -1,0 +1,7 @@
+We need to write a Python function `dijkstra(graph, source)` with specific requirements:
+
+- graph: dict mapping nodes to lists of (neighbour, weight) tuples.
+- Use a heap (priority queue) - likely heapq.
+- Handle negative weights by raising a ValueError. This means we should check if any edge weight is negative, and if so, raise ValueError. Or maybe during relaxation, if we find a negative weight, raise? The instruction says "handle negative weights by raising a ValueError", so we should check upfront or during processing. Probably check all edges for negative weights and raise if any found.
+
+- Add a type-annotated version using `heapq` and `collections`. Possibly they want type hints for the function signature and maybe for the heap? Or maybe they want a version that uses `heapq` and `collections`? The phrasing: "Add a type-annotated version using `heapq` and `collections`." Might mean we should include type hints and use `heapq` and `collections` (maybe for defaultdict or something). Or maybe they want two versions: one with type annotations and one without? Or they want a version that uses `heapq` and `collections` (like `heapq` and `default

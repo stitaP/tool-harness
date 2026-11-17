@@ -18,7 +18,7 @@ import { openState, type Session, type StateDB } from "../state/db.js";
 import { buildAuxProvider, buildMainProvider, type Provider } from "../providers/index.js";
 import { ToolRegistry } from "../tools/registry.js";
 import type { Tool } from "../tools/types.js";
-import { LocalBackend, DockerBackend, SshBackend, ProcessRegistry, type TerminalBackend } from "../tools/backends.js";
+import { LocalBackend, SeatbeltBackend, DockerBackend, SshBackend, ProcessRegistry, type TerminalBackend } from "../tools/backends.js";
 import { terminalTool, processTool } from "../tools/terminal.js";
 import { runTestsTool } from "../tools/tests.js";
 import { fileHistoryTool } from "../tools/history.js";
@@ -246,6 +246,7 @@ export class Runtime extends EventEmitter {
   private makeBackend(): TerminalBackend {
     const t = this.cfg.data.terminal;
     if (t.backend === "docker") return new DockerBackend(t.docker_image, this.startCwd);
+    if (t.backend === "seatbelt") return new SeatbeltBackend(t.shell, [this.startCwd, ...(t.sandbox_write ?? [])], this.cfg.data.security.blocked_paths ?? [], !!t.sandbox_network);
     if (t.backend === "ssh") { if (!t.ssh_host) throw new Error("terminal.ssh_host is required for the ssh backend"); return new SshBackend(t.ssh_host); }
     return new LocalBackend(t.shell);
   }
@@ -627,6 +628,7 @@ export class Runtime extends EventEmitter {
     this.mcp.closeAll();
     stopAllLsp();
     await closeBrowsers();
+    await (await import("../tools/sandbrowser.js")).closeSandBrowser().catch(() => undefined);
     await this.storeBridge.close();
     for (const s of this.runners.keys()) await this.hooks.emit("on_session_end", { sessionId: s });
     this.db.close();

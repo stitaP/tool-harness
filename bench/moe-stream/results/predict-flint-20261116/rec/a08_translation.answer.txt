@@ -1,0 +1,7 @@
+We need answer user. Need translate English paragraph into German, then into Japanese. Keep register formal and do not add commentary.
+
+We need provide translations. Must not add commentary. Formal register. English: "The council voted on Tuesday to postpone the decision until the spring, citing a lack of funds and an incomplete environmental assessment. Several members said they would prefer to publish the full assessment before any vote is taken again."
+
+German formal: Der Rat hat am Dienstag beschlossen, die Entscheidung bis zum Frühling aufzuschieben, und verwies auf ein fehlendes Budget sowie eine unvollständige Umweltprüfung. Mehrere Mitglieder sagten, dass sie es bevorzugen würden, die vollständige Bewertung vor einer erneuten Abstimmung zu veröffentlichen.
+
+Check formal. "Der Gemeinderat" maybe council. "Der Rat" okay. "sich auf fehlende Mittel und eine unvollständige Umweltprüfung berufen." Better: Der Rat hat am Dienstag beschlossen, die Entscheidung bis zum Frühling aufzuschieben, und führte eine fehlende Finanzierung sowie eine unvollständige Umweltprüfung an. Mehrere Mitglieder gaben an, dass sie es bevorzugen würden, die vollständ

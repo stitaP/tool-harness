@@ -1,0 +1,28 @@
+We need answer user. Need parse. User asks: "Return only a JSON array of three books with keys title, author, year and genre. No text outside the JSON."
+
+We need comply. Must output only JSON array of three books, keys title, author, year, genre. No text outside JSON. Need likely valid JSON. Could include numbers for year. Genre string. Ensure no markdown. Only JSON array.
+
+Need maybe three books. Keys exactly title, author, year, genre. JSON array. No text outside. Should not include code fences. Let's craft.
+
+[
+  {
+    "title": "The Hobbit",
+    "author": "J.R.R. Tolkien",
+    "year": 1937,
+    "genre": "Fantasy"
+  },
+  {
+    "title": "1984",
+    "author": "George Orwell",
+    "year": 1949,
+    "genre": "Dystopian Fiction"
+  },
+  {
+    "title": "To Kill a Mockingbird",
+    "author": "Harper Lee",
+    "year": 1960,
+    "genre": "Southern Gothic"
+  }
+]
+
+Check no text outside. Valid JSON. Keys title, author, year, genre. Year numbers. Genre

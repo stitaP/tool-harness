@@ -1,0 +1,13 @@
+1.  **Analyze the User's Request**:
+    *   Language: French.
+    *   Tone/Level: Simple (simplement).
+    *   Topic: Why the sky is blue during the day and red at sunset.
+    *   Constraint: Explain *why*.
+
+2.  **Deconstruct the Science**:
+    *   *Why blue during the day?* Sunlight is white (contains all colors). When it enters the atmosphere, it collides with gas molecules. These molecules scatter the shorter wavelengths (blue and violet) of light much more than longer wavelengths (red, orange). Our eyes are more sensitive to blue than violet, so we see blue.
+    *   *Why red at sunset?* The sun is low on the horizon. Light has to travel through *much more* atmosphere to reach our eyes. By the time it gets to us, most of the blue and green has been scattered away. Only the longer wavelengths (red, orange, yellow) survive the journey, so we see the sky glowing red/orange.
+
+3.  **Translate and Simplify into French**:
+    *   *Concept 1*: La lumière du soleil est blanche (elle contient toutes les couleurs).
+    *   *Concept 2*: L'atmosphère

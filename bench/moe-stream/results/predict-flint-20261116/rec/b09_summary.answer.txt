@@ -1,0 +1,32 @@
+The user wants a summary of Romeo and Juliet in five sentences, aimed at a twelve-year-old. This means I should:
+- Keep it simple and easy to understand
+- Avoid complex language or concepts
+- Focus on the main plot points
+- Make it engaging but not too scary or mature
+- Be concise (exactly five sentences)
+
+Key plot points to include:
+1. Two young people from feuding families fall in love.
+2. They get married quickly.
+3. A series of tragic misunderstandings leads to bad decisions.
+4. Both die.
+5. Their deaths end the feud.
+
+Let me draft something:
+
+Sentence 1: Introduce the lovers and the families.
+"Romeo and Juliet were two kids from families that hated each other, but they fell in love anyway."
+
+Sentence 2: Their secret marriage.
+"They got married in secret, hoping their love would bring peace."
+
+Sentence 3: The first tragedy/conflict.
+"Romeo was banished after a fight, and Juliet pretended to be someone else to avoid marrying another."
+
+Sentence 4: The tragic ending.
+"Things went wrong quickly, and they both took their own lives."
+
+Sentence 5: The resolution.
+"Sadly, their deaths finally made the families realize how silly their hate was."
+
+Let

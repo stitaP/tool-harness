@@ -1,6 +1,10 @@
-"""moestream: SSD-streamed MoE experts with cache-aware routing for MLX."""
-from .engine import EngineConfig, MoEStreamEngine
-from .store import ExpertStore
-from .load import load_streaming
+"""moestream: SSD-streamed MoE experts for MLX.
 
-__all__ = ["EngineConfig", "MoEStreamEngine", "ExpertStore", "load_streaming"]
+WingEngine (default): exact routing with look-ahead prefetch. MoEStreamEngine: approximate, cache-aware substitution.
+"""
+from .engine import EngineConfig, MoEStreamEngine
+from .load import load_streaming
+from .store import ExpertStore
+from .wing import WingConfig, WingEngine
+
+__all__ = ["EngineConfig", "MoEStreamEngine", "ExpertStore", "WingConfig", "WingEngine", "load_streaming"]

@@ -1,0 +1,11 @@
+The user wants me to translate an English sentence into both French and Hindi. The source text is: "The meeting has been moved to Thursday afternoon because the director is travelling."
+
+This is a straightforward translation task with clear target languages. The sentence is formal and business-like in tone, so I should maintain that register in the translations.
+
+For French, I need to consider the formal register and use appropriate verb tenses. The present perfect "has been moved" would translate to "a été déplacée" or "a été reportée" in French. The formal tone suggests using "vous" forms if addressing someone formally, but since this is a general statement, I can use the neutral construction.
+
+For Hindi, I need to handle the formal register appropriately. The sentence structure will be different from English, with the verb placement and case system. I should use formal Hindi vocabulary and appropriate verb forms.
+
+The key elements to translate are: the meeting being moved, the new time (Thursday afternoon), and the reason (the director is traveling).
+
+I should provide both translations clearly, perhaps with the French first and then Hindi, or present them in a way that's easy to compare. The translations should be accurate and maintain the formal tone of the original.**French:** La réunion

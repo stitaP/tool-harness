@@ -14,6 +14,7 @@ import json
 import os
 import struct
 import sys
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
@@ -70,6 +71,7 @@ class ExpertStore:
         self.layers = sorted({k[0] for k in self.refs})
         self.parts = sorted({k[2] for k in self.refs}, key=PARTS.index)
         self._fds: dict[str, int] = {}
+        self._fd_lock = threading.Lock()
         self._nocache = nocache
         self.pool = ThreadPoolExecutor(max_workers=max(1, threads))
         self.bytes_read = 0
@@ -79,7 +81,12 @@ class ExpertStore:
 
     def _fd(self, path: str) -> int:
         fd = self._fds.get(path)
-        if fd is None:
+        if fd is not None:
+            return fd
+        with self._fd_lock:
+            fd = self._fds.get(path)
+            if fd is not None:
+                return fd
             fd = os.open(path, os.O_RDONLY)
             if self._nocache and sys.platform == "darwin":
                 import fcntl
@@ -93,6 +100,23 @@ class ExpertStore:
             raise IOError(f"short read from {ref.file}")
         self.bytes_read += len(buf)
         return np.frombuffer(buf, dtype=ref.np_dtype()).reshape(ref.shape[1:])
+
+    def read_into(self, layer: int, expert: int, dest: dict[tuple[str, str], np.ndarray]) -> int:
+        """Read one expert straight into caller-owned buffers (zero copy: `dest` are views of GPU slot memory).
+
+        `dest[(proj, part)]` must be a writable, C-contiguous array of exactly that tensor's per-expert size.
+        Releases the GIL during each read, so several threads keep the SSD queue full. Returns bytes read.
+        """
+        n = 0
+        for key, buf in dest.items():
+            ref = self.refs[(layer,) + key]
+            mv = memoryview(buf).cast("B")
+            got = os.preadv(self._fd(ref.file), [mv], ref.offset + expert * ref.per_expert)
+            if got != ref.per_expert:
+                raise IOError(f"short read from {ref.file}: {got} of {ref.per_expert} bytes")
+            n += got
+        self.bytes_read += n
+        return n
 
     def read(self, layer: int, experts: list[int]) -> dict[tuple[str, str], np.ndarray]:
         """Load `experts` of one layer → {(proj, part): array [len(experts), ...]} (parallel reads)."""

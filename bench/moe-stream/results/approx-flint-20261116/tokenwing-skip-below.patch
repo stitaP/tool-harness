@@ -1,0 +1,153 @@
+--- src/llama-moe-stream.h.pre-skip	2026-11-16 16:58:37
++++ src/llama-moe-stream.h	2026-11-16 17:19:12
+@@ -374,6 +374,7 @@
+     std::vector<int64_t>  slot_issue_us;  // when this slot's read was issued (ggml clock)ot
+     std::vector<const void *> ovl_pools;  // this layer's pools in the CPU backend's overlap registry
+     std::vector<uint8_t>  slot_chunk_bad;  // [n_slots]  a chunk of the current read was skipped or failed
++    std::vector<uint8_t>  slot_started;   // [n_slots]  MOE_STREAM_SKIP_*: an I/O thread has picked up the first chunk of the slot's read
+     std::vector<int32_t>  slot_pending;   // [n_slots]  chunk jobs of the read that fills it, left
+     std::vector<int32_t>  slot_gen;       // [n_slots]  generation of the read that owns the slot
+     std::vector<uint8_t>  slot_bl;        // [n_slots]  the slot's read is counted in the backlog (behind rule)
+@@ -744,6 +745,7 @@
+     // A call of this layer left a wait to ggml's mul_mat_id (--moe-stream-overlap), whose time is still in the CPU
+     // backend's registry; take_overlap_waits() collects it
+     bool                 ovl_pending = false;
++    const ggml_tensor *  skip_w = nullptr;   // MOE_STREAM_SKIP_BELOW: this layer's routing weights [1, k, n_tok] in the graph built last (decode skip)
+ 
+     counters & c() { return decode_phase ? dec : pre; }
+     const counters & c() const { return decode_phase ? dec : pre; }
+@@ -2615,6 +2617,13 @@
+     // Default off: it moves the wait out of remap() and into ggml's mul_mat_id, and it must be measured
+     // (and stay bit-identical) before it can be on by default.
+     bool        overlap     = false;
++    bool        skip_cancel = false;   // MOE_STREAM_SKIP_CANCEL=1: a left-out expert's read is cancelled too (no SSD time spent on it)
++    int64_t     n_skip_cancel = 0;
++    bool        skip_keep_started = false;   // MOE_STREAM_SKIP_KEEP_STARTED=1: a read an I/O thread already started is waited for, never left out
++    int64_t     n_skip_kept_started = 0;
++    float       skip_below  = 0.0f;   // MOE_STREAM_SKIP_BELOW (NOT exact): in decode, a routed expert still being read whose weight is below this is left out, the rest re-weighted
++    int64_t     n_skip_pairs = 0, n_skip_left = 0, n_skip_words = 0;   // pairs looked at, left out, words
++    double      skip_w_left = 0.0;   // routing weight left out (sum)
+     // 2 MiB-aligned + MADV_HUGEPAGE pools, page-locked pools (cudaHostRegister), and the
+     // eviction policy of a layer's pool ("lru", "lfu" or "slru")
+     bool        hugepages   = false;
+--- src/llama-moe-stream.cpp.pre-skip	2026-11-16 16:58:37
++++ src/llama-moe-stream.cpp	2026-11-16 17:19:12
+@@ -1888,6 +1888,12 @@
+ 
+     // Test only: the pin list's check and its failure test - said loudly
+     pin_check     = getenv("MOE_STREAM_TEST_PIN_CHECK") != nullptr && atoi(getenv("MOE_STREAM_TEST_PIN_CHECK")) != 0;
++    skip_keep_started = getenv("MOE_STREAM_SKIP_KEEP_STARTED") && atoi(getenv("MOE_STREAM_SKIP_KEEP_STARTED")) != 0;
++    skip_cancel = getenv("MOE_STREAM_SKIP_CANCEL") && atoi(getenv("MOE_STREAM_SKIP_CANCEL")) != 0;
++    skip_below = getenv("MOE_STREAM_SKIP_BELOW") ? std::max(0.0f, (float) atof(getenv("MOE_STREAM_SKIP_BELOW"))) : 0.0f;
++    if (skip_below > 0.0f) {
++        fprintf(stderr, "%s: MOE_STREAM_SKIP_BELOW=%.3f (NOT exact): in decode, a routed expert still being read with less than this share of its token's routing weight is left out\n", __func__, skip_below);
++    }
+     pin_test_skip = getenv("MOE_STREAM_TEST_PIN_SKIP") ? std::max(0, atoi(getenv("MOE_STREAM_TEST_PIN_SKIP"))) : 0;
+     if (pin_check || pin_test_skip > 0) {
+         fprintf(stderr, "%s: TEST ONLY: %s%s\n", __func__,
+@@ -4183,6 +4189,7 @@
+         }
+         sl->slot_issue_us.assign(nsa, 0);   // when the read of this slot was issued
+         sl->slot_pending.assign(nsa, 0);
++        sl->slot_started.assign(nsa, 0);
+         sl->slot_chunk_bad.assign(nsa, 0);
+         sl->slot_gen    .assign(nsa, 0);
+         sl->slot_bl     .assign(nsa, 0);
+@@ -5829,6 +5836,7 @@
+             t_read_win_t0 = ggml_time_us();
+         }
+         n_inflight += job.idle ? 0 : 1;   // an idle read is no call's read (caps, histograms, the read window)
++        if (job.off == 0 && (size_t) job.slot < sl.slot_started.size() && sl.slot_gen[job.slot] == job.gen) { sl.slot_started[job.slot] = 1; }
+         n_inflight_dem += job.from_demand ? 1 : 0;
+ 
+         // submit->pickup is the wait for a free I/O thread. A needed read is supposed to never
+@@ -6519,6 +6527,7 @@
+     const int32_t gen = ++sl.gen_counter;
+     sl.slot_gen    [slot] = gen;
+     sl.slot_pending[slot] = (int32_t) n_chunks;
++    if ((size_t) slot < sl.slot_started.size()) { sl.slot_started[slot] = 0; }
+     if (bh_on && !idle) {
+         bl_add(sl, slot);   // one more read the drive has not finished (not an idle read)
+     }
+@@ -12776,6 +12785,60 @@
+         }
+     }
+ 
++    // MOE_STREAM_SKIP_BELOW (NOT exact, decode only): a routed expert whose read has not landed and whose routing weight is
++    // below the threshold gets a zero slice (adds 0, never waited for); its read goes on and serves later words. The other
++    // weights of the token are scaled so their sum stays the router's. The weight with the most weight is never left out.
++    uint8_t skip_pair[64] = { 0 };
++    {
++        const ggml_tensor * wt = sl.skip_w;
++        const bool skip_on = skip_below > 0.0f && decode_phase && n_tok == 1 && !multi && defer && k <= 64 && wt != nullptr &&
++                             wt->type == GGML_TYPE_F32 && wt->data != nullptr && ggml_is_contiguous(wt) && ggml_nelements(wt) == n;
++        if (skip_on) {
++            float * wv = (float *) wt->data;
++            float tot = 0.0f, kept = 0.0f, wmax = -1.0f, left = 0.0f;
++            int64_t jmax = 0, nleft = 0;
++            for (int64_t j = 0; j < k; j++) {
++                tot += wv[j];
++                if (wv[j] > wmax) { wmax = wv[j]; jmax = j; }
++            }
++            for (int64_t j = 0; j < k; j++) {
++                const int32_t e = ids[j];
++                const int32_t s = sl.expert_slot[e];
++                const bool landed = s >= 0 && moe_slot_ready(sl, s).load(std::memory_order_acquire) == 1;
++                const bool started = s >= 0 && (size_t) s < sl.slot_started.size() && sl.slot_started[s] != 0;
++                if (skip_keep_started && started && !landed && wv[j] < skip_below*tot) {
++                    n_skip_kept_started += 1;
++                }
++                if (s >= 0 && !landed && !(skip_keep_started && started) && !sl.vx_held(e) && j != jmax && tot > 0.0f && wv[j] < skip_below*tot) {
++                    skip_pair[j] = 1;
++                    left += wv[j];
++                    nleft += 1;
++                    if (skip_cancel && sl.slot_state[s] == MOE_STREAM_SLOT_LOADING && !sl.slot_cancel[s]) {
++                        sl.slot_cancel[s] = 1; sl.gsf_dirty = 1;   // the I/O thread skips the read (or stops between chunks) and frees the slot
++                        n_skip_cancel += 1;
++                    }
++                } else {
++                    kept += wv[j];
++                }
++            }
++            if (nleft > 0 && kept > 0.0f) {
++                const float sc = tot/kept;
++                for (int64_t j = 0; j < k; j++) {
++                    wv[j] = skip_pair[j] ? 0.0f : wv[j]*sc;
++                }
++            }
++            n_skip_pairs += k;
++            n_skip_left  += nleft;
++            skip_w_left  += tot > 0.0f ? left/tot : 0.0f;
++            n_skip_words += sl.il == il_of_moe.front() ? 1 : 0;
++            if (sl.il == il_of_moe.front() && n_skip_words % 256 == 0) {
++                fprintf(stderr, "moe-stream: skip-below %.3f: %lld words, %lld of %lld pairs left out (%.2f%%), routing weight left out %.2f%% per layer-word, reads cancelled %lld, kept as started %lld\n",
++                        skip_below, (long long) n_skip_words, (long long) n_skip_left, (long long) n_skip_pairs,
++                        100.0*n_skip_left/std::max<int64_t>(1, n_skip_pairs), 100.0*skip_w_left/std::max<int64_t>(1, n_skip_pairs/k), (long long) n_skip_cancel, (long long) n_skip_kept_started);
++            }
++        }
++    }
++
+     for (int64_t t = 0; t < n_tok; t++) {
+         int32_t rank = 0;
+ 
+@@ -12784,7 +12847,7 @@
+             const int32_t s  = sl.expert_slot[e];
+             const bool vx = sl.vx_held(e);   // the device pass computes this pair
+             const bool pw = wplan && wp_tab.pair_wave[(size_t) (t*k + j)] == wave;
+-            const bool ok = s >= 0 && !vx && (!multi || (wplan ? pw : sl.slot_wave[s] == wave));
++            const bool ok = s >= 0 && !vx && (!multi || (wplan ? pw : sl.slot_wave[s] == wave)) && !(t == 0 && j < 64 && skip_pair[j]);
+             // A pair the plan puts in this wave must have the slot this wave's fill gave its expert
+             if (wplan && p1.slot_check && pw && (s < 0 || vx || sl.slot_wave[s] != wave)) {
+                 moe_stream_fail("slot check (wave plan): layer %d, token %lld of %lld: expert %d is in wave %d by the plan but %s",
+--- src/llama-graph.cpp.pre-skip	2026-11-16 16:58:37
++++ src/llama-graph.cpp	2026-11-16 16:58:46
+@@ -4000,6 +4000,9 @@
+                 return t;
+             };
+ 
++            if (mstream->layer(il) != nullptr) {   // MOE_STREAM_SKIP_BELOW: the remap op may leave out a late low-weight expert (decode)
++                mstream->layer(il)->skip_w = (weights_expanded && !weights_lm && n_waves == 1) ? weights : nullptr;
++            }
+             for (int w = 0; w < n_waves; w++) {
+                 auto * wctx = mstream->wave_ctx_of(il, w);
+ 

@@ -1,5 +1,5 @@
 /**
- * Terminal execution backends: local (bash/zsh/sh or PowerShell/cmd), docker, ssh.
+ * Terminal execution backends: local (bash/zsh/sh or PowerShell/cmd), seatbelt (local inside the macOS sandbox), docker, ssh.
  * Every command runs non-interactively with a timeout; the working directory
  * persists across calls by reading it back after each command.
  */
@@ -52,6 +52,24 @@ export declare class LocalBackend implements TerminalBackend {
     readonly name = "local";
     readonly shell: ShellSpec;
     constructor(shellPref?: string);
+    exec(cmd: string, opts: ExecOptions): Promise<ExecResult>;
+    spawnBackground(cmd: string, cwd: string): BackgroundHandle;
+    describe(): string;
+}
+/** macOS Seatbelt profile for SeatbeltBackend: reads allowed except the blocked folders, writes only under `writable`,
+ * network only to this machine unless `network` is true. Paths are resolved (symlinks too: /tmp is /private/tmp). */
+export declare function seatbeltProfile(writable: string[], blocked: string[], network: boolean): string;
+/** The local shell inside macOS's sandbox (`sandbox-exec`, Seatbelt): no Docker needed. Commands may write only in the
+ * working folder (the harness's start folder plus `terminal.sandbox_write`) and temp folders, cannot read the blocked paths,
+ * and reach only this machine unless `terminal.sandbox_network` is true. Web search and the browser tools run in the
+ * harness itself, not in the terminal, so research still works. */
+export declare class SeatbeltBackend implements TerminalBackend {
+    private writable;
+    private network;
+    readonly name = "seatbelt";
+    readonly shell: ShellSpec;
+    private profile;
+    constructor(shellPref: string, writable: string[], blocked: string[], network: boolean);
     exec(cmd: string, opts: ExecOptions): Promise<ExecResult>;
     spawnBackground(cmd: string, cwd: string): BackgroundHandle;
     describe(): string;

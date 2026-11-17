@@ -1,0 +1,56 @@
+--- llama-mmap.cpp.orig	2026-11-15 22:07:18
++++ tw/tokenwing-dev/src/llama-mmap.cpp	2026-11-15 22:31:51
+@@ -327,8 +327,8 @@
+     }
+ #else
+     impl(const char * fname, const char * mode, [[maybe_unused]] const bool use_direct_io = false) : fname(fname) {
+-#ifdef __linux__
+-        // Try unbuffered I/O for read only
++#if defined(__linux__) || defined(__APPLE__)
++        // Try unbuffered I/O for read only (Linux O_DIRECT, macOS F_NOCACHE)
+         if (use_direct_io && std::strcmp(mode, "rb") == 0) {
+             if (init_fd()) {
+                 return;
+@@ -340,16 +340,30 @@
+         init_fp(mode);
+     }
+ 
+-#ifdef __linux__
++#if defined(__linux__) || defined(__APPLE__)
+     bool init_fd() {
++#ifdef __linux__
+         fd = open(fname.c_str(), O_RDONLY | O_DIRECT);
++#else
++        // macOS has no O_DIRECT: F_NOCACHE keeps the reads out of the unified buffer cache (no alignment rule, but 4096 keeps
++        // the reads on whole pages, which the APFS/NVMe path serves without a bounce)
++        fd = open(fname.c_str(), O_RDONLY);
++        if (fd != -1 && fcntl(fd, F_NOCACHE, 1) == -1) {
++            close(fd);
++            fd = -1;
++        }
++#endif
+ 
+         if (fd != -1) {
+             struct stat file_stats{};
+             fstat(fd, &file_stats);
+ 
+             size = file_stats.st_size;
++#ifdef __APPLE__
++            alignment = 4096;
++#else
+             alignment = file_stats.st_blksize;
++#endif
+ 
+             off_t ret = lseek(fd, 0, SEEK_SET);
+             if (ret == -1) {
+--- llama-moe-stream.cpp.orig	2026-11-15 22:18:42
++++ tw/tokenwing-dev/src/llama-moe-stream.cpp	2026-11-15 22:18:42
+@@ -191,7 +191,7 @@
+         ggml_backend_reg_t reg = ggml_backend_dev_backend_reg(dev);
+         ggml_backend_dev_props props{};
+         ggml_backend_dev_get_props(dev, &props);
+-        if (reg != nullptr && strcmp(ggml_backend_reg_name(reg), "Metal") == 0 && props.caps.buffer_from_host_ptr) {
++        if (reg != nullptr && (strcmp(ggml_backend_reg_name(reg), "Metal") == 0 || strcmp(ggml_backend_reg_name(reg), "MTL") == 0) && props.caps.buffer_from_host_ptr) {
+             return true;
+         }
+     }

@@ -1,0 +1,7 @@
+<think>We need answer user. Need parse. They ask: "How do you actually track this? Do you write tasks down?" Context: estimating coding tasks, underestimating, framework factor 2x, avoiding committing, promise pessimistic date slack.
+
+We need answer likely practical advice. We should be helpful, maybe mention tracking methods: write tasks down, break into subtasks, use estimates, time tracking, retrospectives, etc. But need stay on topic. The user asks "How do you actually track this? Do you write tasks down?" So answer: yes, write tasks down, but not just tasks—break into concrete steps, estimate each, log actuals, review. Maybe mention tools: issue trackers, spreadsheets, paper. The key is making work visible and granular enough to estimate. Also track estimates vs actuals, maybe use planning poker, t-shirt sizes, etc.
+
+We should not overdo. The previous assistant responses were short, maybe conversational. We should continue that style. The final answer should be concise, helpful.
+
+Let's draft: Yes, write them down. The act of writing forces decomposition. Break task into steps that take a few hours each. Estimate each, sum, add uncertainty buffer. Then after completion, log actual time per step. Over

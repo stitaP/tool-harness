@@ -1,0 +1,13 @@
+The user wants a step-by-step explanation of how a mixture-of-experts (MoE) transformer layer, specifically the grouped-routing style used by Mixtral and Ling, decides which experts to use for a token.
+
+They want me to start from the router linear layer and go step by step, mentioning the sigmoid scoring and the expert bias.
+
+They assume they know what a matmul is but not how routing is implemented.
+
+Let me think through the actual mechanics of Mixtral's routing:
+
+1. **Router**: Each token has a hidden state vector (e.g., size d_model, like 4096 for Mixtral). The router is a linear layer (a matmul with a weight matrix W_router of shape [num_experts, d_model] or [d_model, num_experts] depending on convention).
+
+2. **Scoring**: The router computes logits = h @ W_router^T (or h @ W_router depending on convention). Then these are scaled by sigma (tau in some papers, e.g., tau=1.0 or 0.5). Then a sigmoid is applied: scores = sigmoid(tau * logits). The sigmoid squashes values into (0, 1).
+
+3. **Expert bias**: There's a learnable expert bias

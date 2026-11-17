@@ -1,0 +1,22 @@
+{
+  "format": "layer-ahead guess router input v1",
+  "prefix": "results/predict-flint-20261116/rec/b07_list.pi",
+  "vec_file": "results/predict-flint-20261116/rec/b07_list.pi.vec.f32",
+  "guess_file": "results/predict-flint-20261116/rec/b07_list.pi.guess.i32",
+  "real_file": "results/predict-flint-20261116/rec/b07_list.pi.real.i32",
+  "rows_file": "results/predict-flint-20261116/rec/b07_list.pi.rows.i64",
+  "n_words": 255,
+  "n_layer": 49,
+  "n_embd": 2048,
+  "k": 6,
+  "every": 1,
+  "vec_is": "the vector layer L's graph runs the NEXT layer's router on, float32, [n_embd]. With --moe-stream-pred-shared 1 it is RMSNorm(ffn_inp + shared_expert_out) with the next layer's gain; without it, layer L's own router input.",
+  "axes": "axis i of every array is model layer i of layers[] below (the streamed MoE layers, in ascending order); vec[i] and guess[i] belong to the graph of that layer, and real[i] is the real top-k of axis_pred_il[i] - the layer the guess was made for.",
+  "guess_is": "the engine's own top-k of the predicted scores, in the graph's order, for the layer in axis_pred_il[i].",
+  "real_is": "the router's real top-k of axis_pred_il[i] for this word, the graph's own ids, the reference a recall is measured against.",
+  "rows_are": "the decode-phase token counter sl->n_tok of the word, int64.",
+  "n_expert": 256,
+  "replay": "scores = sigmoid(W[axis_pred_il[i]] . vec[i]) + exp_probs_b[axis_pred_il[i]]; W is blk.L.ffn_gate_inp.weight [n_embd, n_expert] float32 and the bias is blk.L.exp_probs_b.bias [n_expert]; mask all but the top n_expert_group_used of every n_expert_groups groups to -inf (a group's score is the SUM of its experts' scores, which is what build_moe_topk's sum_rows does); then top-k, descending. The engine's guess is that top-k in order.",
+  "axis_pred_il": [-1, -1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, -1],
+  "axis_layer": [-1, -1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48]
+}

@@ -17,7 +17,7 @@ import { ConfigStore, resolveHome } from "../config.js";
 import { openState } from "../state/db.js";
 import { buildAuxProvider, buildMainProvider } from "../providers/index.js";
 import { ToolRegistry } from "../tools/registry.js";
-import { LocalBackend, DockerBackend, SshBackend, ProcessRegistry } from "../tools/backends.js";
+import { LocalBackend, SeatbeltBackend, DockerBackend, SshBackend, ProcessRegistry } from "../tools/backends.js";
 import { terminalTool, processTool } from "../tools/terminal.js";
 import { runTestsTool } from "../tools/tests.js";
 import { fileHistoryTool } from "../tools/history.js";
@@ -252,6 +252,8 @@ export class Runtime extends EventEmitter {
         const t = this.cfg.data.terminal;
         if (t.backend === "docker")
             return new DockerBackend(t.docker_image, this.startCwd);
+        if (t.backend === "seatbelt")
+            return new SeatbeltBackend(t.shell, [this.startCwd, ...(t.sandbox_write ?? [])], this.cfg.data.security.blocked_paths ?? [], !!t.sandbox_network);
         if (t.backend === "ssh") {
             if (!t.ssh_host)
                 throw new Error("terminal.ssh_host is required for the ssh backend");
@@ -701,6 +703,7 @@ export class Runtime extends EventEmitter {
         this.mcp.closeAll();
         stopAllLsp();
         await closeBrowsers();
+        await (await import("../tools/sandbrowser.js")).closeSandBrowser().catch(() => undefined);
         await this.storeBridge.close();
         for (const s of this.runners.keys())
             await this.hooks.emit("on_session_end", { sessionId: s });

@@ -1,0 +1,14 @@
+We need answer only valid JSON object nothing else. Need parse. Must have keys features array of 3 strings, confidence number 0-1, labels object mapping each feature string to integer 0-10. Describe text. Need likely features: clean API, unhelpful error messages, out of date documentation. Confidence maybe 0.9. Labels mapping each feature string to integer 0-10. What does label mean? Could be sentiment/rating? Need infer. Must be valid JSON. Nothing else. Ensure keys exactly. Features array of 3 strings. Labels object mapping each feature string to integer 0-10. Could map feature names to scores maybe 0-10. Need maybe each feature string as key. If features are strings like "clean API", "unhelpful error messages", "out of date documentation". Labels values integers 0-10. Confidence number between 0 and 1.
+
+Need return single valid JSON object and nothing else. No markdown. JSON valid. Could include confidence 0.85.
+
+Let's craft:
+{
+  "features": [
+    "clean API",
+    "unhelpful error messages",
+    "out of date documentation"
+  ],
+  "confidence": 0.9,
+  "labels": {
+    "

@@ -468,6 +468,7 @@ export class KanbanBoard {
       deps ? `Results of prerequisite cards:\n${deps}` : "",
       resumed ? `This is a resumed card (attempt ${c.attempts}). Do not start over: run "git log --oneline" and "git status", read the comments below and the previous result, and continue from where the work stopped.\nPrevious result:\n${c.result ?? "(none)"}${c.commits?.length ? `\nCommits so far:\n${c.commits.map((x) => `- ${x.hash.slice(0, 8)} ${x.message}`).join("\n")}` : ""}` : "",
       thread ? `Comments:\n${thread}` : "",
+      "Stay on this card: this text, its specification file, the files it names and the comments are what you need. Do not read the design run's working files (.stitap/design/*/plan.json, outline.json, report.md, design logs) or other cards' work, and do not re-check work the comments say is finished — every file you read costs time. Write the files early, then run the definition of done.",
       this.attemptPlan(c.attempts, this.cfg.max_attempts ?? 5),
       "Complete this card. Finish with a short report of what you did and the evidence (test output).",
     ];

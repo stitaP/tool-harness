@@ -1,0 +1,20 @@
+We need answer math problem. Need solve step by step. Let's parse: Rectangle length is 3 cm more than twice its width, area 65. Find dimensions.
+
+Let width = w cm. Length = 2w + 3. Area = length * width = 65. So w(2w+3)=65. 2w^2+3w-65=0. Solve quadratic. Discriminant 9+520=529 sqrt=23. w = (-3 ±23)/4 = 20/4=5 or -26/4=-6.5. Width 5, length = 2*5+3=13. Area 65.
+
+Need show each step. Could include equation, quadratic formula, discard negative. Final dimensions 13 cm by 5 cm.
+
+Need maybe mention check: length 13, width 5, twice width +3 =13, area 65.
+
+Let's craft final answer with steps.Let the width of the rectangle be \(w\) cm.
+
+The length is 3 cm more than twice the width:
+
+\[
+\text{Length} = 2w + 3
+\]
+
+Area of a rectangle is length × width, and the area is 65 cm²:
+
+\[
+w

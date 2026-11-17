@@ -1,0 +1,22 @@
+The user is asking a factual biology/medicine question about viruses vs bacteria and antibiotic mechanisms. This is a straightforward educational question. Let me think about what I know and how to present it clearly.
+
+**Bacteria:**
+- Prokaryotic microorganisms
+- Single-celled organisms without a nucleus
+- Have a cell wall (peptidoglycan), cell membrane, cytoplasm, ribosomes
+- Reproduce by binary fission
+- Have their own metabolic machinery
+- Can be treated with antibiotics because antibiotics can target bacterial-specific structures/properties
+
+**Viruses:**
+- Not even technically living organisms - they're obligate intracellular parasites
+- Composed of genetic material (DNA or RNA) wrapped in a protein coat (capsid)
+- No cellular machinery of their own - they can't reproduce without a host cell
+- They hijack host cells to replicate
+- Much smaller than bacteria
+
+**Why antibiotics work on bacteria but not viruses:**
+- Antibiotics work by targeting bacterial-specific features:
+  - Cell wall synthesis inhibitors (e.g., penicillin targets transpeptidase/PBP enzymes involved in peptidoglycan cross-linking)
+  - Protein synthesis inhibitors (e.g., tetracycline, erythromycin target bacterial ribosomes which differ slightly from eukaryotic ribosomes)
+  - DNA gyrase/topoisomerase

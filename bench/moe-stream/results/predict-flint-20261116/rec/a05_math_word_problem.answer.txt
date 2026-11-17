@@ -1,0 +1,9 @@
+We need answer. Need solve. Need be careful: User asks math word problem. Need show reasoning step by step.
+
+Let's parse: Train leaves A at 60 km/h. Two hours later second train leaves same station same track travelling at 90 km/h. If second catches first, how far from station A does that happen?
+
+Classic relative speed. First train head start: 2 hours at 60 = 120 km ahead. Second speed 90, first speed 60, relative speed = 30 km/h. Time for second to catch first = 120 / 30 = 4 hours after second departs. Distance from station A = second travels in 4 hours = 90*4 = 360 km. Or first travels total 6 hours = 60*6 = 360 km. Answer 360 km from A.
+
+Need maybe mention if same direction. Step by step.
+
+Let's craft final with equations. Could include: First train position after t hours since departure? Let's define t hours after first train leaves. First position = 60t. Second leaves at t=2, position = 90(t-2) for t>=2. Catch when positions equal: 60t = 90(t-2). Solve: 60

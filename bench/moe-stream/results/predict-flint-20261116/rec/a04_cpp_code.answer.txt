@@ -1,0 +1,5 @@
+We need to write a modern C++20 function that reads a directory recursively, returns a map from file extension to total size in bytes. Use <filesystem>, structured bindings, and std::ranges. Skip files larger than 100 MiB and say why in a comment.
+
+We should provide a complete function, likely with appropriate includes, using std::filesystem::recursive_directory_iterator, std::filesystem::file_size, etc.
+
+We need to handle file extensions: probably from filename, e.g., ".txt" or without dot? Typically extension includes the dot? Usually we might use ".txt" or "txt". The prompt says "file extension to total size in bytes". Could be like "txt" or ".txt". We'll decide to use lowercase without dot? Or with dot? Probably with dot is common, but we can choose. Let's use lowercase without dot? Or maybe just the extension part after the last dot, e.g., "txt". To be safe, we can use the part after the last dot, and convert to lowercase. Or we could use the full extension including dot. The prompt doesn't specify. We'll pick a reasonable approach: use lowercase extension without dot, e.g., "txt". Or we could use ".txt". Let's see typical usage:

@@ -1,0 +1,21 @@
+We need to write a SQL query that finds, for each department, the employee with the highest salary. And explain how window functions make it simpler.
+
+We should provide a solution using window functions like ROW_NUMBER() or RANK(). Also explain the approach.
+
+The user asks: "Write a SQL query that finds, for each department, the employee with the highest salary, and explain how window functions make it simpler."
+
+We should produce a SQL query, likely for a typical schema: employees table with columns like employee_id, name, salary, department_id (or department name). We'll assume a common structure.
+
+We'll write a query using ROW_NUMBER() partitioned by department, ordered by salary DESC, then filter where rn = 1.
+
+We'll also explain that without window functions, you'd need a self-join or subquery with MAX, which is more complex.
+
+Let's craft the answer.
+
+We'll include:
+
+- Sample schema: employees (emp_id, emp_name, salary, dept_id)
+- Query using ROW_NUMBER() OVER (PARTITION BY dept_id ORDER BY salary DESC) AS rn
+- Then outer query selecting where rn = 1.
+
+- Explanation: window functions allow us to assign a row number within each partition based on ordering, which directly gives us the top row per group without sub

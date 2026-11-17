@@ -1,0 +1,15 @@
+1.  **Analyze the User's Request**:
+    *   Topic: Difference between a Language Model (LM) and a Vision-Language Model (VLM).
+    *   Style: Simple, everyday examples, avoid technical jargon.
+    *   Goal: Clear, accessible explanation.
+
+2.  **Deconstruct the Core Concepts**:
+    *   *Language Model (LM)*: Understands and generates text. Input: text. Output: text. It reads words, context, grammar, meaning.
+    *   *Vision-Language Model (VLM)*: Understands images and text together. Input: image + text. Output: text (or image). It connects visual features to linguistic meaning.
+
+3.  **Brainstorm Everyday Analogies/Examples**:
+    *   *LM*: A very smart reader/composer. If you give it a book, it writes a new chapter. It knows what a "dog" looks like *only* because it has read the word "dog" a million times, but it doesn't *see* a dog.
+    *   *VLM*: A person who can look at a photo and describe it, or answer questions about it. It sees the pixels and links them to words.
+
+4.  **Structure the Explanation**:
+   

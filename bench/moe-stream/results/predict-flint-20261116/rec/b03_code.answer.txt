@@ -1,0 +1,24 @@
+We need to write a JavaScript function that groups an array of objects by a key and returns a Map. Then show a usage example and its output.
+
+We should provide a clear explanation, code, and example.
+
+The function should take an array of objects and a key (string) and group by that key. Return a Map where keys are the property values and values are arrays of objects.
+
+We should handle cases where key might be missing? Probably just group by the value, maybe undefined.
+
+We'll write a function groupBy(arr, key) that returns a Map.
+
+Implementation: iterate over array, for each object, get the value of key, use it as map key, push object into array.
+
+Then show usage: e.g., array of users with age, group by age.
+
+Output: Map with age as key and array of users.
+
+We'll also show how to print the map.
+
+Let's write the answer.Below is a JavaScript function that groups an array of objects by a specified key, returning a `Map`. The map keys are the unique values of the given property, and the values are arrays of objects that share that property value.
+
+```javascript
+function groupBy(arr, key) {
+  const map = new Map();
+  for (const obj

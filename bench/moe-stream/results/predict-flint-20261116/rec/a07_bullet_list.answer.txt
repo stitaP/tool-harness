@@ -1,0 +1,7 @@
+We need answer. Need craft. User asks: "Give me a bulleted list of practical things to check when a Python web service starts returning intermittent 502 errors under load. Group the bullets under short headings, and put the three most common causes first."
+
+We need likely provide list. Need maybe no analysis. We need answer. Should be practical. Group under short headings. Three most common causes first. Intermittent 502 under load in Python web service. Common causes: reverse proxy / load balancer timeout too low, upstream server not ready / worker timeout, connection pool exhausted? Actually 502 Bad Gateway from proxy means upstream connection failed/reset. Under load intermittent. Common: proxy/load balancer idle timeout or read timeout less than upstream processing time; gunicorn/uvicorn worker timeout or max requests? Or app server worker killed? Another common: keep-alive misconfiguration between proxy and app causing stale connections; or worker pool exhausted / too few workers. Or WSGI server async worker timeout. Or database connection pool exhaustion causing app to hang and proxy timeout -> 502. Or slow downstream dependency.
+
+Need three most common causes first. Could structure:
+- First: Reverse proxy / load balancer timeouts (most common)
+  - Check LB/proxy idle timeout/read timeout/idle timeout

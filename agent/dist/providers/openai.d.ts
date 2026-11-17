@@ -31,7 +31,13 @@ export declare class OpenAIProvider implements Provider {
     /** A local llama.cpp server decides its context size at start (e.g. `--fit`); use what it actually runs with,
      * not the config value, so the stats and autocompaction match. Re-checked at most once a minute. */
     detectContext(): Promise<number>;
+    /**
+     * A reasoning model (Flint, Qwen3 thinking, DeepSeek-R1 style) spends output tokens on its reasoning before the answer.
+     * A caller with a small cap (the goal judge asks for 300 tokens) then gets reasoning and no answer (finish_reason length):
+     * that reply is retried once with room for both, so callers need not know which models reason.
+     */
     chat(req: ChatRequest): Promise<ChatResponse>;
+    private chatOnce;
     private post;
     private readJson;
     private readStream;

@@ -66,14 +66,14 @@ export const DEFAULT_CONFIG = {
   compression: { enabled: true, threshold: 0.6, keep_last: 8 },
   goals: { max_turns: 20, max_idle_turns: 4 }, // pause a goal after this many consecutive turns that called no tool (0 = never)
   loops: { max_ticks: 100 },
-  terminal: { backend: "local", shell: "auto", timeout: 120, docker_image: "python:3.12-slim", ssh_host: "", cwd: "" },
+  terminal: { backend: "local", shell: "auto", timeout: 120, docker_image: "python:3.12-slim", ssh_host: "", cwd: "", sandbox_write: [] as string[], sandbox_network: false },
   approvals: { mode: "ask", allow_patterns: [] as string[], timeout: 300 },
   checkpoints: { enabled: true, max_files: 20000 },
   tools: { disabled: [] as string[], deferred: [] as string[], enabled: [] as string[] },
   browser: { mode: "launch", headless: true, executable_path: "", channel: "", cdp_url: "http://127.0.0.1:9222", user_data_dir: "", args: [] as string[] },
   desktop: { enabled: true, approve_reads: false },
   capture: { enabled: true, skip_permission_check: false }, // screen_capture / screen_record / camera_capture
-  web: { search_provider: "duckduckgo", searxng_url: "", brave_api_key_env: "BRAVE_API_KEY", tavily_api_key_env: "TAVILY_API_KEY", allow_private: false, egress_allowlist: [] as string[],
+  web: { search_provider: "duckduckgo", extract_with: "fetch" as "fetch" | "browser", searxng_url: "", brave_api_key_env: "BRAVE_API_KEY", tavily_api_key_env: "TAVILY_API_KEY", allow_private: false, egress_allowlist: [] as string[],
     docs_lookup: "ask" as "ask" | "always" | "never", // docs_lookup tool: ask once per chat (headless runs: no), always, never
     docs_domains: [] as string[] }, // extra official documentation sites for docs_lookup (host or host/path)
   memory: { memory_chars: 2200, user_chars: 1375 },
@@ -252,5 +252,5 @@ approvals:
   mode: ask                     # ask | yolo | deny
 
 terminal:
-  backend: local                # local | docker | ssh
+  backend: local                # local | seatbelt (macOS sandbox) | docker | ssh
 `;

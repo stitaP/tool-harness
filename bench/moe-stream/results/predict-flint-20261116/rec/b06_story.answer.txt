@@ -1,0 +1,14 @@
+1.  **Analyze the Request**:
+    *   Format: Short fable.
+    *   Subject: A crow.
+    *   Theme: Learning that copying others is not the same as learning from them.
+    *   Tone: Fable-like, moralistic, concise.
+
+2.  **Deconstruct the Theme**:
+    *   Copying = mimicking behavior without understanding (surface-level).
+    *   Learning from = observing, understanding the *why*, and adapting.
+    *   The moral should be clear but not preachy.
+
+3.  **Brainstorming the Plot**:
+    *   *Setup*: A crow finds a shiny object (or a skill, like cracking nuts or building a nest). Let's use cracking nuts or tool use. Actually, let's use a specific behavior: finding a better way to crack a hard nut, or building a sturdier nest. Let's go with a shiny pebble or a specific tool use. Wait, crows are smart. Let's have a crow observe an older crow using a stick to fish for grubs. The young crow copies the motion perfectly but doesn't understand *why* the stick works (angle, depth). He just does it wrong.
+    *   *Conflict*: The young crow tries to copy, fails repeatedly, gets frustrated
