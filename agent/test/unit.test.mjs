@@ -441,3 +441,25 @@ test("openai provider: a reasoning reply cut off before its answer is retried on
     assert.deepEqual(caps, [300, 2348]);
   } finally { srv.close(); }
 });
+
+test("openai provider: thinkingBudget is sent to a local server as thinking_budget_tokens", async () => {
+  const { createServer } = await import("node:http");
+  const { OpenAIProvider } = await import(dist("providers/openai.js"));
+  const bodies = [];
+  const srv = createServer((req, res) => {
+    let b = ""; req.on("data", (c) => (b += c)); req.on("end", () => {
+      if (req.method !== "POST") { res.statusCode = 404; return res.end(); }
+      bodies.push(JSON.parse(b));
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify({ model: "m", choices: [{ finish_reason: "stop", message: { role: "assistant", content: "{}" } }], usage: {} }));
+    });
+  });
+  await new Promise((r) => srv.listen(0, "127.0.0.1", r));
+  try {
+    const p = new OpenAIProvider({ baseUrl: `http://127.0.0.1:${srv.address().port}/v1`, model: "m" });
+    await p.chat({ messages: [{ role: "user", content: "x" }], maxTokens: 300, stream: false, thinkingBudget: 256 });
+    await p.chat({ messages: [{ role: "user", content: "x" }], maxTokens: 300, stream: false });
+    assert.equal(bodies[0].thinking_budget_tokens, 256);
+    assert.equal("thinking_budget_tokens" in bodies[1], false);
+  } finally { srv.close(); }
+});

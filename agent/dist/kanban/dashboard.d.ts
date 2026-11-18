@@ -199,6 +199,8 @@ export declare function cardDetail(rt: Runtime, ref: string): {
         report: string;
         shots: number;
     };
+    interrupts?: number;
+    tools?: string[];
     branch?: string;
     checkpoint?: {
         head: string;

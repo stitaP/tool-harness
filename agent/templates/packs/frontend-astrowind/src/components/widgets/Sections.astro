@@ -1,0 +1,41 @@
+---
+/** Text sections from the CMS (stitaP site pack): heading, paragraphs, bullets and links, as plain text. */
+import WidgetWrapper from '~/components/ui/WidgetWrapper.astro';
+import type { Section } from '~/lib/cms';
+
+export interface Props { sections: Section[] }
+const { sections } = Astro.props;
+---
+
+<WidgetWrapper id="sections" containerClass="max-w-4xl mx-auto">
+  <div class="grid gap-10">
+    {
+      sections.map((s) => (
+        <section class="rounded-2xl border border-gray-200 bg-white/60 p-6 md:p-8 dark:border-gray-700 dark:bg-slate-900/60">
+          <h2 class="font-heading text-2xl font-bold tracking-tight">{s.heading}</h2>
+          {(s.paragraphs ?? []).map((p) => (
+            <p class="mt-4 text-lg text-muted">{p}</p>
+          ))}
+          {s.bullets?.length ? (
+            <ul class="mt-4 list-disc space-y-1 pl-6 text-muted">
+              {s.bullets.map((x) => (
+                <li>{x}</li>
+              ))}
+            </ul>
+          ) : null}
+          {s.links?.length ? (
+            <ul class="mt-4 space-y-1">
+              {s.links.map((l) => (
+                <li>
+                  <a class="text-primary underline underline-offset-2" href={l.url} rel="noopener">
+                    {l.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </section>
+      ))
+    }
+  </div>
+</WidgetWrapper>

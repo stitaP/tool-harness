@@ -23,6 +23,7 @@ export const DEFAULT_CONFIG = {
     aux: {},
     agent: {
         max_iterations: 60,
+        write_nudge_after: 0, // >0: after this many tool steps in a row that write nothing, a harness note tells the model to write now (slow local models over-read)
         tool_profile: "standard", // slm | standard | full
         tool_selection: "auto", // planner picks per-task tools from a one-line catalog: auto = only when the full tool set would crowd the window
         max_tool_output_chars: 12000,
@@ -68,7 +69,7 @@ export const DEFAULT_CONFIG = {
     store_bridge: { enabled: true, path: "" },
     hooks: {}, // shell hooks per event; pre_tool_call exit code 2 blocks the call
     ui: { statusline: { enabled: true, command: "" }, vim: false, keybindings: {} }, // CLI: status line above the prompt (command = your own script), vi keys, key → slash command
-    kanban: { workers: 1, worktrees: false, enabled: true, guard_chat_writes: true, cwd: "", max_attempts: 5, test_timeout_s: 600, enforce_commit_keys: true, verify: true, worker_tier: "auto", default_board: "Main", tier_by_kind: { tests: "fast", gate: "fast" },
+    kanban: { workers: 1, worktrees: false, worker_web: true, enabled: true, guard_chat_writes: true, cwd: "", max_attempts: 5, test_timeout_s: 600, enforce_commit_keys: true, verify: true, worker_tier: "auto", default_board: "Main", tier_by_kind: { tests: "fast", gate: "fast" },
         // MF010 = 10th main feature, US0101 = its first story, BG0101 its first bug; every story or bug needs a main feature
         numbering: { feature_prefix: "MF", story_prefix: "US", bug_prefix: "BG", feature_digits: 3, story_digits: 1 },
         /** kanban import makes a DRAFT: its tickets wait in backlog until the user approves them (kanban approve) */

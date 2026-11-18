@@ -71,6 +71,8 @@ export class AnthropicProvider {
             body.stop_sequences = req.stop;
         if (req.effort)
             applyClaudeEffort(body, this.o.model, req.effort);
+        if (req.schema)
+            body.output_config = { ...(body.output_config ?? {}), format: { type: "json_schema", schema: req.schema.schema } };
         const url = (this.o.baseUrl ?? "https://api.anthropic.com").replace(/\/+$/, "") + "/v1/messages";
         let res;
         try {

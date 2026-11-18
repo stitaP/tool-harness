@@ -203,6 +203,26 @@ test("/goal: keeps working across turns until the judge says done", async () => 
   } finally { await t.close(); }
 });
 
+test("goal with a deterministic check: the check decides, the judge model is never asked", async () => {
+  const t = await setup();
+  try {
+    t.mock.script([
+      { match: "completion judge", sticky: true, content: '{"done": false, "impossible": false, "reason": "judge says no"}' },
+      { content: "Wrote the file." },
+      { content: "Fixed the failing check." },
+    ]);
+    let n = 0;
+    const r = await t.rt.runHeadless({ prompt: "build it", source: "kanban", goal: "build it", check: async () => (++n >= 2 ? { done: true, reason: "check passes" } : { done: false, reason: "FAIL index.html: no <h1>" }) });
+    assert.equal(r.goal.status, "done");
+    assert.equal(r.goal.turns, 2);
+    assert.equal(n, 2);
+    const reqs = t.mock.requests;
+    assert.equal(reqs.filter((q) => /completion judge/i.test(q.messages?.[0]?.content ?? "")).length, 0, "no judge call");
+    const users = t.rt.db.getMessages(r.sessionId).filter((m) => m.role === "user");
+    assert.match(users[1].content, /FAIL index.html: no <h1>/);   // the real failure is the next turn's feedback
+  } finally { await t.close(); }
+});
+
 test("goal pauses at the turn budget", async () => {
   const t = await setup("goals:\n  max_turns: 2\n");
   try {

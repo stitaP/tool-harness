@@ -75,7 +75,7 @@ export async function withSandPage<T>(rt: Runtime, url: string, fn: (page: any) 
 /** Bing's results page, read in the sandboxed browser (DuckDuckGo answers a headless browser with an error page, measured;
  * it is tried second). Bing's redirect links (bing.com/ck/a?…&u=a1<base64url>) are decoded to the real URL. */
 export async function browserSearch(rt: Runtime, q: string, n: number): Promise<SandHit[]> {
-  const bing: SandHit[] = await withSandPage<SandHit[]>(rt, `https://www.bing.com/search?q=${encodeURIComponent(q)}&setlang=en&count=${Math.min(20, Math.max(n, 10))}`, (p) => p.evaluate((max: number) => {
+  const bing: SandHit[] = await withSandPage<SandHit[]>(rt, `https://www.bing.com/search?q=${encodeURIComponent(q)}&setlang=en&mkt=en-IN&count=${Math.min(20, Math.max(n, 10))}`, (p) => p.evaluate((max: number) => {
     const out: { title: string; url: string; snippet: string }[] = [];
     for (const li of Array.from(document.querySelectorAll("li.b_algo"))) {
       const a = li.querySelector("h2 a") as HTMLAnchorElement | null;

@@ -1,0 +1,13 @@
+---
+import CmsPage from '~/components/CmsPage.astro';
+import { getPages, pageHref } from '~/lib/cms';
+
+export async function getStaticPaths() {
+  return (await getPages())
+    .filter((p) => pageHref(p.file) !== '/')
+    .map((page) => ({ params: { slug: pageHref(page.file).slice(1) }, props: { page } }));
+}
+const { page } = Astro.props;
+---
+
+<CmsPage page={page} />

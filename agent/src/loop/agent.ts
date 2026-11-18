@@ -5,7 +5,7 @@
  */
 import { excerptBlock } from "../rag/index.js";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
 import type { Msg, ToolCall } from "../state/db.js";
 import type { Runtime } from "../runtime/runtime.js";
 import type { Tool, ToolContext } from "../tools/types.js";
@@ -119,9 +119,16 @@ export async function runTurn(rt: Runtime, o: TurnOptions): Promise<TurnResult> 
   // read-without-act guard: small models often re-read files they were about to fix (and re-read them again
   // after context compression) without ever editing. Track reads/writes per path for this turn.
   const fileReads = new Map<string, number>();
+  // absolute, so "specs/a.md" and "/proj/specs/a.md" count as the same file
+  const baseDir = rt.db.getSession(sid)?.cwd || process.cwd();
   const pathOf = (c: ToolCall): string | null => {
-    try { const a = JSON.parse(c.arguments || "{}"); return typeof a.path === "string" ? a.path.replace(/^\.\//, "") : null; } catch { return null; }
+    try { const a = JSON.parse(c.arguments || "{}"); return typeof a.path === "string" ? (isAbsolute(a.path) ? a.path : resolve(baseDir, a.path)) : null; } catch { return null; }
   };
+  // write-nudge: tool steps in a row that changed no file (reads, listings, searches)
+  const nudgeAfter = Number((rt.cfg.data.agent as any).write_nudge_after ?? 0);
+  let noWriteSteps = 0;
+  const WRITES = /(^|[;&|]\s*)(git (commit|add|mv|rm)|mkdir|cp |mv |touch |tee |rm )|[^2&]>{1,2}\s*[^&\s]/;
+  const READ_CMD = /^\s*(cat|head|tail|less|more|nl|sed -n)\s+(-\S+\s+)*("?)([^\s"|;&>]+)\3\s*$/;
   let compressedThisTurn = 0;
   let computeRetries = 0;
   let badToolCalls = 0;
@@ -331,8 +338,28 @@ export async function runTurn(rt: Runtime, o: TurnOptions): Promise<TurnResult> 
             outputs[i] = await run(c, i);
           }
         }
-        // read-without-act guard
+        // write-nudge (agent.write_nudge_after): a long run of steps that write nothing gets one note per run
+        if (nudgeAfter > 0) {
+          const wrote = resp.toolCalls.some((c) => c.name === "write_file" || c.name === "patch" || c.name === "kanban" ||
+            (c.name === "terminal" && (() => { try { return WRITES.test(String(JSON.parse(c.arguments || "{}").command ?? "")); } catch { return false; } })()));
+          noWriteSteps = wrote ? 0 : noWriteSteps + 1;
+          if (noWriteSteps > 0 && noWriteSteps % nudgeAfter === 0)
+            outputs[outputs.length - 1] += `\n\n[Harness note: ${noWriteSteps} steps in a row without writing anything. You have read enough to start. Write the file(s) this task needs now with write_file (a complete first version is better than more reading), then run the check and fix what it reports.]`;
+        }
+        // read-without-act guard (read_file, and plain "cat FILE"-style terminal reads)
         for (const [i, c] of resp.toolCalls.entries()) {
+          if (c.name === "terminal") {
+            try {
+              const m = READ_CMD.exec(String(JSON.parse(c.arguments || "{}").command ?? ""));
+              if (m && !/^error|exit code: [1-9]/.test(outputs[i] ?? "")) {
+                const k = `${isAbsolute(m[4]) ? m[4] : resolve(baseDir, m[4])}#1`;
+                const n = (fileReads.get(k) ?? 0) + 1;
+                fileReads.set(k, n);
+                if (n >= 2) outputs[i] += `\n\n[Note: you already read ${m[4]} earlier in this task and have not changed it since. Do not read it again — make the change now with patch or write_file.]`;
+              }
+            } catch { /* not JSON */ }
+            continue;
+          }
           const p = pathOf(c);
           if (!p) continue;
           if (c.name === "write_file" || c.name === "patch") { for (const k of [...fileReads.keys()]) if (k.startsWith(`${p}#`)) fileReads.delete(k); continue; }
@@ -340,7 +367,7 @@ export async function runTurn(rt: Runtime, o: TurnOptions): Promise<TurnResult> 
           const offsetKey = `${p}#${(() => { try { return JSON.parse(c.arguments || "{}").offset ?? 1; } catch { return 1; } })()}`;
           const n = (fileReads.get(offsetKey) ?? 0) + 1;
           fileReads.set(offsetKey, n);
-          if (n >= 2) outputs[i] += `\n\n[Note: you already read this part of ${p} earlier in this task and have not changed the file since. Do not read it again — make the change now with patch or write_file.]`;
+          if (n >= 2) outputs[i] += `\n\n[Note: you already read this part of ${(() => { try { return String(JSON.parse(c.arguments || "{}").path); } catch { return p; } })()} earlier in this task and have not changed the file since. Do not read it again — make the change now with patch or write_file.]`;
         }
         // a command that already succeeded and gave the same output again: tell the model it is DONE (weak models re-run it forever)
         for (const [i, c] of resp.toolCalls.entries()) {

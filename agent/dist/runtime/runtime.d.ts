@@ -161,6 +161,10 @@ export declare class Runtime extends EventEmitter {
         tier?: "fast" | "strong";
         prefer?: "fast" | "strong";
         onSession?: (sessionId: string) => void;
+        check?: () => Promise<{
+            done: boolean;
+            reason: string;
+        }>;
     }): Promise<{
         sessionId: string;
         final: string;

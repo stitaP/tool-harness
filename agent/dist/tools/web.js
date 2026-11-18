@@ -93,10 +93,16 @@ async function ddgLite(rt, q, n, signal) {
     return hits;
 }
 /** Wikipedia's own search API: no key, no captcha. Only a last resort: it finds encyclopedia pages, not documentation. */
-async function wikipedia(rt, q, n, signal) {
+export async function wikipedia(rt, q, n, signal) {
     const res = await guardedFetch(rt, `https://en.wikipedia.org/w/api.php?action=opensearch&format=json&limit=${n}&search=${encodeURIComponent(q)}`, {}, signal);
     const j = await res.json();
     return (j?.[1] ?? []).map((title, i) => ({ title, url: j[3]?.[i] ?? "", snippet: j[2]?.[i] ?? "" })).filter((h) => h.url);
+}
+/** Wikipedia's full-text search ("Varanasi toys" finds the article on the craft; opensearch only matches title prefixes). */
+export async function wikipediaSearch(rt, q, n, signal) {
+    const res = await guardedFetch(rt, `https://en.wikipedia.org/w/api.php?action=query&list=search&format=json&srlimit=${n}&srsearch=${encodeURIComponent(q)}`, {}, signal);
+    const j = await res.json();
+    return (j?.query?.search ?? []).map((r) => ({ title: r.title, url: `https://en.wikipedia.org/wiki/${encodeURIComponent(String(r.title).replace(/ /g, "_"))}`, snippet: decodeEntities(String(r.snippet ?? "").replace(/<[^>]+>/g, "")) }));
 }
 async function viaBrowser(rt, q, n) {
     const { browserSearch } = await import("./sandbrowser.js");

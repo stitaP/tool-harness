@@ -35,6 +35,7 @@ export declare const DEFAULT_CONFIG: {
     aux: Partial<ModelConfig>;
     agent: {
         max_iterations: number;
+        write_nudge_after: number;
         tool_profile: string;
         tool_selection: "auto" | "on" | "off";
         max_tool_output_chars: number;
@@ -191,6 +192,7 @@ export declare const DEFAULT_CONFIG: {
     kanban: {
         workers: number;
         worktrees: boolean;
+        worker_web: boolean;
         enabled: boolean;
         guard_chat_writes: boolean;
         cwd: string;

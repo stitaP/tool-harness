@@ -23,6 +23,7 @@ import { runTestsTool } from "../tools/tests.js";
 import { fileHistoryTool } from "../tools/history.js";
 import { pageCheckTool } from "../tools/pagecheck.js";
 import { siteTemplateTool } from "../tools/sitetemplate.js";
+import { siteContentTool, siteBuildTool } from "../tools/site.js";
 import { financeTool } from "../tools/finance.js";
 import { strapiTool } from "../tools/strapi.js";
 import { readFileTool, writeFileTool, patchTool, searchFilesTool, listDirTool } from "../tools/files.js";
@@ -46,7 +47,7 @@ import { MemoryStore } from "../memory/store.js";
 import { SkillStore } from "../skills/store.js";
 import { buildSystemPrompt } from "../prompt/builder.js";
 import { runTurn } from "../loop/agent.js";
-import { afterTurn, goalKey, heartbeatKey, heartbeatPrompt, loopKey, loopPrompt } from "../loop/autonomy.js";
+import { afterTurn, goalChecks, goalKey, heartbeatKey, heartbeatPrompt, loopKey, loopPrompt } from "../loop/autonomy.js";
 import { curate } from "../loop/curator.js";
 import { CronScheduler, cronTool } from "../cron/scheduler.js";
 import { KanbanBoard, kanbanTool } from "../kanban/board.js";
@@ -263,7 +264,7 @@ export class Runtime extends EventEmitter {
     }
     registerBuiltinTools() {
         for (const t of [
-            terminalTool, processTool, runTestsTool, gitTool, githubTool, codeSearchTool, lspTool, fileHistoryTool, pageCheckTool, siteTemplateTool, financeTool, strapiTool, readFileTool, writeFileTool, patchTool, searchFilesTool, listDirTool, officeTool, showDocumentTool, convertDocumentTool,
+            terminalTool, processTool, runTestsTool, gitTool, githubTool, codeSearchTool, lspTool, fileHistoryTool, pageCheckTool, siteTemplateTool, siteContentTool, siteBuildTool, financeTool, strapiTool, readFileTool, writeFileTool, patchTool, searchFilesTool, listDirTool, officeTool, showDocumentTool, convertDocumentTool,
             webSearchTool, webExtractTool, docsLookupTool, todoTool, memoryTool, skillsListTool, skillViewTool, skillManageTool,
             sessionSearchTool, clarifyTool, toolSearchTool, useToolTool, delegateTool, executeCodeTool, visionTool,
             cronTool, pipelineTool, kanbanTool, ragSearchTool, ...browserTools, desktopTool, ...captureTools, webtestTool,
@@ -490,8 +491,16 @@ export class Runtime extends EventEmitter {
         o.onSession?.(s.id);
         if (o.goal)
             this.db.setMeta(goalKey(s.id), { text: o.goal, status: "active", turns: 0, max_turns: this.cfg.data.goals.max_turns, created_at: Date.now() });
-        const first = await this.send(s.id, o.prompt, { source: o.source, approvalMode: o.approvalMode ?? "deny" });
-        await this.waitIdle(s.id);
+        if (o.goal && o.check)
+            goalChecks.set(s.id, o.check);
+        let first;
+        try {
+            first = await this.send(s.id, o.prompt, { source: o.source, approvalMode: o.approvalMode ?? "deny" });
+            await this.waitIdle(s.id);
+        }
+        finally {
+            goalChecks.delete(s.id);
+        }
         const last = [...this.db.getMessages(s.id)].reverse().find((m) => m.role === "assistant" && !m.tool_calls?.length);
         return { sessionId: s.id, final: last?.content ?? first.final, error: first.error, goal: this.db.getMeta(goalKey(s.id)) ?? undefined };
     }

@@ -1,0 +1,9 @@
+---
+import CmsPage from '~/components/CmsPage.astro';
+import { getPages } from '~/lib/cms';
+
+const page = (await getPages()).find((p) => p.slug === 'index' || p.file === 'index.html');
+if (!page) throw new Error('the CMS has no index page (slug "index")');
+---
+
+<CmsPage page={page} />

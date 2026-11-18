@@ -83,6 +83,10 @@ export interface Card {
         report: string;
         shots: number;
     };
+    /** attempts cut short by a restart or crash: not counted as attempts; a card that is interrupted this often is blocked */
+    interrupts?: number;
+    /** tools the worker gets for this card (a narrow set for a small model); default: the profile's tools */
+    tools?: string[];
     branch?: string;
     checkpoint?: {
         head: string;
@@ -118,9 +122,12 @@ export type NewCard = {
     order?: number;
     writes_tests?: boolean;
     review_flags?: string[];
+    tools?: string[];
     /** an explicit key; otherwise an epic is the next main feature (MF010) and a story is numbered after it (US0101) */
     key?: string;
 };
+/** sh -n on a command: the parse error's first line, or null when the shell accepts it. */
+export declare function badShell(cmd: string): string | null;
 export declare class KanbanBoard {
     private rt;
     private active;
@@ -143,6 +150,7 @@ export declare class KanbanBoard {
     get settings(): {
         workers: number;
         worktrees: boolean;
+        worker_web: boolean;
         enabled: boolean;
         guard_chat_writes: boolean;
         cwd: string;
@@ -211,6 +219,17 @@ export declare class KanbanBoard {
     private uncommitted;
     endGit(c: Card): Promise<void>;
     private missingTestFiles;
+    /**
+     * The card's done checks without changing its state: files built (no placeholders), work committed under the key,
+     * and the test command. A worker's goal loop asks this after each turn instead of a judge model; the reason carries
+     * the real failure (the test output), which is what the next turn needs to fix.
+     */
+    quickCheck(ref: string): Promise<{
+        done: boolean;
+        reason: string;
+    }>;
+    /** The card's check run before the worker starts, as a prompt section: what already passes and what is left. */
+    private stateNote;
     /** Run the card's test command. The result is stored on the card. */
     runTests(ref: string): Promise<TestResult>;
     /** Move a card to done only if its tests pass. */

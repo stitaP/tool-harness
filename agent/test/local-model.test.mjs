@@ -155,3 +155,43 @@ test("llama.cpp 'Compute error.' 500 is classified as a compute error (retryable
   assert.equal(e.kind, "compute"); assert.equal(e.retryable, true);
   assert.equal(classifyHttpError(500, '{"error":{"message":"boom"}}').kind, "server");
 });
+
+test("re-read guard treats relative, absolute and 'cat FILE' reads as the same file", async () => {
+  const t = await setup("agent:\n  tool_profile: slm\n");
+  try {
+    writeFileSync(join(t.work, "spec.md"), "# spec\n");
+    t.mock.script([
+      { tool_calls: [call("read_file", { path: "spec.md" })] },
+      { tool_calls: [call("read_file", { path: join(t.work, "spec.md") })] },
+      { tool_calls: [call("terminal", { command: "cat spec.md" })] },
+      { content: "done" },
+    ]);
+    const s = t.rt.createSession({ source: "cli", cwd: t.work });
+    await t.rt.send(s.id, "read the spec");
+    const outs = [...t.rt.db.getMessages(s.id)].filter((m) => m.role === "tool").map((m) => m.content);
+    assert.doesNotMatch(outs[0], /already read/);
+    assert.match(outs[1], /already read this part of .*spec\.md/, "absolute path = same file");
+    assert.match(outs[2], /already read spec\.md/, "cat counts as a read");
+  } finally { await t.close(); }
+});
+
+test("agent.write_nudge_after: a run of steps that write nothing gets a 'write now' note; a write resets it", async () => {
+  const t = await setup("agent:\n  tool_profile: slm\n  write_nudge_after: 2\n");
+  try {
+    for (const f of ["a.md", "b.md", "c.md", "d.md"]) writeFileSync(join(t.work, f), "x\n");
+    t.mock.script([
+      { tool_calls: [call("read_file", { path: "a.md" })] },
+      { tool_calls: [call("read_file", { path: "b.md" })] },
+      { tool_calls: [call("write_file", { path: "out.html", content: "<h1>x</h1>\n" })] },
+      { tool_calls: [call("read_file", { path: "c.md" })] },
+      { tool_calls: [call("terminal", { command: "git add out.html && git commit -m x" })] },
+      { tool_calls: [call("read_file", { path: "d.md" })] },
+      { content: "done" },
+    ]);
+    const s = t.rt.createSession({ source: "cli", cwd: t.work });
+    await t.rt.send(s.id, "build it");
+    const outs = [...t.rt.db.getMessages(s.id)].filter((m) => m.role === "tool").map((m) => m.content);
+    const nudged = outs.map((o) => /2 steps in a row without writing/.test(o));
+    assert.deepEqual(nudged, [false, true, false, false, false, false]);
+  } finally { await t.close(); }
+});

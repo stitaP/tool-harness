@@ -105,7 +105,7 @@ export interface StoryPlan {
     flags?: string[];
 }
 export interface DesignProgress {
-    stage: "read" | "outline" | "research" | "prior-art" | "plan" | "check" | "review" | "board" | "done" | "error";
+    stage: "read" | "outline" | "research" | "prior-art" | "plan" | "check" | "review" | "board" | "done" | "error" | "estimate";
     message: string;
     done?: number;
     total?: number;
@@ -160,6 +160,13 @@ export interface DesignOptions {
     priorArt?: boolean;
     maxSearches?: number;
     storiesPerEpic?: number;
+    /** start over even when an unfinished run of the same design exists (default: resume it) */
+    fresh?: boolean;
+    /**
+     * lean run for slow models and small builds: research only the questions the design lists (one page each, one round),
+     * 2 stories per epic, rule checks without the model's critique and rewrite rounds, no gap review
+     */
+    lean?: boolean;
     signal?: AbortSignal;
     onProgress?: (p: DesignProgress) => void;
 }
@@ -229,7 +236,9 @@ export declare function orderByEpic(stories: StoryPlan[], ov: Overview): StoryPl
 export declare function reviewPlan(deps: DesignDeps, ov: Overview, notes: ChunkNotes[], stories: StoryPlan[], budget: number, signal?: AbortSignal): Promise<string[]>;
 export declare function storyBody(s: StoryPlan, ov: Overview, epic: EpicPlan, specRel: string, fs: Finding[]): string;
 export declare function defaultDeps(rt: Runtime): DesignDeps;
-export declare function designToBoard(rt: Runtime, o: DesignOptions, deps?: DesignDeps): Promise<DesignResult>;
+/** The newest run folder of this design that did not finish (no report.md) and was made from the same text: it is resumed. */
+export declare function unfinishedRun(root: string, name: string, markdown: string): string | undefined;
+export declare function designToBoard(rt: Runtime, o: DesignOptions, depsIn?: DesignDeps): Promise<DesignResult>;
 export interface DesignJob {
     id: string;
     source: string;

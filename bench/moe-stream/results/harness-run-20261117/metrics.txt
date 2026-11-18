@@ -1,0 +1,15 @@
+llamacpp:prompt_tokens_total 980
+llamacpp:prompt_tokens_cached_total 0
+llamacpp:prompt_seconds_total 40.9256
+llamacpp:tokens_predicted_total 434
+llamacpp:tokens_predicted_seconds_total 30.4111
+llamacpp:n_decode_total 437
+llamacpp:n_tokens_max 1093
+llamacpp:spec_decode_num_draft_tokens_total 0
+llamacpp:spec_decode_num_accepted_tokens_total 0
+llamacpp:spec_decode_num_drafts_total 0
+llamacpp:prompt_tokens_seconds 23.9459
+llamacpp:predicted_tokens_seconds 14.2053
+llamacpp:requests_processing 0
+llamacpp:requests_deferred 0
+llamacpp:n_busy_slots_per_decode 1
