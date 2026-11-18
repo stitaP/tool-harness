@@ -449,6 +449,284 @@
         "commit": "38e8cb8ff5cd1fbd4c08a1a5d94340c37741230b"
       },
       "notes": "Needs guacd (the server-side proxy); the official Docker images are the easy way to run both."
+    },
+    {
+      "id": "cms-payload",
+      "title": "Headless CMS (Payload 3, SQLite): pages and site settings for the site pipeline, admin UI, REST and GraphQL",
+      "category": "cms",
+      "framework": "next",
+      "status": "listed",
+      "license": "MIT",
+      "upstream": "https://github.com/payloadcms/payload/tree/main/templates/blank",
+      "source": {
+        "type": "create",
+        "command": "npx -y create-payload-app@3.90.2 -n {name} -t blank --db sqlite --db-connection-string file:./{name}.db --no-agent --use-npm --no-deps",
+        "creates": "{name}"
+      },
+      "overlay": "cms-payload",
+      "setup": "node stitap-setup.mjs",
+      "install": "npm install",
+      "dev": "npm run dev -- --port {port} --hostname 127.0.0.1",
+      "port": 3000,
+      "provides": [
+        "admin panel at /admin",
+        "pages collection (stitaP content contract)",
+        "site global",
+        "REST API /api/pages, /api/globals/site",
+        "SQLite"
+      ],
+      "after_create": [
+        "Start it (npm run dev), then the site pipeline creates the first admin and pushes the pages: harness site publish."
+      ],
+      "content": {
+        "role": "cms",
+        "fits": [
+          "content",
+          "blog",
+          "docs"
+        ],
+        "memory_mb": 1200,
+        "looks": "Payload admin UI to edit every page and the site settings; REST and GraphQL API",
+        "adapter": "cms-payload"
+      },
+      "pins": {
+        "next": "16.4.6",
+        "sharp": "0.35.5"
+      },
+      "notes": "Pins next 16.4.6 and sharp 0.35.5 (fixes for advisories in the versions the template ships, GHSA-mfr8-8qww-v76h and the librsvg CVE); the dev server listens on 127.0.0.1 only. site publish lists remaining advisories (npm audit) in its report."
+    },
+    {
+      "id": "site-astrowind",
+      "title": "Content website (Astro 7 + Tailwind 4, AstroWind theme) rendered from a headless CMS",
+      "category": "website",
+      "framework": "astro",
+      "status": "listed",
+      "license": "MIT",
+      "upstream": "https://github.com/onwidget/astrowind",
+      "source": {
+        "type": "git",
+        "repo": "https://github.com/onwidget/astrowind",
+        "commit": "14e1a691f80548dcc36370847b1a02c0d0b12821"
+      },
+      "remove": [
+        "src/pages/homes",
+        "src/pages/landing",
+        "src/pages/about.astro",
+        "src/pages/contact.astro",
+        "src/pages/pricing.astro",
+        "src/pages/services.astro",
+        "src/pages/privacy.md",
+        "src/pages/terms.md",
+        "src/pages/[...blog]",
+        "src/pages/rss.xml.ts"
+      ],
+      "overlay": "frontend-astrowind",
+      "replace": [
+        {
+          "file": "src/config.yaml",
+          "find": "name: AstroWind",
+          "with": "name: {site_name}"
+        },
+        {
+          "file": "src/config.yaml",
+          "find": "default: AstroWind",
+          "with": "default: {site_name}"
+        },
+        {
+          "file": "src/config.yaml",
+          "find": "template: '%s — AstroWind'",
+          "with": "template: '%s — {site_name}'"
+        },
+        {
+          "file": "src/config.yaml",
+          "find": "site_name: AstroWind",
+          "with": "site_name: {site_name}"
+        },
+        {
+          "file": "src/config.yaml",
+          "find": "googleSiteVerificationId: orcPxI47GSa-cRvY11tUe6iGg2IO_RPvnA1q95iEM3M",
+          "with": "googleSiteVerificationId: false"
+        },
+        {
+          "file": "src/config.yaml",
+          "find": "  blog:\n    isEnabled: true",
+          "with": "  blog:\n    isEnabled: false"
+        }
+      ],
+      "env": {
+        "CMS_URL": "{backend_url}",
+        "CMS_KIND": "payload"
+      },
+      "defaults": {
+        "backend_url": "http://localhost:3000"
+      },
+      "backend": "cms-payload",
+      "install": "npm install",
+      "dev": "npm run dev -- --port {port} --host 127.0.0.1",
+      "build": "npm run build",
+      "port": 4321,
+      "provides": [
+        "static site in dist/",
+        "hero, stats, linked cards, filterable grid, timeline, sections, sources",
+        "dark mode",
+        "sitemap"
+      ],
+      "content": {
+        "role": "frontend",
+        "fits": [
+          "content",
+          "blog"
+        ],
+        "reads": [
+          "cms-payload"
+        ],
+        "memory_mb": 1500,
+        "looks": "Astro static site in the AstroWind theme: Tailwind, large hero, stat counters, linked card grid, filterable grid, timeline, dark mode",
+        "adapter": "frontend-astrowind"
+      },
+      "output": "dist"
+    },
+    {
+      "id": "site-nuxt-ui",
+      "title": "Content website (Nuxt 4 + Nuxt UI 4, landing template) rendered from a headless CMS",
+      "category": "website",
+      "framework": "nuxt",
+      "status": "listed",
+      "license": "MIT",
+      "upstream": "https://github.com/nuxt-ui-templates/landing",
+      "source": {
+        "type": "git",
+        "repo": "https://github.com/nuxt-ui-templates/landing",
+        "commit": "891a7a226f511e2ffd641cd78a1c31d848567993"
+      },
+      "remove": [
+        "content",
+        "content.config.ts",
+        "app/components/HeroTerminal.vue",
+        "app/components/TemplateMenu.vue"
+      ],
+      "overlay": "frontend-nuxt-ui",
+      "replace": [
+        {
+          "file": "app/app.config.ts",
+          "find": "primary: 'lime'",
+          "with": "primary: '{brand_color}'"
+        }
+      ],
+      "defaults": {
+        "backend_url": "http://localhost:3000",
+        "brand_color": "amber"
+      },
+      "env": {
+        "CMS_URL": "{backend_url}",
+        "CMS_KIND": "payload"
+      },
+      "backend": "cms-payload",
+      "install": "npm install",
+      "dev": "npm run dev -- --port {port} --host 127.0.0.1",
+      "build": "npx nuxt generate",
+      "output": ".output/public",
+      "port": 3003,
+      "provides": [
+        "static site in .output/public (nuxt generate)",
+        "Nuxt UI hero, card grids with spotlight, stats, filterable grid, UTimeline, colour-mode switch"
+      ],
+      "content": {
+        "role": "frontend",
+        "fits": [
+          "content",
+          "blog",
+          "docs"
+        ],
+        "reads": [
+          "cms-payload"
+        ],
+        "memory_mb": 2000,
+        "looks": "Nuxt UI landing style: bold gradient hero, spotlight cards, badges, polished timeline, dark/light switch, motion",
+        "adapter": "frontend-nuxt-ui"
+      }
+    },
+    {
+      "id": "site-next-tailwind",
+      "title": "Content website (Next.js 15 + Tailwind 4, Tailwind Next.js starter theme) rendered from a headless CMS",
+      "category": "website",
+      "framework": "next",
+      "status": "listed",
+      "license": "MIT",
+      "upstream": "https://github.com/timlrx/tailwind-nextjs-starter-blog",
+      "source": {
+        "type": "git",
+        "repo": "https://github.com/timlrx/tailwind-nextjs-starter-blog",
+        "commit": "b45bef66b40c63b6f57c15ee8cd090682238df4c"
+      },
+      "remove": [
+        "app/blog",
+        "app/tags",
+        "app/projects",
+        "app/about",
+        "app/api",
+        "app/Main.tsx",
+        "data/blog"
+      ],
+      "overlay": "frontend-next-tailwind",
+      "replace": [
+        {
+          "file": "data/siteMetadata.js",
+          "find": "title: 'Next.js Starter Blog',",
+          "with": "title: '{site_name}',"
+        },
+        {
+          "file": "data/siteMetadata.js",
+          "find": "headerTitle: 'TailwindBlog',",
+          "with": "headerTitle: '{site_name}',"
+        },
+        {
+          "file": "data/siteMetadata.js",
+          "find": "description: 'A blog created with Next.js and Tailwind.css',",
+          "with": "description: '{description}',"
+        },
+        {
+          "file": "data/siteMetadata.js",
+          "find": "author: 'Tails Azimuth',",
+          "with": "author: '{company}',"
+        }
+      ],
+      "defaults": {
+        "backend_url": "http://localhost:3000",
+        "description": "{site_name}"
+      },
+      "env": {
+        "CMS_URL": "{backend_url}",
+        "CMS_KIND": "payload"
+      },
+      "backend": "cms-payload",
+      "install": "npm install",
+      "dev": "node scripts/cms-sync.mjs && npm run dev -- --port {port} --hostname 127.0.0.1",
+      "build": "node scripts/cms-sync.mjs && EXPORT=1 UNOPTIMIZED=1 npm run build",
+      "output": "out",
+      "port": 3002,
+      "provides": [
+        "static export in out/",
+        "Tailwind typography, gradient hero, stat tiles, linked cards, filterable grid, timeline, search, dark mode"
+      ],
+      "content": {
+        "role": "frontend",
+        "fits": [
+          "content",
+          "blog"
+        ],
+        "reads": [
+          "cms-payload"
+        ],
+        "memory_mb": 2500,
+        "looks": "Next.js with the Tailwind starter theme: clean editorial typography, gradient hero, stat tiles, hover cards, timeline, command-bar search, dark mode",
+        "adapter": "frontend-next-tailwind"
+      },
+      "pins": {
+        "next": "15.5.29",
+        "image-size": "2.1.0"
+      },
+      "notes": "Pins next 15.5.29 (critical and high advisories in the 15.5.12 the theme ships, which also cover sharp and postcss) and image-size 2.1.0. The build lints with the theme's Prettier rules, so the pack's files follow them."
     }
   ]
 }

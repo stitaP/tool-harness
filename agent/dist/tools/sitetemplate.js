@@ -4,7 +4,7 @@
  * config instead of writing a site. Only permissive licenses are catalogued; the upstream LICENSE stays in
  * every generated project and TEMPLATE-NOTICE.md records where it came from.
  */
-import { chmodSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { obj, str, int, bool, enm } from "./types.js";
@@ -91,53 +91,77 @@ export const siteTemplateTool = {
         if (a.brand_color)
             vars.brand_color = a.brand_color;
         const steps = [];
-        if (t.source.type === "git") {
-            await sh(ctx, `git init -q ${q(target)} && git -C ${q(target)} fetch -q --depth 1 ${q(t.source.repo)} ${t.source.commit} && git -C ${q(target)} checkout -q FETCH_HEAD`, parent, 600);
-            steps.push(`fetched ${t.source.repo} at ${t.source.commit.slice(0, 12)}`);
-        }
-        else {
-            await sh(ctx, `CI=1 ${fill(t.source.command, vars)} < /dev/null`, parent, 900);
-            steps.push(`generated with ${fill(t.source.command, vars).split(" -n ")[0].replace(/^npx -y /, "")}`);
-        }
-        if (t.patch) {
-            await sh(ctx, `git apply --whitespace=nowarn ${q(join(TEMPLATES_DIR, t.patch))}`, target, 120);
-            steps.push(`applied ${t.patch}`);
-        }
-        for (const r of t.remove ?? [])
-            rmSync(join(target, r), { recursive: true, force: true });
-        const missed = [];
-        for (const r of t.replace ?? []) {
-            const f = join(target, r.file);
-            const text = existsSync(f) ? readFileSync(f, "utf8") : "";
-            if (!text.includes(r.find)) {
-                missed.push(r.file);
-                continue;
+        const fresh = !existsSync(target);
+        try {
+            if (t.source.type === "git") {
+                await sh(ctx, `git init -q ${q(target)} && git -C ${q(target)} fetch -q --depth 1 ${q(t.source.repo)} ${t.source.commit} && git -C ${q(target)} checkout -q FETCH_HEAD`, parent, 600);
+                steps.push(`fetched ${t.source.repo} at ${t.source.commit.slice(0, 12)}`);
             }
-            // inside JS/TS string literals a name like "Prasu's Store" needs its quote escaped
-            const js = /\.(m?[jt]s|cjs)$/.test(r.file);
-            const safe = js ? Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, String(v ?? "").replace(/\\/g, "\\\\").replace(/'/g, "\\'")])) : vars;
-            writeFileSync(f, text.split(r.find).join(fill(r.with, safe)));
-        }
-        if (t.replace?.length)
-            steps.push(`applied brand settings${missed.length ? ` (not found in: ${[...new Set(missed)].join(", ")})` : ""}`);
-        rmSync(join(target, ".git"), { recursive: true, force: true }); // the project is yours: no upstream history
-        if (t.env) {
-            const envFile = join(target, ".env");
-            const base = existsSync(envFile) ? readFileSync(envFile, "utf8") : existsSync(join(target, ".env.example")) ? readFileSync(join(target, ".env.example"), "utf8") : "";
-            const values = Object.fromEntries(Object.entries(t.env).map(([k, v]) => [k, fill(v, vars)]).filter(([, v]) => v !== ""));
-            writeFileSync(envFile, mergeEnv(base, values));
-            try {
-                chmodSync(envFile, 0o600);
+            else {
+                const out = await sh(ctx, `CI=1 ${fill(t.source.command, vars)} < /dev/null`, parent, 900);
+                // a generator can exit 0 without writing the project (measured: create-payload-app under CI=1)
+                if (!existsSync(join(target, "package.json")))
+                    throw new Error(`the generator finished but ${target} has no package.json. Its output:\n${out.trim().slice(-1500)}`);
+                steps.push(`generated with ${fill(t.source.command, vars).split(" -n ")[0].replace(/^npx -y /, "")}`);
             }
-            catch { /* Windows */ } // secrets inside; `mode` applies only to new files
-            steps.push(`wrote .env (${Object.keys(values).join(", ")})`);
+            if (t.patch) {
+                await sh(ctx, `git apply --whitespace=nowarn ${q(join(TEMPLATES_DIR, t.patch))}`, target, 120);
+                steps.push(`applied ${t.patch}`);
+            }
+            for (const r of t.remove ?? [])
+                rmSync(join(target, r), { recursive: true, force: true });
+            if (t.overlay) {
+                cpSync(join(TEMPLATES_DIR, "packs", t.overlay), target, { recursive: true, force: true });
+                steps.push(`added the ${t.overlay} files`);
+            }
+            if (t.setup) {
+                await sh(ctx, fill(t.setup, vars), target, 300);
+                steps.push(`ran ${fill(t.setup, vars)}`);
+            }
+            const missed = [];
+            for (const r of t.replace ?? []) {
+                const f = join(target, r.file);
+                const text = existsSync(f) ? readFileSync(f, "utf8") : "";
+                if (!text.includes(r.find)) {
+                    missed.push(r.file);
+                    continue;
+                }
+                // inside JS/TS string literals a name like "Prasu's Store" needs its quote escaped
+                const js = /\.(m?[jt]s|cjs)$/.test(r.file);
+                const safe = js ? Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, String(v ?? "").replace(/\\/g, "\\\\").replace(/'/g, "\\'")])) : vars;
+                writeFileSync(f, text.split(r.find).join(fill(r.with, safe)));
+            }
+            if (t.replace?.length)
+                steps.push(`applied brand settings${missed.length ? ` (not found in: ${[...new Set(missed)].join(", ")})` : ""}`);
+            rmSync(join(target, ".git"), { recursive: true, force: true }); // the project is yours: no upstream history
+            if (t.env) {
+                const envFile = join(target, ".env");
+                const base = existsSync(envFile) ? readFileSync(envFile, "utf8") : existsSync(join(target, ".env.example")) ? readFileSync(join(target, ".env.example"), "utf8") : "";
+                const values = Object.fromEntries(Object.entries(t.env).map(([k, v]) => [k, fill(v, vars)]).filter(([, v]) => v !== ""));
+                writeFileSync(envFile, mergeEnv(base, values));
+                try {
+                    chmodSync(envFile, 0o600);
+                }
+                catch { /* Windows */ } // secrets inside; `mode` applies only to new files
+                steps.push(`wrote .env (${Object.keys(values).join(", ")})`);
+            }
+            writeFileSync(join(target, "TEMPLATE-NOTICE.md"), `# Template origin\n\nCreated from **${t.title}** (template \`${t.id}\`).\n\n- Upstream: ${t.upstream}\n` +
+                `- Version: ${t.source.type === "git" ? `commit ${t.source.commit}` : t.source.command.split(" ").find((w) => /@\d/.test(w)) ?? "pinned generator"}\n- License: ${t.license} — keep the upstream license file and its copyright notice.\n` +
+                (t.patch ? `- Changes: ${t.patch} from the stitaP template library.\n` : ""));
+            if (t.pins && Object.keys(t.pins).length) {
+                await sh(ctx, `npm pkg set ${Object.entries(t.pins).map(([k, v]) => q(`dependencies.${k}=${v}`)).join(" ")}`, target, 120);
+                steps.push(`pinned ${Object.entries(t.pins).map(([k, v]) => `${k} ${v}`).join(", ")}`);
+            }
+            if (a.install && t.install) {
+                await sh(ctx, t.install, target, 1800);
+                steps.push(`installed dependencies (${t.install})`);
+            }
         }
-        writeFileSync(join(target, "TEMPLATE-NOTICE.md"), `# Template origin\n\nCreated from **${t.title}** (template \`${t.id}\`).\n\n- Upstream: ${t.upstream}\n` +
-            `- Version: ${t.source.type === "git" ? `commit ${t.source.commit}` : t.source.command.split(" ").find((w) => /@\d/.test(w)) ?? "pinned generator"}\n- License: ${t.license} — keep the upstream license file and its copyright notice.\n` +
-            (t.patch ? `- Changes: ${t.patch} from the stitaP template library.\n` : ""));
-        if (a.install && t.install) {
-            await sh(ctx, t.install, target, 1800);
-            steps.push(`installed dependencies (${t.install})`);
+        catch (e) {
+            // a half-made project would block the next try ("already exists"): remove what this call created
+            if (fresh)
+                rmSync(target, { recursive: true, force: true });
+            throw e;
         }
         const run = t.dev ? fill(t.dev, vars) : "see README.md";
         return `Created ${target} from ${t.id} (${t.license}).\n- ${steps.join("\n- ")}\n` +

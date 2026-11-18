@@ -65,6 +65,7 @@ export class AnthropicProvider implements Provider {
     if (req.tools?.length) body.tools = req.tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.parameters }));
     if (req.stop?.length) body.stop_sequences = req.stop;
     if (req.effort) applyClaudeEffort(body, this.o.model, req.effort);
+    if (req.schema) body.output_config = { ...(body.output_config ?? {}), format: { type: "json_schema", schema: req.schema.schema } };
     const url = (this.o.baseUrl ?? "https://api.anthropic.com").replace(/\/+$/, "") + "/v1/messages";
     let res: Response;
     try {

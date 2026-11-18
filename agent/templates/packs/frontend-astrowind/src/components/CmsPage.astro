@@ -1,0 +1,64 @@
+---
+/**
+ * One CMS page in the AstroWind theme (stitaP site pack). Block → widget:
+ * intro → Hero, facts → Stats, cards → Features2 (linked cards), grid → FilterGrid, timeline → Timeline,
+ * sections → Sections, sources → SourceList. Props the theme inserts as HTML get esc(): the CMS holds text.
+ */
+import Layout from '~/layouts/PageLayout.astro';
+import Header from '~/components/widgets/Header.astro';
+import Hero from '~/components/widgets/Hero.astro';
+import Stats from '~/components/widgets/Stats.astro';
+import Features2 from '~/components/widgets/Features2.astro';
+import Timeline from '~/components/widgets/Timeline.astro';
+import FilterGrid from '~/components/widgets/FilterGrid.astro';
+import Sections from '~/components/widgets/Sections.astro';
+import SourceList from '~/components/widgets/SourceList.astro';
+import { headerData } from '~/navigation';
+import { esc, getSite, pageHref, type CmsPage } from '~/lib/cms';
+
+export interface Props { page: CmsPage }
+const { page } = Astro.props;
+const site = await getSite();
+const b = page.blocks ?? {};
+const metadata = { title: page.title, description: page.description };
+const here = pageHref(page.file);
+const links = headerData.links.map((l) => ({ ...l, ...(l.href === here ? { ariaLabel: `${l.text} (current page)` } : {}) }));
+const timeline = [...(b.timeline?.items ?? [])].sort((x, y) => x.date.localeCompare(y.date));
+---
+
+<Layout metadata={metadata}>
+  <Header slot="header" links={links} actions={[]} isSticky showToggleTheme />
+
+  <Hero tagline={esc(site.name)} title={esc(page.h1)} subtitle={esc(page.intro)} />
+
+  {
+    b.facts?.items?.length ? (
+      <Stats
+        title="Key facts"
+        stats={b.facts.items.map((f) => ({ amount: f.value, title: f.year ? `${f.label} (${f.year})` : f.label }))}
+      />
+    ) : null
+  }
+
+  {
+    b.cards?.items?.length ? (
+      <Features2
+        title="Explore"
+        columns={Math.min(3, b.cards.items.length)}
+        items={b.cards.items.map((c) => ({ title: esc(c.title), description: esc(c.text), href: pageHref(c.link), icon: 'tabler:arrow-right' }))}
+      />
+    ) : null
+  }
+
+  {b.grid?.items?.length ? <FilterGrid items={b.grid.items} keys={b.grid.filterKeys ?? []} /> : null}
+
+  {
+    timeline.length ? (
+      <Timeline title="Timeline" items={timeline.map((t) => ({ date: t.date, description: esc(t.text) }))} />
+    ) : null
+  }
+
+  {b.sections?.length ? <Sections sections={b.sections} /> : null}
+
+  {b.sources?.length ? <SourceList sources={b.sources} /> : null}
+</Layout>

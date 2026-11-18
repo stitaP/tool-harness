@@ -149,7 +149,11 @@ export class OpenAIProvider {
             body.stop = req.stop;
         if (req.effort)
             applyEffort(body, req.effort, this.o.baseUrl);
-        if (req.json)
+        if (req.thinkingBudget !== undefined && req.thinkingBudget >= 0 && isLocalHttp(this.o.baseUrl))
+            body.thinking_budget_tokens = req.thinkingBudget;
+        if (req.schema)
+            body.response_format = { type: "json_schema", json_schema: { name: req.schema.name, schema: req.schema.schema, strict: true } };
+        else if (req.json)
             body.response_format = { type: "json_object" };
         if (stream && !this.noStreamOptions)
             body.stream_options = { include_usage: true };
@@ -161,7 +165,7 @@ export class OpenAIProvider {
                 return this.chat(req);
             }
             if (res.status === 400 && body.response_format && /response_format/i.test(text)) {
-                return this.chat({ ...req, json: false });
+                return this.chat({ ...req, json: false, schema: undefined });
             }
             throw classifyHttpError(res.status, text, res.headers.get("retry-after"));
         }

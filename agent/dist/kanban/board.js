@@ -4,7 +4,7 @@
  * a test command that gates "done", threaded comments, a status history and linked git commits. Cards are dispatched
  * to worker sessions in goal mode; interrupted cards (power cut, crash) are put back on the queue by recover().
  */
-import { execFile } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync, chmodSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 import { shortId, errMsg } from "../util/misc.js";
@@ -35,6 +35,14 @@ function run(cmd, args, cwd, timeoutMs = 20_000) {
     });
 }
 const tail = (s, n = 4000) => (s.length > n ? `…${s.slice(-n)}` : s);
+const INTERRUPT_LIMIT = 5;
+/** sh -n on a command: the parse error's first line, or null when the shell accepts it. */
+export function badShell(cmd) {
+    const r = spawnSync("/bin/sh", ["-n", "-c", cmd], { encoding: "utf8", timeout: 5000 });
+    if (r.status === 0)
+        return null;
+    return (r.stderr || r.stdout || `exit ${r.status}`).split("\n").map((l) => l.replace(/^\/bin\/sh: (-c: )?(line \d+: )?/, "")).filter(Boolean)[0] ?? `exit ${r.status}`;
+}
 export class KanbanBoard {
     rt;
     active = new Set();
@@ -130,7 +138,7 @@ export class KanbanBoard {
             depends_on: (p.depends_on ?? []).map((d) => this.get(d)?.id ?? d), review: !!p.review, comments: [], created_at: now, updated_at: now, attempts: 0,
             ...(parent ? { parent } : {}), ...(p.links?.length ? { links: p.links } : {}), ...(p.acceptance?.length ? { acceptance: p.acceptance } : {}),
             ...(p.test_cmd ? { test_cmd: p.test_cmd } : {}), ...(p.spec ? { spec: p.spec } : {}), ...(p.cwd ? { cwd: p.cwd } : {}), ...(folder ? { folder } : {}), ...(p.functional?.length ? { functional: p.functional } : {}),
-            ...(p.kind ? { kind: p.kind } : {}), ...(p.writes_tests ? { writes_tests: true } : {}), ...(p.review_flags?.length ? { review_flags: p.review_flags } : {}), ...(p.section ? { section: p.section } : {}), ...(p.summary ? { summary: p.summary } : {}), ...(p.test_cases?.length ? { test_cases: p.test_cases } : {}), ...(p.files?.length ? { files: p.files } : {}), ...(p.exports && Object.keys(p.exports).length ? { exports: p.exports } : {}), ...(p.order !== undefined ? { order: p.order } : {}),
+            ...(p.kind ? { kind: p.kind } : {}), ...(p.writes_tests ? { writes_tests: true } : {}), ...(p.review_flags?.length ? { review_flags: p.review_flags } : {}), ...(p.tools?.length ? { tools: p.tools } : {}), ...(p.section ? { section: p.section } : {}), ...(p.summary ? { summary: p.summary } : {}), ...(p.test_cases?.length ? { test_cases: p.test_cases } : {}), ...(p.files?.length ? { files: p.files } : {}), ...(p.exports && Object.keys(p.exports).length ? { exports: p.exports } : {}), ...(p.order !== undefined ? { order: p.order } : {}),
             history: [{ at: now, from: null, to: status, by: "user", reason: "created" }], commits: [] };
         this.save(c);
         this.rollup(c.parent);
@@ -304,6 +312,44 @@ export class KanbanBoard {
         const cwd = this.cwdOf(c);
         return [...c.test_cmd.matchAll(/(?:^|\s)((?:\.\/)?tests?\/[\w./-]+\.(?:m?js|ts))\b/g)].map((m) => m[1]).filter((p) => !existsSync(join(cwd, p)));
     }
+    /**
+     * The card's done checks without changing its state: files built (no placeholders), work committed under the key,
+     * and the test command. A worker's goal loop asks this after each turn instead of a judge model; the reason carries
+     * the real failure (the test output), which is what the next turn needs to fix.
+     */
+    async quickCheck(ref) {
+        const c = this.need(ref);
+        if (c.files?.length || (c.exports && Object.keys(c.exports).length)) {
+            const bad = [...checkBuilt(this.cwdOf(c), c.files, c.exports), ...stubFiles(this.cwdOf(c), c.files)];
+            if (bad.length)
+                return { done: false, reason: `not built yet: ${bad.join("; ")}` };
+        }
+        if (c.test_cmd) {
+            const t = await this.runTests(c.id);
+            if (t.code !== 0)
+                return { done: false, reason: `the definition of done \`${c.test_cmd}\` exits ${t.code}:\n${tail(t.output, 1200)}` };
+        }
+        const unsaved = await this.uncommitted(c);
+        if (unsaved)
+            return { done: false, reason: unsaved };
+        return { done: true, reason: c.test_cmd ? `\`${c.test_cmd}\` passes and the work is committed under ${c.key ?? c.id}` : "files built and committed" };
+    }
+    /** The card's check run before the worker starts, as a prompt section: what already passes and what is left. */
+    async stateNote(c) {
+        try {
+            const q = await this.quickCheck(c.id);
+            const failing = /^(not built yet|the definition of done)/.test(q.reason);
+            const what = q.done
+                ? "The definition of done already passes and the work is committed. Check the acceptance criteria against the existing files; if they hold, finish now with your report, otherwise make only the missing change."
+                : failing
+                    ? `The check does not pass yet: ${q.reason}\nMake it pass.`
+                    : `The definition of done ALREADY PASSES on the files as they are; only this is missing: ${q.reason}\nCheck the acceptance criteria against the existing files, change only what they still need, commit with ${c.key ?? "the card key"}, and finish.`;
+            return `\n\nCURRENT STATE (the card's check, run just now):\n${what}`;
+        }
+        catch {
+            return "";
+        }
+    }
     /** Run the card's test command. The result is stored on the card. */
     async runTests(ref) {
         const c = this.need(ref);
@@ -420,9 +466,12 @@ export class KanbanBoard {
         for (const c of this.listAll("running")) {
             if (this.active.has(c.id) || c.type === "epic")
                 continue; // an epic's status follows its stories
-            const exhausted = c.attempts >= (this.cfg.max_attempts ?? 3);
-            this.comment(c.id, `Interrupted by a restart or crash (attempt ${c.attempts}). ${exhausted ? "Attempts exhausted; blocked." : "Re-queued; the next worker resumes from the commits and notes on this card."}`, "system");
-            out.push(this.update(c.id, { status: exhausted ? "blocked" : "ready" }, { by: "system", reason: "interrupted" }));
+            // the attempt was cut short, it did not fail: it is not counted. A card that keeps getting interrupted (it may be what
+            // crashes the worker) is blocked after INTERRUPT_LIMIT interruptions instead.
+            const interrupts = (c.interrupts ?? 0) + 1;
+            const tooMany = interrupts >= INTERRUPT_LIMIT;
+            this.comment(c.id, `Interrupted by a restart or crash during attempt ${c.attempts}; that attempt is not counted (interruption ${interrupts} of ${INTERRUPT_LIMIT}). ${tooMany ? "Interrupted too often; blocked so a person can look." : "Re-queued; the next worker resumes from the commits and notes on this card."}`, "system");
+            out.push(this.update(c.id, { status: tooMany ? "blocked" : "ready", attempts: Math.max(0, c.attempts - 1), interrupts }, { by: "system", reason: "interrupted" }));
         }
         return out;
     }
@@ -467,7 +516,7 @@ export class KanbanBoard {
             "LAST attempt. Throw away what does not work and rewrite the failing file from zero in the simplest possible way. If you still cannot finish, add a comment (kanban action=comment) that says exactly what is missing and why, so a person can step in.",
         ];
         const i = Math.min(Math.max(n, 1), plans.length) - 1;
-        return `ATTEMPT ${n} of ${max}. ${plans[i]}${n > 1 ? "\nBefore coding, run at least one web lookup (docs_lookup or web_search) and note in your report which page you used." : ""}`;
+        return `ATTEMPT ${n} of ${max}. ${plans[i]}${n > 1 && this.cfg.worker_web !== false ? "\nBefore coding, run at least one web lookup (docs_lookup or web_search) and note in your report which page you used." : ""}`;
     }
     /** A spec too long to read in one go (a whole design book): the worker searches it instead. */
     specIsLarge(c) {
@@ -497,7 +546,8 @@ export class KanbanBoard {
             deps ? `Results of prerequisite cards:\n${deps}` : "",
             resumed ? `This is a resumed card (attempt ${c.attempts}). Do not start over: run "git log --oneline" and "git status", read the comments below and the previous result, and continue from where the work stopped.\nPrevious result:\n${c.result ?? "(none)"}${c.commits?.length ? `\nCommits so far:\n${c.commits.map((x) => `- ${x.hash.slice(0, 8)} ${x.message}`).join("\n")}` : ""}` : "",
             thread ? `Comments:\n${thread}` : "",
-            "Stay on this card: this text, its specification file, the files it names and the comments are what you need. Do not read the design run's working files (.stitap/design/*/plan.json, outline.json, report.md, design logs) or other cards' work, and do not re-check work the comments say is finished — every file you read costs time. Write the files early, then run the definition of done.",
+            "Stay on this card: this text, its specification file, the files it names and the comments are what you need. Do not read the design run's working files (.stitap/design/*/plan.json, outline.json, research.json, report.md, design logs; the source.md there is the spec and is fine to read once) or other cards' work, and do not re-check work the comments say is finished — every file you read costs time. Write the files early, then run the definition of done.",
+            this.cfg.worker_web === false ? "This board has no web tools: the facts you need are in this card, its comments and the project's own notes files; write from them. Only if a fact the card needs is missing there, say so in your final report." : "",
             this.attemptPlan(c.attempts, this.cfg.max_attempts ?? 5),
             "Complete this card. Finish with a short report of what you did and the evidence (test output).",
         ];
@@ -512,6 +562,12 @@ export class KanbanBoard {
             this.comment(c.id, `Not started: test file(s) missing: ${missing.join(", ")}. Copy the reference tests into the project first.`, "system");
             return this.update(c.id, { status: "blocked" }, { by: "system", reason: "test files missing" });
         }
+        // a done command the shell cannot even parse (a planner's unbalanced quotes) can never pass: block now, spend no attempts
+        const bad = c.test_cmd ? badShell(c.test_cmd) : null;
+        if (bad) {
+            this.comment(c.id, `Not started: the definition-of-done command is not valid shell (${bad}). Fix the command on the card (kanban update ${c.key ?? c.id} --test "…") and set it back to ready.\nCommand: ${c.test_cmd}`, "system");
+            return this.update(c.id, { status: "blocked" }, { by: "system", reason: "test command malformed" });
+        }
         this.active.add(c.id);
         c = this.update(c.id, { status: "running", attempts: c.attempts + 1 }, { by: "worker" });
         this.comment(c.id, `Attempt ${c.attempts} of ${this.cfg.max_attempts ?? 5} started. ${this.attemptPlan(c.attempts, this.cfg.max_attempts ?? 5).replace(/^ATTEMPT \d+ of \d+\. /, "")}`, "system");
@@ -521,7 +577,9 @@ export class KanbanBoard {
             c = this.need(c.id);
             await this.beginGit(c);
             c = this.need(c.id);
-            const r = await this.rt.runHeadless({ prompt: this.buildPrompt(c), source: "kanban", title: `kanban: ${c.key ?? ""} ${c.title}`.trim(), goal: `${c.title}\n${c.body}`, cwd: this.cwdOf(c), onSession: (sid) => { c = this.update(c.id, { session_id: sid }, { by: "worker" }); }, approvalMode: this.rt.cfg.data.cron.approval_mode, ...(this.cfg.worker_tier && this.cfg.worker_tier !== "auto" ? { tier: this.cfg.worker_tier } : {}), ...(c.kind && this.cfg.tier_by_kind?.[c.kind] ? { prefer: this.cfg.tier_by_kind[c.kind] } : {}) });
+            // the card's own check, run now: a slow model that cannot tell what is left keeps exploring instead of finishing
+            const state = c.test_cmd || c.files?.length ? await this.stateNote(c) : "";
+            const r = await this.rt.runHeadless({ prompt: this.buildPrompt(c) + state, source: "kanban", title: `kanban: ${c.key ?? ""} ${c.title}`.trim(), goal: `${c.title}\n${c.body}`, cwd: this.cwdOf(c), onSession: (sid) => { c = this.update(c.id, { session_id: sid }, { by: "worker" }); }, ...(c.test_cmd || c.files?.length ? { check: () => this.quickCheck(c.id) } : {}), ...(c.tools?.length ? { tools: c.tools } : this.cfg.worker_web === false ? { tools: this.rt.tools.active(this.rt).filter((t) => t.toolset !== "web" && t.toolset !== "browser").map((t) => t.name) } : {}), approvalMode: this.rt.cfg.data.cron.approval_mode, ...(this.cfg.worker_tier && this.cfg.worker_tier !== "auto" ? { tier: this.cfg.worker_tier } : {}), ...(c.kind && this.cfg.tier_by_kind?.[c.kind] ? { prefer: this.cfg.tier_by_kind[c.kind] } : {}) });
             c = this.update(c.id, { session_id: r.sessionId, result: r.final.slice(0, 8000) }, { by: "worker" });
             await this.endGit(c);
             if (this.stopped.delete(c.id)) {

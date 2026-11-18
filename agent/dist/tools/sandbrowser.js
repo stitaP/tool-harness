@@ -77,7 +77,7 @@ export async function withSandPage(rt, url, fn, timeoutMs = 30_000) {
 /** Bing's results page, read in the sandboxed browser (DuckDuckGo answers a headless browser with an error page, measured;
  * it is tried second). Bing's redirect links (bing.com/ck/a?…&u=a1<base64url>) are decoded to the real URL. */
 export async function browserSearch(rt, q, n) {
-    const bing = await withSandPage(rt, `https://www.bing.com/search?q=${encodeURIComponent(q)}&setlang=en&count=${Math.min(20, Math.max(n, 10))}`, (p) => p.evaluate((max) => {
+    const bing = await withSandPage(rt, `https://www.bing.com/search?q=${encodeURIComponent(q)}&setlang=en&mkt=en-IN&count=${Math.min(20, Math.max(n, 10))}`, (p) => p.evaluate((max) => {
         const out = [];
         for (const li of Array.from(document.querySelectorAll("li.b_algo"))) {
             const a = li.querySelector("h2 a");

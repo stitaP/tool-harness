@@ -23,8 +23,8 @@ import { bold, cyan, gray, green, magenta, red, toolLine } from "./ui.js";
 export function parseArgs(argv) {
     const flags = {};
     const cmd = [];
-    const valueFlags = { "--searches": "searches", "--stories": "stories", "-p": "profile", "--profile": "profile", "--cwd": "cwd", "-m": "model", "--model": "model", "--resume": "resume", "-r": "resume", "--port": "port", "--host": "host", "-q": "query", "--query": "query", "--format": "format", "--deliver": "deliver", "--out": "out", "--concurrency": "concurrency", "--days": "days", "--name": "name", "--skills": "skills", "--goal": "goal", "--base-url": "base-url", "--provider": "provider", "--context-window": "context-window", "--project": "project", "--tests": "tests", "--key": "key", "--test": "test", "--type": "type", "--parent": "parent", "--reply": "reply", "--to": "to", "--board": "board", "--file": "file", "--path": "path", "--desc": "desc", "--folder": "folder", "--in": "in", "--title": "title", "--status": "status" };
-    const BOOL = new Set(["--primary", "--with-boards", "--no-prior-art", "--no-research", "--enrich", "--yes", "--yolo", "--json", "-v", "--verbose", "-f", "--follow", "--errors", "--now", "--gateway", "--no-open", "-h", "--help", "--version"]);
+    const valueFlags = { "--searches": "searches", "--stories": "stories", "-p": "profile", "--profile": "profile", "--cwd": "cwd", "-m": "model", "--model": "model", "--resume": "resume", "-r": "resume", "--port": "port", "--host": "host", "-q": "query", "--query": "query", "--format": "format", "--deliver": "deliver", "--out": "out", "--facts": "facts", "--rounds": "rounds", "--attempts": "attempts", "--facts-checked": "factsChecked", "--redo": "redo", "--topics": "topics", "--research-context": "researchContext", "--budget-mb": "budgetMb", "--projects": "projects", "--concurrency": "concurrency", "--days": "days", "--name": "name", "--skills": "skills", "--goal": "goal", "--base-url": "base-url", "--provider": "provider", "--context-window": "context-window", "--project": "project", "--tests": "tests", "--key": "key", "--test": "test", "--type": "type", "--parent": "parent", "--reply": "reply", "--to": "to", "--board": "board", "--file": "file", "--path": "path", "--desc": "desc", "--folder": "folder", "--in": "in", "--title": "title", "--status": "status" };
+    const BOOL = new Set(["--commit", "--check-links", "--primary", "--with-boards", "--no-prior-art", "--no-research", "--fresh", "--lean", "--enrich", "--yes", "--yolo", "--json", "-v", "--verbose", "-f", "--follow", "--errors", "--now", "--gateway", "--no-open", "-h", "--help", "--version"]);
     let queryFromRest = false;
     for (let i = 0; i < argv.length; i++) {
         const a = argv[i];
@@ -68,6 +68,18 @@ export function parseArgs(argv) {
             flags.noResearch = true;
         else if (a === "--no-prior-art")
             flags.noPriorArt = true;
+        else if (a === "--fresh")
+            flags.fresh = true;
+        else if (a === "--commit")
+            flags.commit = true;
+        else if (a === "--check-links")
+            flags.checkLinks = true;
+        else if (a === "--research")
+            flags.research = true;
+        else if (a === "--research-again")
+            flags.researchAgain = true;
+        else if (a === "--lean")
+            flags.lean = true;
         else if (a === "--primary")
             flags.primary = true;
         else if (a === "--with-boards")
@@ -110,7 +122,12 @@ ${bold("Setup")}
 
 ${bold("Automation")}
   harness cron list | add "<schedule>" "<prompt>" [--deliver telegram:<id>] | run <id> | pause <id> | resume <id> | rm <id> | tick
-  harness kanban design <doc|folder|url> --project <dir> [--board n] [--searches 12] [--no-research] [--no-prior-art]   researched draft board (MF010 features, US0101 stories)
+  harness site board <spec.md> --project <dir> [--facts ..] [--board n]   draft kanban board with one card per page (code-written checks, site tools only)
+  harness site publish --out <site dir> [--projects <dir>] [--yes]   creates the chosen CMS and front-end projects from the catalog, starts the CMS, pushes the checked pages, builds the front-end and checks every page (without --yes it only lists what it would download)
+  harness site stack <spec.md> --out <dir> [--budget-mb 4096]   the model picks the front-end framework and headless CMS from the catalog packs that can take pushed content (shortlisted by site kind and memory); saved in content/stack.json
+  harness site research <spec.md> --out <dir> --topics "Kinnal,Nirmal" [--research-context "India handicraft toys"]   looks the names up on the web (sandboxed browser on the flint profile); the model writes facts with verbatim quotes, the harness keeps a fact only if the quote is on the page; the next site build uses them
+  harness site build <spec.md> --out <dir> [--facts research-notes.md] [--rounds 2] [--attempts 3] [--fresh] [--redo a,b] [--base-url https://..] [--check-links] [--commit] [--research [--research-again] [--research-context ..]]   --research looks up the names the site mentions without a source and writes again the pages that name them; resumes a stopped run (pages written under older page rules are redone); builds a static website from the spec with the model: one schema-checked JSON per page, rendered and checked by the harness
+  harness kanban design <doc|folder|url> --project <dir> [--board n] [--searches 12] [--no-research] [--no-prior-art] [--lean] [--fresh]   researched draft board (MF010 features, US0101 stories); resumes an unfinished run, --lean for slow models and small builds
   harness kanban approve <board> [keys…]   reviewed draft tickets → ready
   harness kanban done <key> | enrich [board] | import … [--enrich] | projects | project new|show|update|use|archive|unarchive|delete|folder add/set/rm|attach … | boards | board new <name> [--project <dir>] [--in <project>] [--desc ..] | board show|update <name> [--to ..] [--desc ..] [--project <dir>] [--in <project>] | board project <name> --project <dir> | update <key> [--title ..] [--status ..] [--folder ..] | rm <key> --yes | board use|rename|archive|unarchive|clear|delete|save|restore <name> [--yes] | move <keys> --to <board> | link <key> <type> <key> | list | board | report | show <key> | add "<title>" [--type epic | --parent MF001] [--goal ..] [--test "<cmd>"] | comment <key> "<text>" [--reply <id>] | run | resume | test <key> | verify <key> | gentests <key> | regression [key] | sync <key> | import <planDir> --project <dir> [--tests <dir>]
   harness batch <prompts.jsonl> --out traj.jsonl [--concurrency 4]
@@ -405,8 +422,8 @@ export async function main(argv) {
                 }
                 else if (sub === "design") {
                     if (!a1)
-                        throw new Error("usage: kanban design <file|folder|url> --project <dir> [--board name] [--searches 12] [--stories 8] [--no-research] [--no-prior-art]");
-                    const r = await designToBoard(rt, { source: a1, project: f.project ?? process.cwd(), board: f.board, research: !f.noResearch, priorArt: f.noPriorArt ? false : undefined, maxSearches: f.searches !== undefined ? Number(f.searches) : undefined, storiesPerEpic: f.stories !== undefined ? Number(f.stories) : undefined,
+                        throw new Error("usage: kanban design <file|folder|url> --project <dir> [--board name] [--searches 12] [--stories 8] [--no-research] [--no-prior-art] [--lean] [--fresh]");
+                    const r = await designToBoard(rt, { source: a1, project: f.project ?? process.cwd(), board: f.board, research: !f.noResearch, priorArt: f.noPriorArt ? false : undefined, maxSearches: f.searches !== undefined ? Number(f.searches) : undefined, storiesPerEpic: f.stories !== undefined ? Number(f.stories) : undefined, fresh: !!f.fresh, lean: !!f.lean,
                         onProgress: (p) => console.log(gray(`  [${p.stage}] ${p.message}`)) });
                     console.log(`draft board "${r.board.name}": ${r.stories} stories in ${r.epics} epics, ${r.findings} research findings\nreport: ${r.report}${r.gaps.length ? `\nreview found ${r.gaps.length} gap(s) — read the report` : ""}\nreview the tickets, then: kanban approve "${r.board.name}"`);
                 }
@@ -547,6 +564,177 @@ export async function main(argv) {
                 process.exitCode = 1;
             }
             await rt.shutdown();
+            return;
+        }
+        case "site": {
+            const [sub = "", spec] = rest;
+            if (sub === "board") {
+                if (!spec || !f.project)
+                    throw new Error("usage: site board <spec.md> --project <dir> [--facts specs/research-notes.md] [--board name]");
+                const { createSiteBoard } = await import("../site/board.js");
+                const rt = await makeRuntime(f, { mcp: false });
+                const r = createSiteBoard(rt, { spec, project: String(f.project), board: f.board, facts: f.facts });
+                console.log(`draft board "${r.board}": ${r.cards.length - 1} page cards (${r.cards.join(", ")})\nreview them, then: kanban approve "${r.board}" and kanban run`);
+                return;
+            }
+            const webDeps = async (rt) => {
+                const { searchWebResilient, extractUrl, wikipediaSearch } = await import("../tools/web.js");
+                return {
+                    // no hits: say why (every provider's error), so the research log explains itself
+                    search: async (q, n) => { const r = await searchWebResilient(rt, q, n); if (!r.hits.length && r.errors.length)
+                        throw new Error(r.errors.join("; ")); return r.hits; },
+                    read: (url) => extractUrl(rt, url, 40000),
+                    encyclopedia: (q, n) => wikipediaSearch(rt, q, n),
+                };
+            };
+            if (sub === "publish") {
+                if (!f.out)
+                    throw new Error("usage: site publish --out <site dir> [--projects <dir>] [--yes]");
+                const { runPublish } = await import("../site/publish.js");
+                const { loadStack } = await import("../site/stack.js");
+                const { siteTemplateTool, loadCatalog } = await import("../tools/sitetemplate.js");
+                const { pageCheckAvailable, checkPages, checkUrls } = await import("../tools/pagecheck.js");
+                const { join: jn, resolve: rs } = await import("node:path");
+                const out = rs(String(f.out));
+                const stack = loadStack(jn(out, "content"));
+                if (!stack)
+                    throw new Error(`no ${jn(out, "content", "stack.json")}: run harness site stack first`);
+                const parent = rs(String(f.projects ?? `${out}-stack`));
+                const cat = loadCatalog();
+                const toCreate = [stack.cms, stack.frontend].map((id) => cat.find((t) => t.id === id)).filter((t) => !!t);
+                if (!f.yes) {
+                    console.log(`site publish will use ${stack.frontend} + ${stack.cms} (chosen by ${stack.by === "model" ? "the model" : "the harness"}).\nIt creates projects in ${parent} that are not there yet, downloading:\n${toCreate.map((t) => `- ${t.id}: ${t.upstream} (${t.license}) at ${t.source.type === "git" ? t.source.commit.slice(0, 12) : t.source.command.split(" ").find((w) => /@\d/.test(w))}, then its npm dependencies (several hundred MB)`).join("\n")}\nRun again with --yes to go ahead.`);
+                    return;
+                }
+                const rt = await makeRuntime(f, { mcp: false });
+                const sess = rt.createSession({ source: "cli", cwd: parent });
+                const ctx = rt.toolContext(sess.id, new AbortController().signal, "yolo");
+                // every step runs in the harness's own terminal backend, so the profile's sandbox (seatbelt, docker) applies to
+                // the CMS server and the front-end build exactly as it does to the agent's commands
+                const q = (v) => `'${v.replace(/'/g, `'\\''`)}'`;
+                const withEnv = (env, cmd) => `${Object.entries(env).map(([k, v]) => `${k}=${q(v)}`).join(" ")} ${cmd}`;
+                console.log(gray(`  [sandbox] ${rt.terminal.describe()}`));
+                if (rt.terminal.name === "seatbelt") {
+                    const t = rt.cfg.data.terminal;
+                    const home = process.env.HOME ?? "";
+                    const writable = [process.cwd(), ...(t.sandbox_write ?? [])].map((p) => rs(p.replace(/^~(?=\/)/, home)));
+                    const need = [];
+                    if (!t.sandbox_network)
+                        need.push("terminal.sandbox_network: true (npm and the generators download packages; the build fetches web fonts)");
+                    for (const d of [parent, rs(home, ".npm")])
+                        if (!writable.some((w) => d === w || d.startsWith(`${w}/`)))
+                            need.push(`${d} in terminal.sandbox_write`);
+                    if (need.length)
+                        throw new Error(`site publish runs in this profile's sandbox (${rt.terminal.describe()}), which does not allow what it needs:\n- ${need.join("\n- ")}\nAdd these to the profile (a separate publish profile keeps the agent's own commands offline), then run again.`);
+                }
+                const r = await runPublish({ outDir: out, projectsDir: parent }, {
+                    createProject: async (id, name, dir, vars) => {
+                        const msg = String(await siteTemplateTool.handler({ action: "create", id, name, dir, install: true, ...vars }, ctx));
+                        if (/^(error|BLOCKED)/.test(msg))
+                            throw new Error(`site_template ${id}: ${msg}`);
+                        console.log(gray(msg.split("\n").map((l) => `    ${l}`).join("\n")));
+                        return jn(dir, name);
+                    },
+                    run: async (cmd, cwd, env, timeoutS) => {
+                        const r = await rt.terminal.exec(cmd, { cwd, timeoutMs: timeoutS * 1000, env });
+                        return { code: r.timedOut ? 124 : (r.exitCode ?? 1), output: r.output + (r.timedOut ? `\n(timed out after ${timeoutS} s)` : "") };
+                    },
+                    startServer: async (cmd, cwd, env, readyUrl, timeoutS) => {
+                        const ch = rt.terminal.spawnBackground(withEnv(env, cmd), cwd).child;
+                        let log = "";
+                        ch.stdout?.on("data", (d) => { log = (log + d).slice(-20000); });
+                        ch.stderr?.on("data", (d) => { log = (log + d).slice(-20000); });
+                        let exited = false;
+                        ch.on("close", () => { exited = true; });
+                        const stop = async () => { try {
+                            process.kill(-ch.pid, "SIGTERM");
+                        }
+                        catch { /* gone */ } };
+                        const until = Date.now() + timeoutS * 1000;
+                        while (Date.now() < until) {
+                            if (exited)
+                                throw new Error(`the CMS stopped while starting:\n${log.slice(-2000)}`);
+                            try {
+                                const res = await fetch(readyUrl);
+                                if (res.status < 500)
+                                    return { stop, log: () => log };
+                            }
+                            catch { /* not up yet */ }
+                            await new Promise((w) => setTimeout(w, 2000));
+                        }
+                        await stop();
+                        throw new Error(`the CMS did not answer ${readyUrl} within ${timeoutS} s:\n${log.slice(-2000)}`);
+                    },
+                    ...(pageCheckAvailable() ? {
+                        pageCheck: (root, pages, o) => checkPages(root, pages, o),
+                        urlCheck: (base, paths, o) => checkUrls(base, paths, o),
+                    } : {}),
+                    progress: (stage, message) => console.log(gray(`  [${stage}] ${message}`)),
+                });
+                console.log(`${r.ok ? "published" : "published with problems"}: ${r.pages.filter((p) => p.ok).length}/${r.pages.length} pages built (${r.stack.frontend} + ${r.stack.cms})\nsite: ${r.distDir}\nCMS: ${r.cmsDir} (npm run dev, then /admin)\nreport: ${r.reportPath}`);
+                if (!r.ok)
+                    process.exitCode = 1;
+                await rt.shutdown();
+                return;
+            }
+            if (sub === "stack") {
+                if (!spec || !f.out)
+                    throw new Error("usage: site stack <spec.md> --out <dir> [--budget-mb 4096]");
+                const { chooseStack, saveStack } = await import("../site/stack.js");
+                const { readFileSync: rd, mkdirSync: mk } = await import("node:fs");
+                const { join: jn } = await import("node:path");
+                const rt = await makeRuntime(f, { mcp: false });
+                const prov = rt.providerFor("");
+                const s = await chooseStack({ spec: rd(spec, "utf8"), ...(f.budgetMb ? { budgetMb: Number(f.budgetMb) } : {}) }, { chat: (req) => prov.chat(req), progress: (stage, message) => console.log(gray(`  [${stage}] ${message}`)) });
+                const dir = jn(String(f.out), "content");
+                mk(dir, { recursive: true });
+                saveStack(dir, s);
+                console.log(`${s.kind} site: ${s.frontend} + ${s.cms} (chosen by ${s.by === "model" ? "the model" : "the harness, fallback"}): ${s.reason}\ncandidates: front-ends ${s.candidates.frontends.join(", ")}; CMS ${s.candidates.cms.join(", ")}\nsaved ${jn(dir, "stack.json")}`);
+                await rt.shutdown();
+                return;
+            }
+            if (sub === "research") {
+                if (!spec || !f.out || !f.topics)
+                    throw new Error('usage: site research <spec.md> --out <dir> --topics "name1,name2" [--research-context "what the site is about"]');
+                const { runResearch, contextFromName } = await import("../site/research.js");
+                const { siteFromSpec } = await import("../site/static-site.js");
+                const { readFileSync: rd } = await import("node:fs");
+                const { join: jn } = await import("node:path");
+                const rt = await makeRuntime(f, { mcp: false });
+                const prov = rt.providerFor("");
+                const site = siteFromSpec(rd(spec, "utf8"));
+                const topics = String(f.topics).split(",").map((x) => x.trim()).filter(Boolean);
+                const r = await runResearch({ topics, context: f.researchContext ?? contextFromName(site.name), contentDir: jn(String(f.out), "content"), checked: new Date().toISOString().slice(0, 10) }, { chat: (req) => prov.chat(req), ...(await webDeps(rt)), progress: (stage, message) => console.log(gray(`  [${stage}] ${message}`)) });
+                for (const x of r.results)
+                    console.log(`${x.topic}: ${x.findings.length} fact(s) kept${x.findings.length ? "" : ` (${x.tried.slice(-3).map((t) => `${t.url ? `${t.url}: ` : ""}${t.note}`).join("; ") || "no search results"})`}`);
+                console.log(`${r.calls} model call(s); facts in ${jn(String(f.out), "content", "research.md")}; the next site build writes again the pages that name these`);
+                await rt.shutdown();
+                return;
+            }
+            if (sub !== "build" || !spec || !f.out)
+                throw new Error("usage: site build <spec.md> --out <dir> [--facts research-notes.md] [--rounds 2] [--attempts 3] [--fresh] [--base-url https://..] [--check-links] [--commit] [--redo index,about] [--research] | site research <spec.md> --out <dir> --topics a,b | site board <spec.md> --project <dir>");
+            const { runSitePipeline } = await import("../site/pipeline.js");
+            const { pageCheckAvailable, checkPages } = await import("../tools/pagecheck.js");
+            const { readFileSync: rd } = await import("node:fs");
+            const { dirname: dn, join: jn } = await import("node:path");
+            const rt = await makeRuntime(f, { mcp: false });
+            const prov = rt.providerFor("");
+            const facts = f.facts ?? jn(dn(spec), "research-notes.md");
+            const factsText = rd(facts, "utf8");
+            // when the facts were gathered: a date written in the file, else the day the file was last saved
+            const { statSync: st } = await import("node:fs");
+            const { factsDateIn } = await import("../site/pipeline.js");
+            const factsDate = factsDateIn(factsText) ?? st(facts).mtime.toISOString().slice(0, 10);
+            const r = await runSitePipeline({ spec: rd(spec, "utf8"), facts: factsText, outDir: String(f.out),
+                maxFixRounds: f.rounds !== undefined ? Number(f.rounds) : undefined, maxAttempts: f.attempts !== undefined ? Number(f.attempts) : undefined, fresh: !!f.fresh,
+                baseUrl: f["base-url"], factsChecked: f.factsChecked ?? factsDate, checkLinks: !!f.checkLinks, commit: !!f.commit,
+                ...(f.redo ? { redo: String(f.redo).split(",").map((x) => x.trim()).filter(Boolean) } : {}),
+                research: !!f.research, researchAgain: !!f.researchAgain, ...(f.researchContext ? { researchContext: String(f.researchContext) } : {}) }, { chat: (req) => prov.chat(req), progress: (stage, message) => console.log(gray(`  [${stage}] ${message}`)),
+                ...(pageCheckAvailable() ? { pageCheck: async (root, pages) => checkPages(root, pages) } : {}),
+                ...(f.research ? await webDeps(rt) : {}) });
+            console.log(`${r.ok ? "site passes the checker" : "site has problems"}: ${r.pages.filter((p) => p.ok).length}/${r.pages.length} pages ok, ${r.calls} model calls, ${r.seconds} s${r.commit ? `, committed ${r.commit}` : ""}${r.researched?.length ? `\nresearched: ${r.researched.map((x) => `${x.topic} (${x.facts} fact${x.facts === 1 ? "" : "s"})`).join(", ")}` : ""}${r.warnings.length ? `\n${r.warnings.map((w) => `warning: ${w}`).join("\n")}` : ""}\nreport: ${r.reportPath}`);
+            if (!r.ok)
+                process.exitCode = 1;
             return;
         }
         case "batch": {

@@ -359,3 +359,55 @@ test("design: questions the design lists under 'Open questions' are taken word f
   assert.match(qs[0].query, /toys hold GI tag/);
   assert.deepEqual(specQuestions("# A\n- x\n## Notes\n- y\n"), []);
 });
+
+test("design: an unfinished run is resumed — finished steps are reused, not asked again", async () => {
+  const t = await setup();
+  try {
+    const { designToBoard } = await D();
+    const src = join(t.work, "design.md"); writeFileSync(src, DESIGN);
+    const proj = join(t.work, "resume");
+    // run 1 stops while planning epic E2 (a timeout on a slow model)
+    const log1 = [];
+    const base = fakeDeps(log1);
+    const failing = { ...base, chat: async (req) => { const u = req.messages[req.messages.length - 1].content; if (/EPIC E2/.test(u)) throw new Error("model server did not answer within 600 s"); return base.chat(req); } };
+    await assert.rejects(designToBoard(t.rt, { source: src, project: proj, priorArt: false }, failing), /no stories for E2[\s\S]*run the same command again/);
+    const log2 = [], progress = [];
+    const r = await designToBoard(t.rt, { source: src, project: proj, priorArt: false, onProgress: (p) => progress.push(p) }, fakeDeps(log2));
+    const msgs = progress.map((p) => p.message).join("\n");
+    assert.match(msgs, /Resuming the unfinished run/);
+    assert.match(msgs, /Outline reused/);
+    assert.match(msgs, /answer\(s\) reused/);
+    assert.match(msgs, /Stories of E1 reused/);
+    assert.doesNotMatch(msgs, /Grouping the work into epics/);   // the outline is not asked again
+    assert.doesNotMatch(msgs, /Writing stories for E1/);   // E1 was planned in run 1
+    assert.match(msgs, /Writing stories for E2/);          // the epic that failed is planned now
+    assert.ok(r.stories >= 4);
+    assert.match(msgs, /model call\(s\) so far/);   // the estimate
+    // a finished run is not resumed: the next run starts over
+    const p3 = [];
+    await designToBoard(t.rt, { source: src, project: proj, priorArt: false, onProgress: (p) => p3.push(p.message) }, fakeDeps());
+    assert.doesNotMatch(p3.join("\n"), /Resuming|reused/);
+    assert.match(p3.join("\n"), /Grouping the work into epics/);
+  } finally { await t.close(); }
+});
+
+test("design: --lean asks the model far less (no planned questions, critique or gap review)", async () => {
+  const t = await setup();
+  try {
+    const { designToBoard } = await D();
+    const src = join(t.work, "design.md"); writeFileSync(src, DESIGN);
+    const full = [], lean = [];
+    await designToBoard(t.rt, { source: src, project: join(t.work, "full"), priorArt: false }, fakeDeps(full));
+    await designToBoard(t.rt, { source: src, project: join(t.work, "lean"), lean: true }, fakeDeps(lean));
+    assert.ok(lean.length < full.length / 2, `lean ${lean.length} calls vs full ${full.length}`);
+    assert.equal(lean.filter((u) => /strict tech lead|Check the story list|research questions/.test(u)).length, 0);
+  } finally { await t.close(); }
+});
+
+test("story check: a check command the shell cannot parse is flagged at design time", async () => {
+  const { checkStory } = await D();
+  const base = { id: "E1-S1", epic: "E1", title: "Add script", what: "the script", why: "", depends_on: [], files: ["js/main.js"], steps: ["write it", "test it"], acceptance: ["main.js loads with 0 errors"], test_cases: ["load → 0 errors", "no import → ok"], size: "S" };
+  assert.deepEqual(checkStory({ ...base, check_cmd: "test -f js/main.js" }), []);
+  const p = checkStory({ ...base, check_cmd: "test -f js/main.js && ! grep -qiE 'import|from\\s+[\"']' js/main.js" });
+  assert.ok(p.some((x) => /not valid shell/.test(x)), p.join("; "));
+});

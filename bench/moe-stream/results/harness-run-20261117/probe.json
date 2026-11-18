@@ -1,0 +1,25 @@
+{
+ "props": {
+  "model_path": "/Users/prasu/Documents/AgenticAI/GGUF/flint-UD-Q4_K_XL.tokenwing.gguf",
+  "total_slots": 1,
+  "build_info": "b1-5387a0b",
+  "n_ctx": 32768
+ },
+ "probe_long_prompt": {
+  "wall_s": 50.4,
+  "prompt_n": 966,
+  "prompt_per_second": 24.283093205550298,
+  "predicted_n": 128,
+  "predicted_per_second": 12.008333215929026
+ },
+ "probe_chat": {
+  "wall_s": 21.0,
+  "finish": "stop",
+  "reasoning_chars": 834,
+  "answer": "1. **Channapatna toys** \u2013 Hand-carved and vividly painted wooden toys from Karnataka, featuring traditional Indian folk motifs.  \n2. **Chilakata toys** \u2013 Artisanal wooden toys like spinning tops and carts from Andhra Pradesh, known for their simple, rustic craftsmanship.  \n3. **Kaithi toys** \u2013 Whist",
+  "prompt_n": 14,
+  "prompt_per_second": 12.196577466126183,
+  "predicted_n": 306,
+  "predicted_per_second": 15.376765284164387
+ }
+}

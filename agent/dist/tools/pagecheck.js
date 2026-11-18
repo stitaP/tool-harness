@@ -56,19 +56,67 @@ export function serve(root) {
         server.listen(0, "127.0.0.1", () => { const a = server.address(); res({ server, base: `http://127.0.0.1:${a.port}/` }); });
     });
 }
-/** Load each page and judge it. `minText`: fewer visible characters than this means the page rendered empty. */
+/** Load each page of a static site folder and judge it. `minText`: fewer visible characters than this means the page
+ * rendered empty. */
 export async function checkPages(root, pages = sitePages(root), o = {}) {
     if (!pages.length)
         return [];
-    const pw = await loadPlaywright();
     const { server, base } = await serve(root);
+    try {
+        return await checkUrls(base, pages, o);
+    }
+    finally {
+        server.close();
+    }
+}
+/** The element outline of the HTML the server sent and of the live document, and where they first differ. Runs in the page. */
+const OUTLINE_DIFF = async () => {
+    const raw = await fetch(location.href, { cache: "no-store" }).then((r) => r.text());
+    const sent = new DOMParser().parseFromString(raw, "text/html");
+    const skip = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "LINK", "META"]);
+    const outline = (root) => {
+        const out = [];
+        const walk = (el, depth) => {
+            for (const c of Array.from(el.children)) {
+                if (skip.has(c.tagName))
+                    continue;
+                const own = Array.from(c.childNodes).filter((n) => n.nodeType === 3).map((n) => (n.textContent ?? "").trim()).join(" ").trim().slice(0, 60);
+                out.push(`${"  ".repeat(Math.min(depth, 14))}<${c.tagName.toLowerCase()}${c.id ? `#${c.id}` : ""}${c.hidden ? " hidden" : ""}>${own ? ` "${own}"` : ""}`);
+                walk(c, depth + 1);
+            }
+        };
+        walk(root, 0);
+        return out;
+    };
+    const a = outline(sent.documentElement), b = outline(document.documentElement);
+    let i = 0;
+    while (i < a.length && i < b.length && a[i] === b[i])
+        i++;
+    if (i === a.length && i === b.length)
+        return null;
+    return { at: i, server: a.slice(Math.max(0, i - 4), i + 5), browser: b.slice(Math.max(0, i - 4), i + 5) };
+};
+/** Load each path under a running site (base like http://127.0.0.1:3002/) and judge it. */
+export async function checkUrls(base, pages, o = {}) {
+    if (!pages.length)
+        return [];
+    const pw = await loadPlaywright();
     const browser = await pw.chromium.launch({ headless: true });
     const out = [];
     try {
         for (const page of pages) {
             const problems = [];
+            const consoleErrors = [];
+            const fullErrors = [];
             const tab = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-            tab.on("pageerror", (e) => problems.push(`script error: ${String(e?.message ?? e).split("\n")[0].slice(0, 160)}`));
+            tab.on("pageerror", (e) => {
+                problems.push(`script error: ${String(e?.message ?? e).split("\n")[0].slice(0, 160)}`);
+                if (o.diagnose)
+                    fullErrors.push(String(e?.message ?? e).slice(0, 4000));
+            });
+            if (o.diagnose)
+                tab.on("console", (m) => { if (m.type() === "error")
+                    consoleErrors.push(String(m.text()).slice(0, 1500)); });
             tab.on("response", (r) => {
                 const u = r.url();
                 // only this site's own files: the API isn't served here, external hosts may be offline
@@ -76,23 +124,25 @@ export async function checkPages(root, pages = sitePages(root), o = {}) {
                     problems.push(`missing file: /${u.slice(base.length)} (${r.status()})`);
             });
             let textChars = 0;
+            let diff = undefined;
             try {
                 await tab.goto(base + page, { waitUntil: "load", timeout: o.timeoutMs ?? 15_000 });
-                await tab.waitForTimeout(300); // module scripts render after load
+                await tab.waitForTimeout(o.diagnose ? 1500 : 300); // module scripts render after load; hydration may take longer
                 textChars = await tab.evaluate(() => (document.body?.innerText ?? "").replace(/\s+/g, " ").trim().length);
                 if (textChars < (o.minText ?? 80))
                     problems.push(`page is nearly empty (${textChars} characters of visible text)`);
+                if (o.diagnose)
+                    diff = await tab.evaluate(OUTLINE_DIFF).catch(() => null);
             }
             catch (e) {
                 problems.push(`did not load: ${String(e?.message ?? e).split("\n")[0].slice(0, 160)}`);
             }
             await tab.close();
-            out.push({ page, ok: problems.length === 0, problems: tidy(problems), textChars });
+            out.push({ page, ok: problems.length === 0, problems: tidy(problems), textChars, ...(o.diagnose ? { console: [...new Set(consoleErrors)].slice(0, 8), errors: [...new Set(fullErrors)].slice(0, 3), diff } : {}) });
         }
     }
     finally {
         await browser.close().catch(() => undefined);
-        server.close();
     }
     return out;
 }

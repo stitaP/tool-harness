@@ -19,7 +19,7 @@
  * tickets point at), outline.json, research.md, sources/ (downloaded PDFs), prior-art/ (cloned repos) + prior-art.md, plan.json, report.md.
  */
 import { execFile, execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, extname, join, relative, resolve } from "node:path";
 import type { Runtime } from "../runtime/runtime.js";
 import type { ChatRequest } from "../providers/types.js";
@@ -30,6 +30,7 @@ import { htmlToText, htmlTitle } from "../util/html.js";
 import { repairJson } from "../util/jsonrepair.js";
 import { expandHome } from "../safety/paths.js";
 import { errMsg, shortId } from "../util/misc.js";
+import { badShell } from "./board.js";
 import type { Card } from "./board.js";
 
 // ── types ─────────────────────────────────────────────────────────
@@ -43,7 +44,7 @@ export interface Finding { question: string; query: string; answer: string; fact
 export interface RepoHit { full_name: string; url: string; clone_url: string; description: string; stars: number; license: string; size_kb: number; pushed_at: string; language: string; archived?: boolean }
 export interface PriorArt { repo: string; url: string; license: string; stars: number; pushed: string; language: string; path?: string; cloned: boolean; verdict: "fork" | "library" | "reference" | "skip"; fit: string; covers: string[]; gaps: string[]; risks: string[]; how_to_use: string; error?: string }
 export interface StoryPlan { id: string; epic: string; title: string; what: string; why: string; depends_on: string[]; files: string[]; steps: string[]; acceptance: string[]; test_cases: string[]; check_cmd: string; references: string[]; undo: string; size: string; flags?: string[] }
-export interface DesignProgress { stage: "read" | "outline" | "research" | "prior-art" | "plan" | "check" | "review" | "board" | "done" | "error"; message: string; done?: number; total?: number; at: number }
+export interface DesignProgress { stage: "read" | "outline" | "research" | "prior-art" | "plan" | "check" | "review" | "board" | "done" | "error" | "estimate"; message: string; done?: number; total?: number; at: number }
 export interface DesignResult { board: { id: string; name: string }; epics: number; stories: number; findings: number; dir: string; report: string; gaps: string[]; keys: string[]; priorArt: PriorArt[]; pdfs: string[]; fixed: number; flagged: number }
 
 /** What the pipeline needs from the outside world; tests pass fakes. */
@@ -71,6 +72,13 @@ export interface DesignOptions {
   priorArt?: boolean;
   maxSearches?: number;
   storiesPerEpic?: number;
+  /** start over even when an unfinished run of the same design exists (default: resume it) */
+  fresh?: boolean;
+  /**
+   * lean run for slow models and small builds: research only the questions the design lists (one page each, one round),
+   * 2 stories per epic, rule checks without the model's critique and rewrite rounds, no gap review
+   */
+  lean?: boolean;
   signal?: AbortSignal;
   onProgress?: (p: DesignProgress) => void;
 }
@@ -183,7 +191,7 @@ async function askJson<T = any>(deps: DesignDeps, user: string, maxTokens: numbe
   let budget = maxTokens;
   for (let attempt = 0; attempt < 2; attempt++) {
     if (signal?.aborted) throw new Error("design run stopped");
-    const r = await deps.chat({ messages: [{ role: "system", content: SYS }, { role: "user", content: attempt ? `${user}\n\nYour previous reply was not valid JSON. Reply with the JSON object only.` : user }] as any, maxTokens: budget, temperature: 0.2, json: true, stream: false, tier: "strong", signal });
+    const r = await deps.chat({ messages: [{ role: "system", content: SYS }, { role: "user", content: attempt ? `${user}\n\nYour previous reply was not valid JSON. Reply with the JSON object only.` : user }] as any, maxTokens: budget, temperature: 0.2, json: true, stream: false, tier: "strong", thinkingBudget: Math.min(1024, Math.max(256, Math.round(maxTokens / 4))), signal });
     last = r.content ?? "";
     // A reasoning model (Flint, Qwen3 thinking…) spends tokens on its reasoning before the JSON: when the cap ran out with
     // reasoning and no answer, the retry gets room for both instead of the same cap again
@@ -562,6 +570,8 @@ export function checkStory(s: StoryPlan, which: (cmd: string) => boolean = () =>
   if (s.test_cases.length < (s.size === "S" ? 1 : 2)) p.push(`has ${s.test_cases.length} test case(s); give ${s.size === "S" ? "at least 1" : "at least 2"} specific inputs with expected results`);
   if (s.check_cmd) {
     if (RISKY_CMD.test(s.check_cmd)) p.push(`check command is destructive or leaves the machine: "${s.check_cmd}"`);
+    const syntax = badShell(s.check_cmd);
+    if (syntax) p.push(`check command is not valid shell (${syntax}); balance the quotes or simplify it: "${cut(s.check_cmd, 160)}"`);
     const tool = s.check_cmd.trim().split(/\s+/)[0].replace(/^\.\//, "");
     if (tool && !/[/=]/.test(tool) && !["cd", "test", "[", "true", "env", "sh", "bash"].includes(tool) && !which(tool)) p.push(`check command needs "${tool}", which is not installed here; install it in an earlier story or use a different check`);
   } else if (/\.(m?js|ts|py|rs|go|java|kt|c|cpp|sh)$/i.test(s.files.join(" "))) p.push("writes code but has no check command (a test or build that exits 0 when done)");
@@ -702,8 +712,30 @@ export function defaultDeps(rt: Runtime): DesignDeps {
   };
 }
 
-export async function designToBoard(rt: Runtime, o: DesignOptions, deps: DesignDeps = defaultDeps(rt)): Promise<DesignResult> {
+/** The newest run folder of this design that did not finish (no report.md) and was made from the same text: it is resumed. */
+export function unfinishedRun(root: string, name: string, markdown: string): string | undefined {
+  let best: { dir: string; at: number } | undefined;
+  try {
+    for (const d of readdirSync(root)) {
+      if (!d.startsWith(`${name}-`)) continue;
+      const dir = join(root, d);
+      try {
+        if (existsSync(join(dir, "report.md")) || readFileSync(join(dir, "source.md"), "utf8") !== markdown) continue;
+        const at = statSync(dir).mtimeMs;
+        if (!best || at > best.at) best = { dir, at };
+      } catch { /* not a run folder */ }
+    }
+  } catch { /* no runs yet */ }
+  return best?.dir;
+}
+
+export async function designToBoard(rt: Runtime, o: DesignOptions, depsIn: DesignDeps = defaultDeps(rt)): Promise<DesignResult> {
   const K = rt.kanban;
+  // every model call is timed, so the run can say how long the rest will take at the speed this model really has
+  const calls = { n: 0, ms: 0 };
+  const deps: DesignDeps = { ...depsIn, chat: async (req) => { const t = Date.now(); try { return await depsIn.chat(req); } finally { calls.n++; calls.ms += Date.now() - t; } } };
+  const fmtMin = (ms: number) => (ms < 90_000 ? `${Math.round(ms / 1000)} s` : ms < 90 * 60_000 ? `${Math.round(ms / 60_000)} min` : `${(ms / 3_600_000).toFixed(1)} h`);
+  const estimate = (left: number, what: string) => { if (calls.n) say("estimate", `${calls.n} model call(s) so far, ${fmtMin(calls.ms / calls.n)} each on average: ${what} needs about ${left} more ≈ ${fmtMin(left * calls.ms / calls.n)}`); };
   const cfg = rt.cfg.data.kanban.design;
   const say = (stage: DesignProgress["stage"], message: string, done?: number, total?: number) => o.onProgress?.({ stage, message, done, total, at: Date.now() });
   const sig = o.signal;
@@ -720,29 +752,39 @@ export async function designToBoard(rt: Runtime, o: DesignOptions, deps: DesignD
   const pre = join(project, ".stitap", "design", "_incoming");
   const src = await readDesign(o.source, deps.extract, base, pre);
   if (src.markdown.trim().length < 200) throw new Error(`the design is too short to plan from (${src.markdown.trim().length} characters)`);
-  const dir = join(project, ".stitap", "design", `${slug(src.title)}-${new Date().toISOString().slice(0, 10)}`);
+  const designRoot = join(project, ".stitap", "design");
+  const prior = o.fresh ? undefined : unfinishedRun(designRoot, slug(src.title), src.markdown);
+  const dir = prior ?? join(designRoot, `${slug(src.title)}-${new Date().toISOString().slice(0, 10)}`);
+  if (prior) say("read", `Resuming the unfinished run in ${relative(project, prior)} (what it finished is kept; --fresh starts over)`);
+  else if (existsSync(join(dir, "source.md"))) rmSync(dir, { recursive: true, force: true });   // a finished or different run of the same name today
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, "source.md"), src.markdown);
+  const saved = <T>(name: string): T | undefined => { try { return JSON.parse(readFileSync(join(dir, name), "utf8")) as T; } catch { return undefined; } };
+  const save = (name: string, v: unknown) => writeFileSync(join(dir, name), JSON.stringify(v, null, 1));
+  const lean = !!o.lean;
   const specRel = relative(project, join(dir, "source.md"));
   const chunks = chunkDesign(src.markdown, Math.min(budget, 24_000));
   say("read", `Read "${src.title}": ${src.markdown.length.toLocaleString()} characters in ${chunks.length} part(s)`);
 
   // 2. outline
-  const notes: ChunkNotes[] = [];
-  for (const c of chunks) {
+  const done1 = saved<{ overview: Overview; notes: ChunkNotes[] }>("outline.json");
+  const notes: ChunkNotes[] = done1?.overview?.epics?.length ? done1.notes : [];
+  if (notes.length) say("outline", "Outline reused from the unfinished run");
+  for (const c of notes.length ? [] : chunks) {
     stop();
     say("outline", `Reading part ${c.index + 1} of ${chunks.length}: ${c.heading || "(start)"}`, c.index, chunks.length);
     try { notes.push(await outlineChunk(deps, src.title, c, chunks.length, sig)); }
     catch (e) { if (sig?.aborted) throw e; notes.push({ index: c.index, heading: c.heading, summary: `(could not read this part: ${errMsg(e)})`, goals: [], components: [], requirements: [], constraints: [], technologies: [], unknowns: [] }); }
   }
   stop();
-  say("outline", "Grouping the work into epics");
-  const ov = await makeOverview(deps, src.title, notes, budget, sig);
-  writeFileSync(join(dir, "outline.json"), JSON.stringify({ overview: ov, notes }, null, 1));
+  if (!done1?.overview?.epics?.length) say("outline", "Grouping the work into epics");
+  const ov = done1?.overview?.epics?.length ? done1.overview : await makeOverview(deps, src.title, notes, budget, sig);
+  save("outline.json", { overview: ov, notes });
   say("outline", `${ov.epics.length} epic(s): ${ov.epics.map((e) => e.title).join(" · ")}`);
 
   // 3. research (pages, PDFs, follow-up rounds)
   const findings: Finding[] = [];
+  const kept = saved<Finding[]>("research.json") ?? [];
   if (o.research !== false) {
     const max = Math.max(0, o.maxSearches ?? cfg.max_searches ?? 12);
     const cited = citedUrls(src.markdown, Math.min(cfg.max_cited ?? 6, Math.max(0, Math.floor(max / 2))));
@@ -753,14 +795,22 @@ export async function designToBoard(rt: Runtime, o: DesignOptions, deps: DesignD
     stop();
     const own = specQuestions(src.markdown, max);
     if (own.length) say("research", `${own.length} question(s) listed in the design are researched first`);
-    const planned = own.length >= max ? [] : await planQuestions(deps, ov, notes, max - own.length, sig).catch(soft("research", "Could not plan research questions", [] as Question[]));
+    // the model plans more questions only in a full run, and the plan is kept so a resumed run asks the same ones
+    const planned = lean || own.length >= max ? [] : saved<Question[]>("questions.json") ?? await planQuestions(deps, ov, notes, max - own.length, sig).catch(soft("research", "Could not plan research questions", [] as Question[]));
+    save("questions.json", planned);
     const qs = [...own, ...planned].slice(0, max);
-    const ro: ResearchOpts = { pagesPer: cfg.pages_per_question ?? 2, pdfsPer: cfg.pdfs_per_question ?? 1, rounds: cfg.research_rounds ?? 2, budget, saveDir: dir };
-    for (const [i, q] of qs.entries()) {
+    const ro: ResearchOpts = lean ? { pagesPer: 1, pdfsPer: 0, rounds: 1, budget, saveDir: dir } : { pagesPer: cfg.pages_per_question ?? 2, pdfsPer: cfg.pdfs_per_question ?? 1, rounds: cfg.research_rounds ?? 2, budget, saveDir: dir };
+    const todo = qs.filter((q) => !kept.some((f) => f.question === q.q && !f.failed));
+    const reused = kept.filter((f) => !f.failed && qs.some((q) => q.q === f.question));
+    findings.push(...reused);
+    if (reused.length) say("research", `${reused.length} answer(s) reused from the unfinished run`);
+    estimate(todo.length * ro.rounds * 2 + ov.epics.length * (lean ? 1 : 3) + (lean ? 0 : 3), "the rest of the run");
+    for (const [i, q] of todo.entries()) {
       stop();
-      say("research", `Researching ${i + 1}/${qs.length}: ${q.q}`, i, qs.length);
+      say("research", `Researching ${i + 1}/${todo.length}: ${q.q}`, i, todo.length);
       try { findings.push(await researchQuestion(deps, ov, q, ro, sig)); }
       catch (e) { if (sig?.aborted) throw e; findings.push({ question: q.q, query: q.query, answer: "", facts: [], sources: [], searchedWith: "", failed: errMsg(e) }); }
+      save("research.json", findings);
     }
     const ok = findings.filter((f) => !f.failed).length;
     say("research", `Research done: ${ok} of ${findings.length} answered, ${findings.reduce((n, f) => n + (f.pdfs?.length ?? 0), 0)} PDF(s) read${findings.length && !ok ? " — web search is not working; set web.search_provider (searxng, brave or tavily)" : ""}`);
@@ -770,7 +820,7 @@ export async function designToBoard(rt: Runtime, o: DesignOptions, deps: DesignD
 
   // 3b. prior art
   let arts: PriorArt[] = [];
-  if (o.research !== false && (o.priorArt ?? cfg.prior_art ?? true)) {
+  if (o.research !== false && !lean && (o.priorArt ?? cfg.prior_art ?? true)) {
     stop();
     say("prior-art", "Looking for free GitHub projects that already do this");
     arts = await findPriorArt(deps, ov, notes, dir, { max: cfg.max_repos ?? 3, maxMb: cfg.max_repo_mb ?? 200 }, (m, d, t) => say("prior-art", m, d, t), sig).catch(soft("prior-art", "Prior-art search skipped", [] as PriorArt[]));
@@ -780,13 +830,22 @@ export async function designToBoard(rt: Runtime, o: DesignOptions, deps: DesignD
   const art = priorArtText(arts, project);
 
   // 4. plan
-  const perEpic = Math.max(2, Math.min(15, o.storiesPerEpic ?? cfg.stories_per_epic ?? 8));
-  let stories: StoryPlan[] = [];
+  const perEpic = Math.max(2, Math.min(15, o.storiesPerEpic ?? (lean ? 2 : cfg.stories_per_epic ?? 8)));
+  let stories: StoryPlan[] = saved<StoryPlan[]>("plan-partial.json") ?? [];
+  const planned0 = new Set(stories.map((x) => x.epic));
+  if (planned0.size) say("plan", `Stories of ${[...planned0].join(", ")} reused from the unfinished run`);
+  estimate(ov.epics.filter((e) => !planned0.has(e.id)).length + ov.epics.length * (lean ? 0 : 2) + (lean ? 0 : 3), "planning and checking");
   for (const [i, e] of ov.epics.entries()) {
     stop();
+    if (planned0.has(e.id)) continue;   // an epic that got no stories last time is planned again
     say("plan", `Writing stories for ${e.id} ${e.title}`, i, ov.epics.length);
     stories.push(...await planEpic(deps, ov, e, chunks, notes, findings, stories, budget, perEpic, sig, art).catch(soft("plan", `${e.id}: no stories`, [] as StoryPlan[])));
+    save("plan-partial.json", stories);
   }
+  // an epic without stories would leave a hole in the board (measured: a timed-out content epic was silently skipped):
+  // stop here instead; what is planned is kept, and running the same command again plans only the missing epics
+  const empty = ov.epics.filter((e) => !stories.some((x) => x.epic === e.id));
+  if (empty.length) throw new Error(`no stories for ${empty.map((e) => `${e.id} ${e.title}`).join(", ")} (see the messages above). The other epics are saved in ${relative(project, dir)}: run the same command again to plan only these`);
   stories = normalizePlan(stories);
   if (!stories.length) throw new Error("the model wrote no stories; try a stronger model (router tier strong) or a smaller design");
 
@@ -805,7 +864,7 @@ export async function designToBoard(rt: Runtime, o: DesignOptions, deps: DesignD
     const mine = stories.filter((s) => s.epic === e.id);
     if (!mine.length) continue;
     say("check", `Checking the stories of ${e.id} ${e.title}`, i, ov.epics.length);
-    const critique = await critiqueStories(deps, ov, e, mine, sig).catch(soft("check", `${e.id}: model review skipped`, new Map<string, string[]>()));
+    const critique = lean ? new Map<string, string[]>() : await critiqueStories(deps, ov, e, mine, sig).catch(soft("check", `${e.id}: model review skipped`, new Map<string, string[]>()));
     const bad = mine.map((s) => ({ story: s, problems: uniq([...checkStory(s, which), ...(critique.get(s.id) ?? [])]) })).filter((b) => b.problems.length);
     if (!bad.length) continue;
     say("check", `${e.id}: rewriting ${bad.length} story(ies) with problems`);
@@ -824,8 +883,8 @@ export async function designToBoard(rt: Runtime, o: DesignOptions, deps: DesignD
 
   // gaps: requirements no story covers get new stories, then one more review
   stop();
-  say("review", "Checking the plan against the design's requirements");
-  let gaps = await reviewPlan(deps, ov, notes, stories, budget, sig).catch(soft("review", "Plan review failed", [] as string[]));
+  if (!lean) say("review", "Checking the plan against the design's requirements");
+  let gaps = lean ? [] as string[] : await reviewPlan(deps, ov, notes, stories, budget, sig).catch(soft("review", "Plan review failed", [] as string[]));
   let added = 0;
   if (gaps.length) {
     say("review", `Writing stories for ${gaps.length} uncovered requirement(s)`);
