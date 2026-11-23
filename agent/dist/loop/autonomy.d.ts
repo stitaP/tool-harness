@@ -16,7 +16,8 @@ export interface GoalState {
     max_turns: number;
     last_reason?: string;
     created_at: number;
-    idle_turns?: number;
+    idle_turns?: number; /** epoch ms after which the goal pauses (a per-attempt time budget) */
+    deadline?: number;
 }
 export interface LoopState {
     prompt: string;
@@ -48,6 +49,8 @@ export declare const goalChecks: Map<string, () => Promise<{
     done: boolean;
     reason: string;
 }>>;
+/** Per-session progress probes (the card's check result, reduced to a signature): the stall watchdog compares them. */
+export declare const progressProbes: Map<string, () => Promise<string>>;
 export declare const loopKey: (sid: string) => string;
 export declare const heartbeatKey: (sid: string) => string;
 export declare function judge(rt: Runtime, sid: string, objective: string, contract: string | undefined, lastReply: string, kind: "goal" | "condition"): Promise<{

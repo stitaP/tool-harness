@@ -70,6 +70,60 @@ export function stateBlock(rt, sessionId, middle) {
     parts.push("The conversation continues below: the newest user message is the current request. Work marked done above is finished — do not redo or re-verify it.");
     return parts.join("\n\n");
 }
+/**
+ * The first request of the conversation, kept word for word through every compaction. Measured with Flint 40B on a kanban card:
+ * the summary replaced the card (spec, acceptance, check command) with "[agentic task prompt — Kanban card US0141 …]", and the
+ * worker then searched the whole home folder for its own ticket for 30 minutes. A later compaction takes it from the previous
+ * summary's meta. It is capped at ~15 % of the window so it cannot fill the context by itself.
+ */
+const PINNED_SOURCES = new Set(["kanban", "cron", "batch", "webhook", "pipeline"]);
+export function pinnedTask(middle, window) {
+    const cap = Math.max(4000, Math.floor(window * 0.15 * 3));
+    const prev = middle.find((m) => m.meta?.compression_summary && typeof m.meta?.pinned_task === "string");
+    const first = middle.find((m) => m.role === "user" && !m.meta?.compression_summary && !m.meta?.compression_ack);
+    const t = prev?.meta?.pinned_task ?? (first ? first.content ?? "" : "");
+    if (!t.trim())
+        return undefined;
+    return t.length > cap ? `${t.slice(0, cap)}\n…[task text cut at ${cap} characters]` : t;
+}
+/**
+ * A work log of the compressed middle, built by the harness itself (no model call): each tool call on one line with how it
+ * went, plus the model's last notes. On a slow local model a model-written summary costs a full read of the old
+ * conversation and minutes of writing every time; for a task that is pinned verbatim (a kanban card, with its facts and
+ * checks) the files on disk and this log carry what matters, and the model can re-read a file it needs.
+ */
+export function workLog(middle, maxLines = 30) {
+    const results = new Map();
+    for (const m of middle)
+        if (m.role === "tool" && m.tool_call_id)
+            results.set(m.tool_call_id, m.content ?? "");
+    const lines = [];
+    let lastNote = "";
+    for (const m of middle) {
+        if (m.role !== "assistant")
+            continue;
+        if (m.content && m.content.trim() && !m.meta?.compression_ack)
+            lastNote = m.content.trim();
+        for (const c of m.tool_calls ?? []) {
+            let a = {};
+            try {
+                a = JSON.parse(c.arguments || "{}");
+            }
+            catch { /* raw */ }
+            const what = c.name === "terminal" ? `\`${String(a.command ?? "").replace(/\s+/g, " ").slice(0, 140)}\``
+                : a.path ? `${a.path}${a.offset ? ` (from line ${a.offset})` : ""}` : String(c.arguments ?? "").slice(0, 100);
+            const out = results.get(c.id) ?? "";
+            const code = /exit code: (\d+)/.exec(out)?.[1];
+            const head = out.split("\n").find((l) => l.trim() && !/^exit code/.test(l))?.trim().slice(0, 120) ?? "";
+            const how = /^error|BLOCKED|^\[interrupted/.test(out) ? `failed: ${head || out.slice(0, 120)}`
+                : code && code !== "0" ? `exit ${code}: ${head}` : c.name === "write_file" || c.name === "patch" ? "written" : "ok";
+            lines.push(`- ${c.name} ${what} → ${how}`);
+        }
+    }
+    const log = lines.slice(-maxLines);
+    return [`Work so far (${lines.length} tool call(s)${lines.length > log.length ? `, last ${log.length} shown` : ""}; the files on disk are the real state — re-read one if you need its content):`,
+        ...log, ...(lastNote ? ["", `Your last notes: ${lastNote.slice(0, 700)}`] : [])].join("\n");
+}
 export async function compressSession(rt, sessionId, opts = {}) {
     const keep = Math.max(4, rt.cfg.data.compression.keep_last);
     const msgs = rt.db.getMessages(sessionId);
@@ -96,24 +150,33 @@ export async function compressSession(rt, sessionId, opts = {}) {
     const summaryTokens = Math.min(4000, Math.max(1200, Math.round(window * 0.06)));
     const inputChars = Math.min(80_000, Math.max(12_000, Math.floor((window - summaryTokens) * 0.55) * 3));
     let summary;
-    try {
-        const r = await rt.aux().chat({
-            messages: [
-                { role: "system", content: SUMMARY_PROMPT.replace("WORDS", String(Math.round(summaryTokens * 0.5))) },
-                { role: "user", content: `${opts.focus ? `Focus especially on: ${opts.focus}\n\n` : ""}Conversation to summarize:\n\n${render(collapseRepeats(middle), inputChars)}` },
-            ],
-            maxTokens: summaryTokens, temperature: 0.1, signal: opts.signal, stream: false,
-        });
-        summary = r.content.trim();
-    }
-    catch (e) {
-        // degrade gracefully: keep user requests verbatim, drop bulky tool outputs
-        summary = "Earlier user requests (verbatim):\n" + middle.filter((m) => m.role === "user").map((m) => `- ${(m.content ?? "").slice(0, 500)}`).join("\n") + `\n(automatic summary failed: ${e.message})`;
-    }
+    // compression.pinned_summary: "log" — for a task pinned verbatim (kanban, cron …) write the harness's own work log instead
+    // of asking the model to summarise (saves a full read of the old conversation plus the summary writing, each compression)
+    const pinnedSource = PINNED_SOURCES.has(rt.db.getSession(sessionId)?.source ?? "");
+    if (pinnedSource && rt.cfg.data.compression.pinned_summary === "log" && !opts.focus)
+        summary = workLog(middle);
+    else
+        try {
+            const r = await rt.aux().chat({
+                messages: [
+                    { role: "system", content: SUMMARY_PROMPT.replace("WORDS", String(Math.round(summaryTokens * 0.5))) },
+                    { role: "user", content: `${opts.focus ? `Focus especially on: ${opts.focus}\n\n` : ""}Conversation to summarize:\n\n${render(collapseRepeats(middle), inputChars)}` },
+                ],
+                maxTokens: summaryTokens, temperature: 0.1, signal: opts.signal, stream: false,
+            });
+            summary = r.content.trim();
+        }
+        catch (e) {
+            // degrade gracefully: keep user requests verbatim, drop bulky tool outputs
+            summary = "Earlier user requests (verbatim):\n" + middle.filter((m) => m.role === "user").map((m) => `- ${(m.content ?? "").slice(0, 500)}`).join("\n") + `\n(automatic summary failed: ${e.message})`;
+        }
     if (!summary)
         return { ok: false, before, after: before, note: "empty summary" };
+    // only where the first message is the job itself (a card, a scheduled or batch task); in a chat the newest request leads
+    const task = PINNED_SOURCES.has(rt.db.getSession(sessionId)?.source ?? "") ? pinnedTask(middle, window) : undefined;
+    const taskBlock = task ? `\n\n--- the task you were given (verbatim; it still applies) ---\n${task}` : "";
     rt.db.archiveMessages(msgs.map((m) => m.id).filter(Boolean));
-    rt.db.addMessage(sessionId, { role: "user", content: `[Context summary — earlier conversation was compressed${opts.reason ? ` (${opts.reason})` : ""}]\n\n${summary}\n\n--- current state ---\n${stateBlock(rt, sessionId, middle)}`, meta: { compression_summary: true } });
+    rt.db.addMessage(sessionId, { role: "user", content: `[Context summary — earlier conversation was compressed${opts.reason ? ` (${opts.reason})` : ""}]\n\n${summary}${taskBlock}\n\n--- current state ---\n${stateBlock(rt, sessionId, middle)}`, meta: { compression_summary: true, ...(task ? { pinned_task: task } : {}) } });
     if (tail[0].role === "user")
         rt.db.addMessage(sessionId, { role: "assistant", content: "Understood — continuing from the summary above.", meta: { compression_ack: true } });
     for (const m of tail)

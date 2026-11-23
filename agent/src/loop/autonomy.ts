@@ -12,7 +12,7 @@ import { repairJson } from "../util/jsonrepair.js";
 import { errMsg } from "../util/misc.js";
 import { planProgress } from "../tools/agent-tools.js";
 
-export interface GoalState { text: string; contract?: string; status: "active" | "paused" | "done" | "failed"; turns: number; max_turns: number; last_reason?: string; created_at: number; idle_turns?: number }
+export interface GoalState { text: string; contract?: string; status: "active" | "paused" | "done" | "failed"; turns: number; max_turns: number; last_reason?: string; created_at: number; idle_turns?: number; /** epoch ms after which the goal pauses (a per-attempt time budget) */ deadline?: number }
 export interface LoopState { prompt: string; mode: "interval" | "dynamic"; interval_ms: number; times?: number; until?: string; ticks: number; max_ticks: number; next_at: number; status: "active" | "paused" | "done"; last_reason?: string }
 export interface HeartbeatState { prompt: string; interval_ms: number; next_at: number; status: "active" | "paused"; fires: number }
 
@@ -24,6 +24,8 @@ export const goalKey = (sid: string) => `goal:${sid}`;
  * model with a small judge cap returned nothing, so a done card was sent back up to 20 times).
  */
 export const goalChecks = new Map<string, () => Promise<{ done: boolean; reason: string }>>();
+/** Per-session progress probes (the card's check result, reduced to a signature): the stall watchdog compares them. */
+export const progressProbes = new Map<string, () => Promise<string>>();
 export const loopKey = (sid: string) => `loop:${sid}`;
 export const heartbeatKey = (sid: string) => `heartbeat:${sid}`;
 
@@ -124,6 +126,7 @@ export async function afterTurn(rt: Runtime, sid: string, final: string, info: {
   else if (looped) { g.status = "paused"; g.last_reason = `paused — the agent was repeating itself instead of making progress (/goal resume to continue). ${j.reason}`; }
   else if (maxIdle > 0 && g.idle_turns >= maxIdle) { g.status = "paused"; g.last_reason = `paused — ${g.idle_turns} turns in a row made no tool call, so nothing was happening. The model may be writing tool calls as plain text or be stuck; check the model/tool format, then /goal resume. ${j.reason}`; }
   else if (g.turns >= g.max_turns) { g.status = "paused"; g.last_reason = `paused — turn budget (${g.max_turns}) used. ${j.reason}`; }
+  else if (g.deadline && Date.now() > g.deadline) { g.status = "paused"; g.last_reason = `paused — time budget for this attempt (${Math.round((g.deadline - g.created_at) / 60000)} min) used. ${j.reason}`; }
   rt.db.setMeta(goalKey(sid), g);
   rt.emitEvent(sid, { type: "goal", state: g });
   return g.status === "active" ? { prompt: continuationPrompt(g, planProgress(rt, sid)), kind: "goal" } : null;

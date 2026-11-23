@@ -13,6 +13,7 @@ import { cpSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fill, loadCatalog, mergeEnv, TEMPLATES_DIR, type TemplateEntry } from "../tools/sitetemplate.js";
 import { loadStack, type StackChoice } from "./stack.js";
+import { loadLook } from "./look.js";
 import { loadSite, pageSchemaFor, sourcesPageSchema, sourcesSections, validate, type PageContent, type SiteInfo } from "./static-site.js";
 
 /** One page as every CMS pack stores it (the stitaP content contract). */
@@ -179,6 +180,7 @@ const decode = (s: string) => s.replace(/&#39;|&#x27;/g, "'").replace(/&quot;/g,
 export async function runPublish(o: PublishOptions, deps: PublishDeps): Promise<PublishResult> {
   const contentDir = join(o.outDir, "content");
   const stack = loadStack(contentDir);
+  const look = loadLook(contentDir);   // the reference look (site look <url>): its brand colour goes to the front-end pack
   if (!stack) throw new Error(`no ${join(contentDir, "stack.json")}: choose the stack first (harness site stack)`);
   const catalog = o.catalog ?? loadCatalog();
   const cmsT = catalog.find((t) => t.id === stack.cms), webT = catalog.find((t) => t.id === stack.frontend);
@@ -196,7 +198,7 @@ export async function runPublish(o: PublishOptions, deps: PublishDeps): Promise<
   const cmsUrl = `http://127.0.0.1:${port}`;
   const cmsDir = join(parent, `${base}-cms`), webDir = join(parent, `${base}-web`);
   if (!existsSync(join(cmsDir, "package.json"))) { progress("create", `${cmsT.id} → ${cmsDir}`); await deps.createProject(cmsT.id, `${base}-cms`, parent, { site_name: info.name, port }); }
-  if (!existsSync(join(webDir, "package.json"))) { progress("create", `${webT.id} → ${webDir}`); await deps.createProject(webT.id, `${base}-web`, parent, { site_name: info.name, backend_url: cmsUrl }); }
+  if (!existsSync(join(webDir, "package.json"))) { progress("create", `${webT.id} → ${webDir}`); await deps.createProject(webT.id, `${base}-web`, parent, { site_name: info.name, backend_url: cmsUrl, ...(look?.brand_color ? { brand_color: look.brand_color } : {}) }); }
 
   // the pack's own files (adapter, content model) are refreshed on every run, so a fixed pack reaches projects made
   // before the fix; they belong to the pack, not to the site (edit content in the CMS, not in these files)

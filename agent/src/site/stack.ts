@@ -88,6 +88,8 @@ export interface StackOptions {
   budgetMb?: number;
   catalog?: TemplateEntry[];
   packsDir?: string;
+  /** the look the owner wants (from `site look <url>`): the choice favours the pack that can carry it */
+  look?: string;
   signal?: AbortSignal;
 }
 
@@ -99,7 +101,7 @@ export async function chooseStack(o: StackOptions, deps: { chat(req: ChatRequest
   if (!sl.pairs.length) throw new Error(`no front-end and CMS pair in the catalog suits a ${kind} site within ${budget} MB (packs need a content adapter under templates/packs/)`);
   const candidates = { frontends: sl.frontends.map((p) => p.id), cms: sl.cms.map((p) => p.id) };
   const line = (p: ContentPack) => `- ${p.id}: ${p.title}. ${p.looks}. Needs about ${p.memory_mb} MB.${p.reads ? ` Reads: ${p.reads.filter((r) => candidates.cms.includes(r)).join(", ")}.` : ""}`;
-  const user = `SITE: ${site.name} (a ${kind} site, pages: ${site.pages.map((p) => p.file).join(", ")})\n\nSPEC:\n${o.spec}\n\nFRONT-END FRAMEWORKS:\n${sl.frontends.map(line).join("\n")}\n\nHEADLESS CMS:\n${sl.cms.map(line).join("\n")}`;
+  const user = `SITE: ${site.name} (a ${kind} site, pages: ${site.pages.map((p) => p.file).join(", ")})\n\nSPEC:\n${o.spec}\n\nFRONT-END FRAMEWORKS:\n${sl.frontends.map(line).join("\n")}\n\nHEADLESS CMS:\n${sl.cms.map(line).join("\n")}${o.look ? `\n\nTHE LOOK THE OWNER WANTS (pick the front-end that can carry it best):\n${o.look}` : ""}`;
   const schema = {
     type: "object", additionalProperties: false, required: ["frontend", "cms", "reason"],
     properties: { frontend: { type: "string", enum: candidates.frontends }, cms: { type: "string", enum: candidates.cms }, reason: { type: "string", minLength: 20, maxLength: 300 } },

@@ -35,6 +35,8 @@ export declare const DEFAULT_CONFIG: {
     aux: Partial<ModelConfig>;
     agent: {
         max_iterations: number;
+        diagnostics_after_edit: boolean;
+        format_after_edit: boolean;
         write_nudge_after: number;
         tool_profile: string;
         tool_selection: "auto" | "on" | "off";
@@ -52,6 +54,7 @@ export declare const DEFAULT_CONFIG: {
         enabled: boolean;
         threshold: number;
         keep_last: number;
+        pinned_summary: "model" | "log";
     };
     goals: {
         max_turns: number;
@@ -192,12 +195,14 @@ export declare const DEFAULT_CONFIG: {
     kanban: {
         workers: number;
         worktrees: boolean;
+        escalate_to: string;
         worker_web: boolean;
         enabled: boolean;
         guard_chat_writes: boolean;
         cwd: string;
         max_attempts: number;
         test_timeout_s: number;
+        attempt_minutes: number;
         enforce_commit_keys: boolean;
         verify: boolean;
         worker_tier: "auto" | "fast" | "strong";

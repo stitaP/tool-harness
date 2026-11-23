@@ -19,7 +19,7 @@
  * tickets point at), outline.json, research.md, sources/ (downloaded PDFs), prior-art/ (cloned repos) + prior-art.md, plan.json, report.md.
  */
 import { execFile, execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, extname, join, relative, resolve } from "node:path";
 import { searchWebResilient, extractUrl, guardedFetch } from "../tools/web.js";
 import { convertToMarkdown } from "../rag/convert.js";
@@ -117,14 +117,15 @@ function walk(dir, depth = 0) {
 }
 // ── 2. outline ────────────────────────────────────────────────────
 /** Split by headings into chunks of at most maxChars, keeping each chunk's heading path; text without headings is split by paragraphs. */
-export function chunkDesign(md, maxChars) {
+export function chunkDesign(md, maxChars, splitTop = false) {
     const lines = md.replace(/\r\n/g, "\n").split("\n");
     const blocks = [];
     const path = [];
     let cur = { heading: "", lines: [] };
     let fence = false;
+    let top = false;
     const flush = () => { const t = cur.lines.join("\n").trim(); if (t)
-        blocks.push({ heading: cur.heading, text: t }); };
+        blocks.push({ heading: cur.heading, text: t, top }); top = false; };
     for (const l of lines) {
         if (/^\s*```/.test(l))
             fence = !fence;
@@ -134,6 +135,7 @@ export function chunkDesign(md, maxChars) {
             const lvl = h[1].length;
             path.length = lvl - 1;
             path[lvl - 1] = h[2].trim();
+            top = lvl === 1;
             cur = { heading: path.filter(Boolean).join(" › "), lines: [l] };
         }
         else
@@ -162,6 +164,10 @@ export function chunkDesign(md, maxChars) {
             if (buf)
                 pieces.push(buf);
         }
+        // several files (or top-level documents) are never merged into one part: measured on a 3-file design (18 k chars in one
+        // part), the outline kept only the first file and planned 2 epics instead of the 7 systems the other files asked for
+        if (splitTop && b.top && (acc?.size ?? 0) > 300)
+            push(); // a bare title line stays with what follows
         for (const piece of pieces) {
             if (acc && acc.size + piece.length + 2 > maxChars)
                 push();
@@ -176,7 +182,7 @@ export function chunkDesign(md, maxChars) {
     return chunks;
 }
 const SYS = "You are a senior engineer turning a design document into a build plan. You read carefully, never invent requirements, and reply with ONE JSON object only (no prose, no code fences).";
-async function askJson(deps, user, maxTokens, signal) {
+async function askJson(deps, user, maxTokens, signal, salvage) {
     let last = "";
     let budget = maxTokens;
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -196,21 +202,49 @@ async function askJson(deps, user, maxTokens, signal) {
                 return j;
         }
         catch { /* retry */ }
+        const got = salvage?.(last);
+        if (got)
+            return got;
     }
     throw new Error(`the model did not return JSON (reply started: ${cut(last.replace(/\s+/g, " "), 160)})`);
 }
 export async function outlineChunk(deps, title, c, total, signal) {
-    const j = await askJson(deps, [
+    const ask = (again = "") => askJson(deps, [
         `Design document: "${title}". This is part ${c.index + 1} of ${total}${c.heading ? `, section "${c.heading}"` : ""}.`,
-        "Extract what a build team needs from THIS part only. Use the document's own words and names. Empty lists are fine.",
+        "Extract what a build team needs from THIS part only. Use the document's own words and names. List every requirement and component the part names; a list stays empty only when the part truly names none.",
         'JSON shape: {"summary": "2-3 sentences", "goals": ["outcome the user wants"], "components": [{"name": "exact name", "purpose": "one line"}], "requirements": ["concrete must/should statement"], "constraints": ["limit: hardware, budget, law, platform, performance"], "technologies": ["named language, library, protocol, product, standard or API"], "unknowns": ["thing the document leaves open or a builder would need to look up"]}',
-        "", "PART:", c.text,
-    ].join("\n"), 1800, signal);
+        "", "PART:", c.text, again,
+    ].join("\n"), 2600, signal);
+    let j = await ask();
+    const listed = (x) => ["goals", "components", "requirements", "constraints", "technologies"].some((k) => Array.isArray(x?.[k]) && x[k].length);
+    // measured (Flint 40B, owner requirements part): a good summary naming six features, and every list empty; the epics then
+    // left the whole part out. A part with real text and nothing listed is asked once more.
+    if (!listed(j) && c.text.length > 400) {
+        const j2 = await ask(`\nYOUR PREVIOUS REPLY LEFT EVERY LIST EMPTY, BUT THIS PART NAMES THINGS TO BUILD${j?.summary ? ` (your summary: "${cut(String(j.summary), 300)}")` : ""}. Put each of them in components and requirements.`).catch(() => ({}));
+        if (listed(j2))
+            j = { ...j2, summary: j2.summary || j.summary };
+    }
+    // still nothing listed (measured: Flint left the owner's requirement list empty twice): the part's own bullet points become its
+    // requirements, word for word, so the epics and the final coverage check still see them
+    if (!listed(j)) {
+        const bullets = partBullets(c.text);
+        if (bullets.length)
+            j = { ...j, requirements: bullets.slice(0, 30), components: bullets.slice(0, 15).map((x) => ({ name: cut(x, 80), purpose: "" })) };
+    }
     return {
         index: c.index, heading: c.heading, summary: cut(String(j.summary ?? ""), 600),
         goals: strs(j.goals, 12), requirements: strs(j.requirements, 30), constraints: strs(j.constraints, 15), technologies: strs(j.technologies, 20), unknowns: strs(j.unknowns, 12),
         components: (Array.isArray(j.components) ? j.components : []).slice(0, 15).map((x) => ({ name: String(x?.name ?? x ?? "").trim(), purpose: String(x?.purpose ?? "").trim() })).filter((x) => x.name),
     };
+}
+/** The bullet points of a design part (questions left out): the document's own requirement lines. */
+export function partBullets(text) {
+    return text.split("\n").map((l) => /^\s*(?:[-*+]|\d+[.)])\s+(.+)$/.exec(l)?.[1]?.trim() ?? "").filter((x) => x.length > 12 && !/\?$/.test(x));
+}
+/** Notes plus every bullet point of their part, so the epics, prior-art judging and the final coverage check see each line the
+ * document lists even when the model's notes kept only some (measured: 4 of the owner's 15 requirement lines). */
+export function withBullets(notes, chunks) {
+    return notes.map((n) => ({ ...n, requirements: uniq([...n.requirements, ...partBullets(chunks[n.index]?.text ?? "")]).slice(0, 40) }));
 }
 function digest(notes, budget) {
     const lines = [];
@@ -239,6 +273,24 @@ export async function makeOverview(deps, title, notes, budget, signal) {
         ].join("\n"), 2000, signal);
         if (Array.isArray(j.epics) && j.epics.length)
             break; // none: once more (a sampled model can return none on one try and 7 on the next, measured)
+    }
+    // every part that names things to build must be in some epic (measured: the owner's requirements part, with a chatbot, website,
+    // CRM dashboards and live bidding, was left out and 3 epics came back); one more try names the parts no epic draws on
+    const uncovered = (x) => {
+        const used = new Set((Array.isArray(x?.epics) ? x.epics : []).flatMap((e) => (Array.isArray(e?.sections) ? e.sections : []).map(Number)));
+        return notes.filter((n) => !used.has(n.index) && (n.components.length + n.requirements.length) >= 2);
+    };
+    const miss = uncovered(j);
+    if (Array.isArray(j.epics) && j.epics.length && miss.length) {
+        const j2 = await askJson(deps, [
+            `Design document: "${title}". Below is a digest of every part ([n] = part number).`,
+            "Your previous epics left out these parts, which name things to build:", ...miss.map((n) => `- [${n.index}] ${n.heading}: ${[...n.components.map((c) => c.name), ...n.requirements].slice(0, 10).join("; ")}`),
+            "Plan the BUILD again so that every part that names something to build is in at least one epic. 2-12 epics in build order (foundations first); split big areas into their own epics.",
+            'JSON shape: {"title": "short project name", "summary": "one paragraph: what is being built and for whom", "stack": ["languages, frameworks, tools the build uses"], "test_strategy": "how work is checked in this project: test runner, commands, simulators", "epics": [{"id": "E1", "title": "…", "goal": "outcome in one sentence", "sections": [0, 3]}]}',
+            "", `TECHNOLOGIES NAMED: ${tech.join(", ") || "(none)"}`, "", "PREVIOUS EPICS:", JSON.stringify(j.epics).slice(0, 3000), "", "DIGEST:", digest(notes, budget),
+        ].join("\n"), 2400, signal).catch(() => ({}));
+        if (Array.isArray(j2?.epics) && j2.epics.length && uncovered(j2).length < miss.length)
+            j = j2;
     }
     const epics = (Array.isArray(j.epics) ? j.epics : []).slice(0, 12).map((e, i) => ({
         id: String(e?.id ?? `E${i + 1}`).trim() || `E${i + 1}`, title: cut(String(e?.title ?? `Epic ${i + 1}`).trim(), 90), goal: cut(String(e?.goal ?? "").trim(), 300),
@@ -582,11 +634,14 @@ export async function planEpic(deps, ov, epic, chunks, notes, fs, prior, budget,
     // the epic's own parts in full while they fit, then the notes of the rest
     let spec = "";
     const specBudget = Math.floor(budget * 0.55);
-    for (const i of secIdx) {
+    // the epic's own parts first, then the other parts while they fit (owner facts such as the brand or catalog live in other
+    // parts and every epic needs them), then the notes of whatever is left
+    const order = [...secIdx, ...chunks.map((c) => c.index).filter((i) => !secIdx.includes(i))];
+    for (const i of order) {
         const c = chunks[i];
         if (!c)
             continue;
-        const add = `\n\n### [${i}] ${c.heading}\n${c.text}`;
+        const add = `\n\n### [${i}] ${c.heading}${secIdx.includes(i) ? "" : " (context only: facts to use; other epics build what this part asks for)"}\n${c.text}`;
         if (spec.length + add.length > specBudget) {
             const n = notes[i];
             spec += `\n\n### [${i}] ${c.heading} (notes only)\n${n?.summary ?? ""}\nrequirements: ${n?.requirements.join("; ") ?? ""}`;
@@ -596,29 +651,47 @@ export async function planEpic(deps, ov, epic, chunks, notes, fs, prior, budget,
     }
     spec = spec.slice(0, specBudget);
     const earlier = prior.map((s) => `${s.id} ${s.title}`).join("\n").slice(0, 3000);
-    const j = await askJson(deps, [
+    const ask = (n, retry = "") => askJson(deps, [
         `Project: ${ov.title}. ${ov.summary}`, `Stack: ${ov.stack.join(", ") || "see spec"}. How work is checked: ${ov.test_strategy || "see spec"}.`,
         `EPIC ${epic.id}: ${epic.title}. Goal: ${epic.goal}`,
-        `Write the user stories for THIS epic: ${Math.max(2, perEpic - 4)}-${perEpic} small stories, each finishable in one day by one developer, in build order.`,
+        `Write the user stories for THIS epic: ${n} small stories, each finishable in one day by one developer, in build order.`,
         "Rules:",
+        '- user_story is one sentence naming the person who benefits: "As a <role in the business>, I want <capability>, so that <outcome>".',
+        "- inputs lists the real-world information or decisions the business owner must supply before the story can be built (names, numbers, licences, accounts, choices). Never invent these values; the builder asks for them. Empty list if none.",
         "- Follow the spec exactly: its names, file paths, versions and choices. Do not add features it does not ask for.",
+        "- Where the spec says one part wins over another (for example owner requirements that replace a plan's recommendation), follow the part that wins, even when it is marked context only.",
         "- Use the research findings for versions, commands and APIs; put the URLs you relied on in references.",
         "- Where PRIOR ART below already does part of this epic, build on it: a step says what to take from which repo (respect its license), and the repo URL goes in references. Do not plan work the chosen repo already does.",
         "- steps are concrete actions (create file X, run command Y). acceptance items are checkable facts. test_cases are specific inputs and expected results.",
         "- check_cmd is ONE shell command run from the project folder that exits 0 only when the story is done (a test file, a build, a script). Empty string if no command can check it.",
         `- depends_on uses story ids from this epic or the earlier stories listed below. Story ids look like ${epic.id}-S1, ${epic.id}-S2 …`,
-        'JSON shape: {"stories": [{"id": "E1-S1", "title": "imperative, under 80 chars", "what": "what is built", "why": "why it matters for the goal", "depends_on": [], "files": ["path/to/file"], "steps": ["…"], "acceptance": ["…"], "test_cases": ["…"], "check_cmd": "…", "references": ["https://…"], "undo": "how to roll it back", "size": "S|M|L"}]}',
+        'JSON shape: {"stories": [{"id": "E1-S1", "title": "imperative, under 80 chars", "user_story": "As a …, I want …, so that …", "inputs": ["what the owner must supply"], "what": "what is built", "why": "why it matters for the goal", "depends_on": [], "files": ["path/to/file"], "steps": ["…"], "acceptance": ["…"], "test_cases": ["…"], "check_cmd": "…", "references": ["https://…"], "undo": "how to roll it back", "size": "S|M|L"}]}',
         "", "EARLIER STORIES (already planned):", earlier || "(none)",
         "", "RESEARCH FINDINGS:", findingsText(fs, Math.floor(budget * 0.2)),
         "", "PRIOR ART (downloaded repos):", art || "(none)",
-        "", "SPEC FOR THIS EPIC:", spec,
-    ].join("\n"), 6000, signal);
-    return (Array.isArray(j.stories) ? j.stories : []).slice(0, perEpic + 4).map((s, i) => toStory(s, epic.id, `${epic.id}-S${i + 1}`)).filter((s) => s.title);
+        "", "SPEC FOR THIS EPIC:", spec, retry,
+    ].join("\n"), STORY_TOKENS, signal);
+    const read = (j) => (Array.isArray(j?.stories) ? j.stories : []).slice(0, perEpic + 4).map((s, i) => toStory(s, epic.id, `${epic.id}-S${i + 1}`)).filter((s) => s.title);
+    const j = await ask(`${Math.max(2, perEpic - 4)}-${perEpic}`);
+    const first = read(j);
+    if (first.length)
+        return first;
+    // measured (cookie plan, Flint 40B): an epic came back as valid JSON with no usable story, silently; ask once more, smaller
+    // and with the reason, and fail loudly if it is still empty so the run stops and says which epic
+    const why = Array.isArray(j?.stories) ? `${j.stories.length} stories without titles` : `no "stories" list (keys: ${Object.keys(j ?? {}).join(", ") || "none"})`;
+    const again = read(await ask(`${Math.max(2, Math.min(4, perEpic))}`, `\nYOUR PREVIOUS REPLY HAD ${why.toUpperCase()}. Reply with {"stories": [...]} and give every story a title.`));
+    if (again.length)
+        return again;
+    throw new Error(`the model wrote no usable stories twice (${why})`);
 }
-const STORY_SHAPE = '{"id": "E1-S1", "title": "imperative, under 80 chars", "what": "what is built", "why": "why it matters for the goal", "depends_on": [], "files": ["path/to/file"], "steps": ["…"], "acceptance": ["…"], "test_cases": ["…"], "check_cmd": "…", "references": ["https://…"], "undo": "how to roll it back", "size": "S|M|L"}';
+/** reply room for story lists: measured with Flint 40B, 5-8 stories with user story, inputs, steps and tests need 7-11 k tokens;
+ * at 6 k the reply was cut and an epic kept 1 story */
+const STORY_TOKENS = 11_000;
+const STORY_SHAPE = '{"id": "E1-S1", "title": "imperative, under 80 chars", "user_story": "As a …, I want …, so that …", "inputs": ["what the owner must supply"], "what": "what is built", "why": "why it matters for the goal", "depends_on": [], "files": ["path/to/file"], "steps": ["…"], "acceptance": ["…"], "test_cases": ["…"], "check_cmd": "…", "references": ["https://…"], "undo": "how to roll it back", "size": "S|M|L"}';
 function toStory(s, epicId, fallbackId) {
     return ({
         id: String(s?.id ?? fallbackId).trim() || fallbackId, epic: epicId, title: cut(String(s?.title ?? "").trim(), 90),
+        user_story: cut(String(s?.user_story ?? "").trim(), 400), inputs: strs(s?.inputs, 12).map((x) => cut(x, 240)),
         what: cut(String(s?.what ?? "").trim(), 800), why: cut(String(s?.why ?? "").trim(), 500), depends_on: strs(s?.depends_on, 10),
         files: strs(s?.files, 15).filter((f) => !/\s/.test(f) && f.length < 200), steps: strs(s?.steps, 20).map((x) => cut(x, 400)), acceptance: strs(s?.acceptance, 15).map((x) => cut(x, 300)),
         test_cases: strs(s?.test_cases, 20).map((x) => cut(x, 300)), check_cmd: cleanCmd(String(s?.check_cmd ?? "")), references: strs(s?.references, 8).filter((u) => /^https?:\/\//.test(u)),
@@ -710,7 +783,7 @@ export async function fixStories(deps, ov, epic, bad, fs, budget, signal) {
     const j = await askJson(deps, [`Project: ${ov.title}. Epic ${epic.id}: ${epic.title} — ${epic.goal}`,
         "Rewrite each story below so that every listed problem is solved. Keep its id, its intent and the spec's names. Split nothing; if a story is too big, make it smaller and say in steps what moves to a later story.",
         `JSON shape: {"stories": [${STORY_SHAPE}]}`, "", "RESEARCH FINDINGS:", findingsText(fs, Math.floor(budget * 0.2)), "",
-        "STORIES AND THEIR PROBLEMS:", JSON.stringify(bad.map((b) => ({ story: { ...b.story, flags: undefined }, problems: b.problems }))).slice(0, Math.floor(budget * 0.6))].join("\n"), 6000, signal);
+        "STORIES AND THEIR PROBLEMS:", JSON.stringify(bad.map((b) => ({ story: { ...b.story, flags: undefined }, problems: b.problems }))).slice(0, Math.floor(budget * 0.6))].join("\n"), STORY_TOKENS, signal);
     const ids = new Set(bad.map((b) => b.story.id));
     return (Array.isArray(j.stories) ? j.stories : []).map((x) => toStory(x, epic.id, "")).filter((x) => ids.has(x.id) && x.title);
 }
@@ -718,39 +791,80 @@ export async function fixStories(deps, ov, epic, bad, fs, budget, signal) {
 export async function fillGaps(deps, ov, gaps, stories, fs, budget, signal) {
     if (!gaps.length)
         return [];
-    const j = await askJson(deps, [`Project: ${ov.title}. ${ov.summary}`, `Epics: ${ov.epics.map((e) => `${e.id} ${e.title}`).join("; ")}`,
-        "The plan review found requirements that no story covers. Write the missing stories (one day each). Put each in the right epic (\"epic\": \"E2\") and give it an id like E2-G1. depends_on may name existing story ids.",
+    const j = await askJson(deps, [`Project: ${ov.title}. ${ov.summary}`, "EPICS:", ...ov.epics.map((e) => `- ${e.id} ${e.title}: ${cut(e.goal, 240)}`),
+        "The plan review found requirements that no story covers. Write the missing stories (one day each). Put each in the epic whose goal it serves (\"epic\": \"E4\") and give it an id like E4-G1; the gaps belong to different epics, so do not put them all in one. depends_on may name existing story ids.",
         `JSON shape: {"stories": [${STORY_SHAPE.replace('"id": "E1-S1",', '"id": "E2-G1", "epic": "E2",')}]}`, "", "UNCOVERED:", ...gaps.map((g) => `- ${g}`), "",
         "EXISTING STORIES:", stories.map((s) => `${s.id} ${s.title}`).join("\n").slice(0, 6000), "", "RESEARCH FINDINGS:", findingsText(fs, Math.floor(budget * 0.2))].join("\n"), 5000, signal);
     const epics = new Set(ov.epics.map((e) => e.id));
-    return (Array.isArray(j.stories) ? j.stories : []).slice(0, Math.max(3, gaps.length * 2)).map((x, i) => {
-        const ep = epics.has(String(x?.epic)) ? String(x.epic) : ov.epics[ov.epics.length - 1].id;
-        return toStory(x, ep, `${ep}-G${i + 1}`);
+    const n = new Map();
+    return (Array.isArray(j.stories) ? j.stories : []).slice(0, Math.max(3, gaps.length * 2)).map((x) => {
+        const ep = gapEpic(`${x?.title ?? ""} ${x?.what ?? ""}`, epics.has(String(x?.epic)) ? String(x.epic) : undefined, ov, stories);
+        n.set(ep, (n.get(ep) ?? 0) + 1);
+        return toStory(x, ep, `${ep}-G${n.get(ep)}`);
     }).filter((x) => x.title);
+}
+const STOP = new Set("the a an and or of to for in on with by from is are be as at it its this that each every all any per into must should can will".split(" "));
+const words = (t) => new Set(t.toLowerCase().match(/[a-z0-9]{3,}/g)?.filter((w) => !STOP.has(w)) ?? []);
+/** The epic a gap story belongs to. Measured with Flint 40B: the model put all 21 gap stories in E2, among them vendor bidding,
+ * payments and fleet tracking. The model's choice stands unless another epic (its title, goal and stories) shares clearly more
+ * words with the story; a story with no valid epic goes to the epic it shares most words with. */
+export function gapEpic(text, chosen, ov, stories) {
+    const w = words(text);
+    const score = (e) => {
+        const ew = words([e.title, e.goal, ...stories.filter((s) => s.epic === e.id).map((s) => s.title)].join(" "));
+        let k = 0;
+        for (const x of w)
+            if (ew.has(x))
+                k++;
+        return k;
+    };
+    const ranked = ov.epics.map((e) => ({ id: e.id, k: score(e) })).sort((a, b) => b.k - a.k);
+    if (!chosen)
+        return ranked[0]?.k ? ranked[0].id : ov.epics[ov.epics.length - 1].id;
+    const mine = ranked.find((r) => r.id === chosen)?.k ?? 0;
+    return ranked[0].id !== chosen && ranked[0].k >= 2 && ranked[0].k >= mine * 2 + 1 ? ranked[0].id : chosen;
 }
 /** Keep the stories grouped by epic in epic order (gap stories land at the end of their epic), then re-check dependencies. */
 export function orderByEpic(stories, ov) {
     const rank = new Map(ov.epics.map((e, i) => [e.id, i]));
     return normalizePlan(stories.map((s, i) => ({ s, i })).sort((a, b) => (rank.get(a.s.epic) ?? 99) - (rank.get(b.s.epic) ?? 99) || a.i - b.i).map((x) => x.s));
 }
+/** A reply cut off inside a list of strings ({"gaps": ["a", "b", "c…): keep the complete strings (measured: the coverage review was
+ * dropped whole because its long list was cut at the token cap, and the report then said "none"). */
+export function salvageList(key) {
+    return (raw) => {
+        const at = raw.indexOf(`"${key}"`);
+        if (at < 0)
+            return undefined;
+        const items = [...raw.slice(at + key.length + 2).matchAll(/"((?:[^"\\]|\\.)*)"\s*[,\]]/g)].map((m) => { try {
+            return JSON.parse(`"${m[1]}"`);
+        }
+        catch {
+            return m[1];
+        } });
+        return items.length ? { [key]: items } : undefined;
+    };
+}
 export async function reviewPlan(deps, ov, notes, stories, budget, signal) {
     const reqs = uniq(notes.flatMap((n) => n.requirements)).join("\n").slice(0, Math.floor(budget * 0.5));
     const plan = stories.map((s) => `${s.id} ${s.title}`).join("\n").slice(0, Math.floor(budget * 0.4));
     const j = await askJson(deps, [`Project: ${ov.title}. Check the story list against the requirements of the design.`,
         "List requirements that NO story covers, stories that contradict the design, and ordering mistakes. Be specific and short; an empty list is fine.",
-        'JSON shape: {"gaps": ["…"]}', "", "REQUIREMENTS:", reqs || "(none listed)", "", "STORIES:", plan].join("\n"), 1500, signal);
+        'JSON shape: {"gaps": ["…"]}', "", "REQUIREMENTS:", reqs || "(none listed)", "", "STORIES:", plan].join("\n"), 4000, signal, salvageList("gaps"));
     return strs(j.gaps, 25).map((x) => cut(x, 300));
 }
 // ── 5. board ──────────────────────────────────────────────────────
 export function storyBody(s, ov, epic, specRel, fs) {
     const refs = uniq([...s.references]);
     const L = [
+        ...(s.user_story ? ["USER STORY", s.user_story, ""] : []),
         "CONTEXT CAPSULE (read this first)",
         `- What: ${s.what || s.title}`,
         `- Why: ${s.why || epic.goal}`,
         `- Where it sits: epic ${epic.id} "${epic.title}" of ${ov.title}`,
         `- Spec: ${specRel} (the design this board was made from; research notes are next to it in research.md)`,
         ...(s.files.length ? [`- Files: ${s.files.join(", ")}`] : []),
+        ...(s.inputs?.length ? ["", "INPUTS NEEDED FROM THE OWNER (never make these up; if this card and the spec do not give one, ask on this ticket and use a TODO_OWNER placeholder meanwhile)", ...s.inputs.map((x) => `- ${x}`)] : []),
         "", "STEPS", ...s.steps.map((x, i) => `${i + 1}. ${x}`),
         "", "HOW TO CHECK IT WORKS", s.check_cmd ? `- Command: ${s.check_cmd}  (must exit 0)` : "- No single command: show each acceptance item working and note the evidence in a comment.",
         ...(s.test_cases.length ? ["", "TEST CASES", ...s.test_cases.map((x) => `- ${x}`)] : []),
@@ -833,8 +947,9 @@ export function defaultDeps(rt) {
         which: has,
     };
 }
-/** The newest run folder of this design that did not finish (no report.md) and was made from the same text: it is resumed. */
-export function unfinishedRun(root, name, markdown) {
+/** The newest run folder of this design that did not finish (no report.md) and was made from the same text: it is resumed.
+ * finishedToo also accepts finished runs (--replan); markdown undefined accepts any text (--replan after the design changed). */
+export function unfinishedRun(root, name, markdown, finishedToo = false) {
     let best;
     try {
         for (const d of readdirSync(root)) {
@@ -842,7 +957,7 @@ export function unfinishedRun(root, name, markdown) {
                 continue;
             const dir = join(root, d);
             try {
-                if (existsSync(join(dir, "report.md")) || readFileSync(join(dir, "source.md"), "utf8") !== markdown)
+                if ((!finishedToo && existsSync(join(dir, "report.md"))) || (markdown !== undefined ? readFileSync(join(dir, "source.md"), "utf8") !== markdown : !existsSync(join(dir, "source.md"))))
                     continue;
                 const at = statSync(dir).mtimeMs;
                 if (!best || at > best.at)
@@ -888,13 +1003,27 @@ export async function designToBoard(rt, o, depsIn = defaultDeps(rt)) {
     if (src.markdown.trim().length < 200)
         throw new Error(`the design is too short to plan from (${src.markdown.trim().length} characters)`);
     const designRoot = join(project, ".stitap", "design");
-    const prior = o.fresh ? undefined : unfinishedRun(designRoot, slug(src.title), src.markdown);
-    const dir = prior ?? join(designRoot, `${slug(src.title)}-${new Date().toISOString().slice(0, 10)}`);
+    // --replan reworks the latest run of this design even when it finished (its outline, research and prior art are kept)
+    const same = o.fresh ? undefined : unfinishedRun(designRoot, slug(src.title), src.markdown, !!o.replan);
+    // --replan after the design text changed: the newest run of the same name keeps its research and prior art, but the outline is
+    // read again from the new text (measured: adding the owner's requirements made --replan start over and lose ~2 h of research)
+    const changed = !same && o.replan && !o.fresh ? unfinishedRun(designRoot, slug(src.title), undefined, true) : undefined;
+    // the earlier run is left as it is: its board's tickets point at its source.md, and its report belongs to that board
+    const prior = same;
+    let dir = prior ?? join(designRoot, `${slug(src.title)}-${new Date().toISOString().slice(0, 10)}`);
+    if (changed && resolve(dir) === resolve(changed))
+        dir = join(designRoot, `${slug(src.title)}-${new Date().toISOString().slice(0, 10)}-r${Date.now().toString(36).slice(-4)}`);
     if (prior)
         say("read", `Resuming the unfinished run in ${relative(project, prior)} (what it finished is kept; --fresh starts over)`);
     else if (existsSync(join(dir, "source.md")))
         rmSync(dir, { recursive: true, force: true }); // a finished or different run of the same name today
     mkdirSync(dir, { recursive: true });
+    if (changed) {
+        for (const f of ["research.json", "research.md", "questions.json", "prior-art.json", "prior-art.md"])
+            if (existsSync(join(changed, f)))
+                copyFileSync(join(changed, f), join(dir, f));
+        say("read", `The design changed since ${relative(project, changed)}: the outline is read again in ${relative(project, dir)}; research and prior art are copied over (--replan)`);
+    }
     writeFileSync(join(dir, "source.md"), src.markdown);
     const saved = (name) => { try {
         return JSON.parse(readFileSync(join(dir, name), "utf8"));
@@ -905,11 +1034,14 @@ export async function designToBoard(rt, o, depsIn = defaultDeps(rt)) {
     const save = (name, v) => writeFileSync(join(dir, name), JSON.stringify(v, null, 1));
     const lean = !!o.lean;
     const specRel = relative(project, join(dir, "source.md"));
-    const chunks = chunkDesign(src.markdown, Math.min(budget, 24_000));
+    // a full run reads the design in parts of ~4.5 k characters so the outline notes keep the detail; lean keeps big parts (fewer
+    // calls). Measured with Flint 40B: from an 8.8 k part holding seven systems and a vendor section, the notes named only the
+    // vendor section (the last one), and the epics lost the shop, website, routing and bridges
+    const chunks = chunkDesign(src.markdown, Math.min(budget, lean ? 24_000 : 4_500), src.files.length > 1 || !lean);
     say("read", `Read "${src.title}": ${src.markdown.length.toLocaleString()} characters in ${chunks.length} part(s)`);
     // 2. outline
     const done1 = saved("outline.json");
-    const notes = done1?.overview?.epics?.length ? done1.notes : [];
+    let notes = done1?.overview?.epics?.length ? done1.notes : [];
     if (notes.length)
         say("outline", "Outline reused from the unfinished run");
     for (const c of notes.length ? [] : chunks) {
@@ -925,6 +1057,7 @@ export async function designToBoard(rt, o, depsIn = defaultDeps(rt)) {
         }
     }
     stop();
+    notes = withBullets(notes, chunks);
     if (!done1?.overview?.epics?.length)
         say("outline", "Grouping the work into epics");
     const ov = done1?.overview?.epics?.length ? done1.overview : await makeOverview(deps, src.title, notes, budget, sig);
@@ -936,9 +1069,16 @@ export async function designToBoard(rt, o, depsIn = defaultDeps(rt)) {
     if (o.research !== false) {
         const max = Math.max(0, o.maxSearches ?? cfg.max_searches ?? 12);
         const cited = citedUrls(src.markdown, Math.min(cfg.max_cited ?? 6, Math.max(0, Math.floor(max / 2))));
-        if (cited.length) {
-            say("research", `Reading ${cited.length} source(s) the design cites`, 0, cited.length);
-            findings.push(...await readCited(deps, ov, cited, sig, dir).catch(soft("research", "Cited sources skipped", [])));
+        // a resumed run keeps the cited sources it already read (measured: re-reading 6 cost ~20 min of Flint time)
+        const citedKept = kept.filter((f) => f.searchedWith === "cited" && !f.failed && cited.includes(f.sources[0]?.url ?? ""));
+        const citedTodo = cited.filter((u) => !citedKept.some((f) => f.sources[0]?.url === u));
+        findings.push(...citedKept);
+        if (citedKept.length)
+            say("research", `${citedKept.length} cited source(s) reused from the unfinished run`);
+        if (citedTodo.length) {
+            say("research", `Reading ${citedTodo.length} source(s) the design cites`, 0, citedTodo.length);
+            findings.push(...await readCited(deps, ov, citedTodo, sig, dir).catch(soft("research", "Cited sources skipped", [])));
+            save("research.json", findings);
         }
         stop();
         const own = specQuestions(src.markdown, max);
@@ -979,15 +1119,22 @@ export async function designToBoard(rt, o, depsIn = defaultDeps(rt)) {
     let arts = [];
     if (o.research !== false && !lean && (o.priorArt ?? cfg.prior_art ?? true)) {
         stop();
-        say("prior-art", "Looking for free GitHub projects that already do this");
-        arts = await findPriorArt(deps, ov, notes, dir, { max: cfg.max_repos ?? 3, maxMb: cfg.max_repo_mb ?? 200 }, (m, d, t) => say("prior-art", m, d, t), sig).catch(soft("prior-art", "Prior-art search skipped", []));
+        const keptArts = saved("prior-art.json");
+        if (!keptArts)
+            say("prior-art", "Looking for free GitHub projects that already do this");
+        if (keptArts)
+            say("prior-art", `${keptArts.length} judged repo(s) reused from the earlier run`);
+        arts = keptArts ?? await findPriorArt(deps, ov, notes, dir, { max: cfg.max_repos ?? 3, maxMb: cfg.max_repo_mb ?? 200 }, (m, d, t) => say("prior-art", m, d, t), sig).catch(soft("prior-art", "Prior-art search skipped", []));
+        save("prior-art.json", arts);
         writeFileSync(join(dir, "prior-art.md"), priorArtMarkdown(ov, arts, project));
         say("prior-art", arts.length ? `Judged ${arts.length} repo(s): ${arts.map((a) => `${a.repo} → ${a.verdict}`).join(", ")}` : "No usable repos found");
     }
     const art = priorArtText(arts, project);
     // 4. plan
     const perEpic = Math.max(2, Math.min(15, o.storiesPerEpic ?? (lean ? 2 : cfg.stories_per_epic ?? 8)));
-    let stories = saved("plan-partial.json") ?? [];
+    let stories = o.replan ? [] : saved("plan-partial.json") ?? [];
+    if (o.replan)
+        say("plan", "Writing every epic's stories again (--replan); outline and research are kept");
     const planned0 = new Set(stories.map((x) => x.epic));
     if (planned0.size)
         say("plan", `Stories of ${[...planned0].join(", ")} reused from the unfinished run`);
@@ -1055,7 +1202,9 @@ export async function designToBoard(rt, o, depsIn = defaultDeps(rt)) {
     stop();
     if (!lean)
         say("review", "Checking the plan against the design's requirements");
-    let gaps = lean ? [] : await reviewPlan(deps, ov, notes, stories, budget, sig).catch(soft("review", "Plan review failed", []));
+    let reviewError = "";
+    let gaps = lean ? [] : await reviewPlan(deps, ov, notes, stories, budget, sig).catch((e) => { if (sig?.aborted)
+        throw e; reviewError = errMsg(e); say("review", `Plan review failed: ${reviewError}`); return []; });
     let added = 0;
     if (gaps.length) {
         say("review", `Writing stories for ${gaps.length} uncovered requirement(s)`);
@@ -1112,7 +1261,7 @@ export async function designToBoard(rt, o, depsIn = defaultDeps(rt)) {
         "## Research", `${answered} of ${findings.length} questions answered (research.md), ${pdfs.length} PDF(s) read and saved in sources/.`, ...pdfs.map((u) => `- ${u}`), "",
         "## Prior art", ...(arts.length ? arts.map((a) => `- ${a.repo} (${a.license}, ${a.stars}★): **${a.verdict}** — ${a.how_to_use || a.fit || a.error || ""}`) : ["- none"]), "",
         "## Story check", `${fixed} story(ies) rewritten by the check, ${added} added for uncovered requirements, ${flagged} still flagged for review${dead.size ? `, ${dead.size} dead reference link(s) removed` : ""}.`, "",
-        "## Requirements still uncovered (check before approving)", ...(gaps.length ? gaps.map((g) => `- ${g}`) : ["- none"]), "",
+        "## Requirements still uncovered (check before approving)", ...(gaps.length ? gaps.map((g) => `- ${g}`) : reviewError ? [`- UNKNOWN: the coverage review failed (${reviewError}). Check every requirement by hand, or run again with --replan.`] : lean ? ["- not checked (--lean)"] : ["- none"]), "",
         "## Stories", ...stories.map((s) => `- ${byId.get(s.id)?.key} ${s.title}${s.depends_on.length ? ` (after ${s.depends_on.map((d) => byId.get(d)?.key).join(", ")})` : ""}${s.flags?.length ? " ⚑" : ""}`),
     ].join("\n");
     writeFileSync(join(dir, "report.md"), report);

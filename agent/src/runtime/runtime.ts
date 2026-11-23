@@ -48,10 +48,11 @@ import { MemoryStore } from "../memory/store.js";
 import { SkillStore } from "../skills/store.js";
 import { buildSystemPrompt } from "../prompt/builder.js";
 import { runTurn, type TurnResult } from "../loop/agent.js";
-import { afterTurn, goalChecks, goalKey, heartbeatKey, heartbeatPrompt, loopKey, loopPrompt, type GoalState, type HeartbeatState, type LoopState } from "../loop/autonomy.js";
+import { afterTurn, goalChecks, progressProbes, goalKey, heartbeatKey, heartbeatPrompt, loopKey, loopPrompt, type GoalState, type HeartbeatState, type LoopState } from "../loop/autonomy.js";
 import { curate } from "../loop/curator.js";
 import { CronScheduler, cronTool } from "../cron/scheduler.js";
 import { KanbanBoard, kanbanTool } from "../kanban/board.js";
+import { capabilityTool, adoptTool } from "../tools/capability.js";
 import { RouterProvider, type DuoServer } from "../providers/router.js";
 import { RagStore, ragSearchTool, RAG_SYSTEM_PROMPT } from "../rag/index.js";
 import { McpManager } from "../mcp/client.js";
@@ -257,7 +258,7 @@ export class Runtime extends EventEmitter {
       terminalTool, processTool, runTestsTool, gitTool, githubTool, codeSearchTool, lspTool, fileHistoryTool, pageCheckTool, siteTemplateTool, siteContentTool, siteBuildTool, financeTool, strapiTool, readFileTool, writeFileTool, patchTool, searchFilesTool, listDirTool, officeTool, showDocumentTool, convertDocumentTool,
       webSearchTool, webExtractTool, docsLookupTool, todoTool, memoryTool, skillsListTool, skillViewTool, skillManageTool,
       sessionSearchTool, clarifyTool, toolSearchTool, useToolTool, delegateTool, executeCodeTool, visionTool,
-      cronTool, pipelineTool, kanbanTool, ragSearchTool, ...browserTools, desktopTool, ...captureTools, webtestTool,
+      cronTool, pipelineTool, kanbanTool, capabilityTool, adoptTool, ragSearchTool, ...browserTools, desktopTool, ...captureTools, webtestTool,
     ]) this.tools.register(t);
   }
 
@@ -459,16 +460,19 @@ export class Runtime extends EventEmitter {
   waitIdle(sid: string): Promise<void> { return this.runners.get(sid)?.waitIdle() ?? Promise.resolve(); }
 
   /** Run a prompt in a fresh session with nobody watching; waits for goal continuations to finish. */
-  async runHeadless(o: { prompt: string; source: string; title?: string; approvalMode?: string; goal?: string; cwd?: string; tools?: string[]; tier?: "fast" | "strong"; prefer?: "fast" | "strong"; onSession?: (sessionId: string) => void; check?: () => Promise<{ done: boolean; reason: string }> }): Promise<{ sessionId: string; final: string; error?: string; goal?: GoalState }> {
-    const s = this.createSession({ source: o.source, title: o.title ?? "", cwd: o.cwd ?? this.defaultCwd(), meta: { ...(o.tools ? { tool_names: o.tools, tool_names_explicit: true } : {}), ...(o.tier ? { router_tier: o.tier } : {}), ...(o.prefer ? { router_prefer: o.prefer } : {}) } });
+  async runHeadless(o: { prompt: string; source: string; title?: string; approvalMode?: string; goal?: string; cwd?: string; tools?: string[]; tier?: "fast" | "strong"; prefer?: "fast" | "strong"; onSession?: (sessionId: string) => void; check?: () => Promise<{ done: boolean; reason: string }>; maxMinutes?: number; meta?: Record<string, unknown>; probe?: () => Promise<string> }): Promise<{ sessionId: string; final: string; error?: string; goal?: GoalState }> {
+    const now = Date.now();
+    const deadline = o.maxMinutes && o.maxMinutes > 0 ? now + o.maxMinutes * 60_000 : undefined;
+    const s = this.createSession({ source: o.source, title: o.title ?? "", cwd: o.cwd ?? this.defaultCwd(), meta: { ...(o.tools ? { tool_names: o.tools, tool_names_explicit: true } : {}), ...(o.tier ? { router_tier: o.tier } : {}), ...(o.prefer ? { router_prefer: o.prefer } : {}), ...(deadline ? { deadline } : {}), ...(o.meta ?? {}) } });
     o.onSession?.(s.id);
-    if (o.goal) this.db.setMeta(goalKey(s.id), { text: o.goal, status: "active", turns: 0, max_turns: this.cfg.data.goals.max_turns, created_at: Date.now() } satisfies GoalState);
+    if (o.goal) this.db.setMeta(goalKey(s.id), { text: o.goal, status: "active", turns: 0, max_turns: this.cfg.data.goals.max_turns, created_at: now, ...(deadline ? { deadline } : {}) } satisfies GoalState);
     if (o.goal && o.check) goalChecks.set(s.id, o.check);
+    if (o.probe) progressProbes.set(s.id, o.probe);
     let first: Awaited<ReturnType<Runtime["send"]>>;
     try {
       first = await this.send(s.id, o.prompt, { source: o.source, approvalMode: o.approvalMode ?? "deny" });
       await this.waitIdle(s.id);
-    } finally { goalChecks.delete(s.id); }
+    } finally { goalChecks.delete(s.id); progressProbes.delete(s.id); }
     const last = [...this.db.getMessages(s.id)].reverse().find((m) => m.role === "assistant" && !m.tool_calls?.length);
     return { sessionId: s.id, final: last?.content ?? first.final, error: first.error, goal: this.db.getMeta<GoalState>(goalKey(s.id)) ?? undefined };
   }

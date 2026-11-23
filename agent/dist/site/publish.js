@@ -13,6 +13,7 @@ import { cpSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fill, loadCatalog, mergeEnv, TEMPLATES_DIR } from "../tools/sitetemplate.js";
 import { loadStack } from "./stack.js";
+import { loadLook } from "./look.js";
 import { loadSite, pageSchemaFor, sourcesPageSchema, sourcesSections, validate } from "./static-site.js";
 /** The site's checked pages as CMS documents. A page that fails its checks is left out (and said so). */
 export function pageDocs(contentDir) {
@@ -160,6 +161,7 @@ const decode = (s) => s.replace(/&#39;|&#x27;/g, "'").replace(/&quot;/g, '"').re
 export async function runPublish(o, deps) {
     const contentDir = join(o.outDir, "content");
     const stack = loadStack(contentDir);
+    const look = loadLook(contentDir); // the reference look (site look <url>): its brand colour goes to the front-end pack
     if (!stack)
         throw new Error(`no ${join(contentDir, "stack.json")}: choose the stack first (harness site stack)`);
     const catalog = o.catalog ?? loadCatalog();
@@ -186,7 +188,7 @@ export async function runPublish(o, deps) {
     }
     if (!existsSync(join(webDir, "package.json"))) {
         progress("create", `${webT.id} → ${webDir}`);
-        await deps.createProject(webT.id, `${base}-web`, parent, { site_name: info.name, backend_url: cmsUrl });
+        await deps.createProject(webT.id, `${base}-web`, parent, { site_name: info.name, backend_url: cmsUrl, ...(look?.brand_color ? { brand_color: look.brand_color } : {}) });
     }
     // the pack's own files (adapter, content model) are refreshed on every run, so a fixed pack reaches projects made
     // before the fix; they belong to the pack, not to the site (edit content in the CMS, not in these files)

@@ -91,6 +91,8 @@ export interface StoryPlan {
     id: string;
     epic: string;
     title: string;
+    user_story?: string;
+    inputs?: string[];
     what: string;
     why: string;
     depends_on: string[];
@@ -167,6 +169,8 @@ export interface DesignOptions {
      * 2 stories per epic, rule checks without the model's critique and rewrite rounds, no gap review
      */
     lean?: boolean;
+    /** resume an unfinished run but write every epic's stories again (outline and research are kept) */
+    replan?: boolean;
     signal?: AbortSignal;
     onProgress?: (p: DesignProgress) => void;
 }
@@ -175,9 +179,14 @@ export declare function fileToText(path: string): Promise<string>;
 /** Read a design from a file, a folder (every readable file, in name order) or an http(s) URL. */
 export declare function readDesign(src: string, extract?: (url: string, max: number, saveDir?: string) => Promise<string>, cwd?: string, saveDir?: string): Promise<DesignSource>;
 /** Split by headings into chunks of at most maxChars, keeping each chunk's heading path; text without headings is split by paragraphs. */
-export declare function chunkDesign(md: string, maxChars: number): Chunk[];
-declare function askJson<T = any>(deps: DesignDeps, user: string, maxTokens: number, signal?: AbortSignal): Promise<T>;
+export declare function chunkDesign(md: string, maxChars: number, splitTop?: boolean): Chunk[];
+declare function askJson<T = any>(deps: DesignDeps, user: string, maxTokens: number, signal?: AbortSignal, salvage?: (raw: string) => T | undefined): Promise<T>;
 export declare function outlineChunk(deps: DesignDeps, title: string, c: Chunk, total: number, signal?: AbortSignal): Promise<ChunkNotes>;
+/** The bullet points of a design part (questions left out): the document's own requirement lines. */
+export declare function partBullets(text: string): string[];
+/** Notes plus every bullet point of their part, so the epics, prior-art judging and the final coverage check see each line the
+ * document lists even when the model's notes kept only some (measured: 4 of the owner's 15 requirement lines). */
+export declare function withBullets(notes: ChunkNotes[], chunks: Chunk[]): ChunkNotes[];
 export declare function makeOverview(deps: DesignDeps, title: string, notes: ChunkNotes[], budget: number, signal?: AbortSignal): Promise<Overview>;
 /** The questions a design lists itself (list items under a heading such as "Open questions" or "Research questions"):
  * researched first, word for word, before any the model plans. The search query is the question without its question words. */
@@ -231,13 +240,21 @@ export declare function fixStories(deps: DesignDeps, ov: Overview, epic: EpicPla
 }[], fs: Finding[], budget: number, signal?: AbortSignal): Promise<StoryPlan[]>;
 /** New stories for requirements nobody covers; each is placed in the epic it belongs to. */
 export declare function fillGaps(deps: DesignDeps, ov: Overview, gaps: string[], stories: StoryPlan[], fs: Finding[], budget: number, signal?: AbortSignal): Promise<StoryPlan[]>;
+/** The epic a gap story belongs to. Measured with Flint 40B: the model put all 21 gap stories in E2, among them vendor bidding,
+ * payments and fleet tracking. The model's choice stands unless another epic (its title, goal and stories) shares clearly more
+ * words with the story; a story with no valid epic goes to the epic it shares most words with. */
+export declare function gapEpic(text: string, chosen: string | undefined, ov: Overview, stories: StoryPlan[]): string;
 /** Keep the stories grouped by epic in epic order (gap stories land at the end of their epic), then re-check dependencies. */
 export declare function orderByEpic(stories: StoryPlan[], ov: Overview): StoryPlan[];
+/** A reply cut off inside a list of strings ({"gaps": ["a", "b", "c…): keep the complete strings (measured: the coverage review was
+ * dropped whole because its long list was cut at the token cap, and the report then said "none"). */
+export declare function salvageList(key: string): (raw: string) => any;
 export declare function reviewPlan(deps: DesignDeps, ov: Overview, notes: ChunkNotes[], stories: StoryPlan[], budget: number, signal?: AbortSignal): Promise<string[]>;
 export declare function storyBody(s: StoryPlan, ov: Overview, epic: EpicPlan, specRel: string, fs: Finding[]): string;
 export declare function defaultDeps(rt: Runtime): DesignDeps;
-/** The newest run folder of this design that did not finish (no report.md) and was made from the same text: it is resumed. */
-export declare function unfinishedRun(root: string, name: string, markdown: string): string | undefined;
+/** The newest run folder of this design that did not finish (no report.md) and was made from the same text: it is resumed.
+ * finishedToo also accepts finished runs (--replan); markdown undefined accepts any text (--replan after the design changed). */
+export declare function unfinishedRun(root: string, name: string, markdown: string | undefined, finishedToo?: boolean): string | undefined;
 export declare function designToBoard(rt: Runtime, o: DesignOptions, depsIn?: DesignDeps): Promise<DesignResult>;
 export interface DesignJob {
     id: string;

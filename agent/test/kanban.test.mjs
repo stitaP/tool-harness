@@ -721,3 +721,44 @@ test("kanban: a card's own tool list is what its worker gets", async () => {
     assert.deepEqual([...t.rt.db.getSession(r.session_id).meta.tool_names].sort(), ["read_file", "site_build", "site_content"]);
   } finally { await t.close(); }
 });
+
+test("kanban: a card whose check runs npx tools in a folder with no package.json waits for one setup card", async () => {
+  const t = await setup();
+  try {
+    const K = t.rt.kanban;
+    const a = story(K, { title: "Brand constants", cwd: t.work, test_cmd: "npx tsc --noEmit && npx eslint src/brand.ts" });
+    const b = story(K, { title: "Legal constants", cwd: t.work, test_cmd: "npx --yes tsc --noEmit" });
+    const r = await K.work(a.key);
+    assert.equal(r.status, "ready"); assert.equal(r.attempts, 0);
+    const base = K.list().find((x) => x.kind === "base");
+    assert.ok(base, "a setup card was made");
+    assert.ok(r.depends_on.includes(base.id));
+    assert.match(base.test_cmd, /^test -f package\.json && npx --no-install tsc --noEmit && npx --no-install eslint \.$/);
+    assert.match(base.body, /npm install --save-dev typescript eslint @eslint\/js typescript-eslint/);
+    assert.ok(base.priority > a.priority);
+    assert.match(K.get(a.key).comments.at(-1).text, /no package\.json/);
+    assert.ok(!K.ready().some((x) => x.id === a.id) && K.ready().some((x) => x.id === base.id));
+    await K.work(b.key);
+    assert.equal(K.list().filter((x) => x.kind === "base").length, 1, "the open setup card is reused");
+    writeFileSync(join(t.work, "package.json"), "{}");
+    assert.deepEqual(K.missingBase(K.get(b.key)), [], "once package.json exists nothing waits");
+  } finally { await t.close(); }
+});
+
+test("kanban: a card's check finds tools the project installed in node_modules/.bin (like npm run)", async () => {
+  const t = await setup();
+  try {
+    const K = t.rt.kanban;
+    const bin = join(t.work, "node_modules", ".bin");
+    mkdirSync(bin, { recursive: true });
+    writeFileSync(join(bin, "mylint-xyz"), "#!/bin/sh\necho linted \"$@\"\n", { mode: 0o755 });
+    const c = story(K, { title: "Lint docs", cwd: t.work, test_cmd: "mylint-xyz docs" });
+    const r = await K.runTests(c.key);
+    assert.equal(r.code, 0, r.output);
+    assert.match(r.output, /linted docs/);
+    const { checkPath } = await import(dist("kanban/board.js"));
+    const p = checkPath(join(t.work, "sub", "dir"), "/usr/bin");
+    assert.ok(p.startsWith(bin + ":"), p);                // a parent folder's node_modules/.bin counts too
+    assert.ok(p.includes(":/usr/bin"));                   // then the normal PATH (stand-ins like python may follow)
+  } finally { await t.close(); }
+});

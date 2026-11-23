@@ -370,7 +370,9 @@ test("design: an unfinished run is resumed — finished steps are reused, not as
     const log1 = [];
     const base = fakeDeps(log1);
     const failing = { ...base, chat: async (req) => { const u = req.messages[req.messages.length - 1].content; if (/EPIC E2/.test(u)) throw new Error("model server did not answer within 600 s"); return base.chat(req); } };
-    await assert.rejects(designToBoard(t.rt, { source: src, project: proj, priorArt: false }, failing), /no stories for E2[\s\S]*run the same command again/);
+    const p1 = [];
+    await assert.rejects(designToBoard(t.rt, { source: src, project: proj, priorArt: false, onProgress: (p) => p1.push(p.message) }, failing), /no stories for E2[\s\S]*run the same command again/);
+    assert.match(p1.join("\n"), /model call\(s\) so far/);   // the estimate
     const log2 = [], progress = [];
     const r = await designToBoard(t.rt, { source: src, project: proj, priorArt: false, onProgress: (p) => progress.push(p) }, fakeDeps(log2));
     const msgs = progress.map((p) => p.message).join("\n");
@@ -382,7 +384,7 @@ test("design: an unfinished run is resumed — finished steps are reused, not as
     assert.doesNotMatch(msgs, /Writing stories for E1/);   // E1 was planned in run 1
     assert.match(msgs, /Writing stories for E2/);          // the epic that failed is planned now
     assert.ok(r.stories >= 4);
-    assert.match(msgs, /model call\(s\) so far/);   // the estimate
+    assert.match(msgs, /cited source\(s\) reused/);   // the cited sources are not read again
     // a finished run is not resumed: the next run starts over
     const p3 = [];
     await designToBoard(t.rt, { source: src, project: proj, priorArt: false, onProgress: (p) => p3.push(p.message) }, fakeDeps());
@@ -410,4 +412,111 @@ test("story check: a check command the shell cannot parse is flagged at design t
   assert.deepEqual(checkStory({ ...base, check_cmd: "test -f js/main.js" }), []);
   const p = checkStory({ ...base, check_cmd: "test -f js/main.js && ! grep -qiE 'import|from\\s+[\"']' js/main.js" });
   assert.ok(p.some((x) => /not valid shell/.test(x)), p.join("; "));
+});
+
+test("design: an epic with no usable story is asked again; user story and owner inputs reach the ticket; --replan keeps research", async () => {
+  const t = await setup();
+  try {
+    const { designToBoard, storyBody } = await D();
+    const src = join(t.work, "design.md"); writeFileSync(src, DESIGN);
+    const proj = join(t.work, "retry");
+    const base = fakeDeps();
+    let e1Asks = 0;
+    const chat = async (req) => {
+      const u = req.messages[req.messages.length - 1].content;
+      if (/EPIC E1/.test(u) && !/Rewrite each story/.test(u)) {
+        e1Asks++;
+        if (e1Asks === 1) return { content: JSON.stringify({ epic: "E1" }) };   // valid JSON, no stories (seen with Flint)
+        if (e1Asks === 2) assert.match(u, /YOUR PREVIOUS REPLY HAD NO "STORIES" LIST/);
+        return { content: JSON.stringify({ stories: [{ title: "Set up the business record", user_story: "As the owner, I want one business record, so that every system agrees", inputs: ["GSTIN", "FSSAI licence number"], what: "ERP site", steps: ["install", "configure"], acceptance: ["site answers on port 8000"], test_cases: ["open /app: 200", "login: ok"], check_cmd: "test -f erp.txt", size: "S" }] }) };
+      }
+      return base.chat(req);
+    };
+    // run 1 stops in E2 so that a resume exists
+    const failing = { ...base, chat: async (req) => { if (/EPIC E2/.test(req.messages[req.messages.length - 1].content)) throw new Error("timeout"); return chat(req); } };
+    await assert.rejects(designToBoard(t.rt, { source: src, project: proj, priorArt: false, lean: true }, failing), /no stories for E2/);
+    assert.equal(e1Asks, 2);
+    // run 2 with --replan: cited sources and outline reused, E1 planned again
+    const progress = [], calls = [];
+    const r = await designToBoard(t.rt, { source: src, project: proj, priorArt: false, lean: true, replan: true, onProgress: (p) => progress.push(p.message) }, { ...base, chat: async (req) => { calls.push(req.messages[req.messages.length - 1].content.slice(0, 40)); return chat(req); } });
+    const msgs = progress.join("\n");
+    assert.match(msgs, /cited source\(s\) reused/);
+    assert.doesNotMatch(msgs, /Reading \d+ source\(s\) the design cites/);
+    assert.match(msgs, /Writing every epic's stories again/);
+    assert.match(msgs, /Writing stories for E1/);
+    assert.equal(e1Asks, 3);   // E1 planned once more, not reused
+    assert.ok(r.stories >= 2);
+    const body = storyBody({ id: "E1-S1", epic: "E1", title: "x", user_story: "As the owner, I want X, so that Y", inputs: ["GSTIN"], what: "x", why: "", depends_on: [], files: [], steps: ["a", "b"], acceptance: ["ok"], test_cases: [], check_cmd: "", references: [], undo: "", size: "S" },
+      { title: "P", summary: "", stack: [], test_strategy: "", epics: [] }, { id: "E1", title: "Backbone", goal: "g", sections: [] }, "source.md", []);
+    assert.match(body, /^USER STORY\nAs the owner, I want X, so that Y/);
+    assert.match(body, /INPUTS NEEDED FROM THE OWNER[^\n]*\n- GSTIN/);
+  } finally { await t.close(); }
+});
+
+test("design: a folder of several documents is read file by file, and every epic sees the other files as context", async () => {
+  const { chunkDesign } = await D();
+  const big = (w) => Array.from({ length: 40 }, (_, i) => `${w} line ${i} with enough words to fill the part.`).join("\n");
+  const md = `# Owner data\n\n## Brand\n${big("brand")}\n\n# Requirements\n\n## Chatbot\n${big("chat")}\n\n# Plan\n\n## Shop\n${big("shop")}`;
+  assert.equal(chunkDesign(md, 24_000).length, 1);   // a single document keeps the old behaviour
+  const parts = chunkDesign(md, 24_000, true);
+  assert.deepEqual(parts.map((c) => c.heading.split(" ")[0]), ["Owner", "Requirements", "Plan"]);
+  assert.equal(chunkDesign(`# Title\n\n# Plan\n\n## Shop\n${big("shop")}`, 24_000, true).length, 1);   // a bare title is not its own part
+});
+
+test("design outline: a part noted with empty lists is asked again, and epics that skip a part that asks for work are sent back", async () => {
+  const { outlineChunk, makeOverview } = await D();
+  const asked = [];
+  const chat = async (req) => {
+    const u = req.messages[req.messages.length - 1].content; asked.push(u);
+    if (/This is part/.test(u)) return { content: JSON.stringify(/LEFT EVERY LIST EMPTY/.test(u)
+      ? { summary: "chatbot and live bidding", components: [{ name: "Chatbot", purpose: "orders" }, { name: "Live bidding", purpose: "vendors" }], requirements: ["chatbot captures refunds"] }
+      : { summary: "chatbot and live bidding", goals: [], components: [], requirements: [] }) };
+    if (/left out these parts/.test(u)) return { content: JSON.stringify({ title: "P", summary: "", stack: [], test_strategy: "", epics: [{ id: "E1", title: "Data", goal: "g", sections: [0] }, { id: "E2", title: "Chatbot and bidding", goal: "g", sections: [1] }] }) };
+    if (/Plan the BUILD/.test(u)) return { content: JSON.stringify({ title: "P", summary: "", stack: [], test_strategy: "", epics: [{ id: "E1", title: "Data", goal: "g", sections: [0] }] }) };
+    return { content: "{}" };
+  };
+  const deps = { chat };
+  const n1 = await outlineChunk(deps, "P", { index: 1, heading: "Owner requirements", text: "x ".repeat(400) }, 2);
+  assert.equal(n1.components.length, 2);
+  assert.ok(asked.some((u) => /LEFT EVERY LIST EMPTY[\s\S]*chatbot and live bidding/.test(u)));
+  const n0 = { index: 0, heading: "Brand", summary: "s", goals: [], components: [{ name: "Brand", purpose: "" }], requirements: ["exact brand"], constraints: [], technologies: [], unknowns: [] };
+  // a model that never lists anything: the part's own bullets become its requirements (questions are left out)
+  const never = { chat: async () => ({ content: JSON.stringify({ summary: "s", components: [], requirements: [] }) }) };
+  const n2 = await outlineChunk(never, "P", { index: 2, heading: "Vendors", text: `## Vendors\n- Vendors build their own profile.\n- A test upload page for raw material reports.\n- Which auction software fits?\n${"x ".repeat(300)}` }, 3);
+  assert.deepEqual(n2.requirements, ["Vendors build their own profile.", "A test upload page for raw material reports."]);
+  // notes that kept only some lines get every bullet of their part (the final coverage check reads these)
+  const { withBullets } = await D();
+  const [m] = withBullets([{ ...n2, requirements: ["Vendors build their own profile."] }], [, , { index: 2, heading: "Vendors", text: "- Vendors build their own profile.\n- Live stock-exchange-style bidding for raw materials." }]);
+  assert.deepEqual(m.requirements, ["Vendors build their own profile.", "Live stock-exchange-style bidding for raw materials."]);
+  const ov = await makeOverview(deps, "P", [n0, n1], 20_000);
+  assert.deepEqual(ov.epics.map((e) => e.title), ["Data", "Chatbot and bidding"]);
+  assert.ok(asked.some((u) => /left out these parts[^\n]*\n- \[1\] Owner requirements/.test(u)));
+});
+
+test("design review: a reply cut off inside the gap list keeps the complete items; --replan reworks a finished run", async () => {
+  const { salvageList, unfinishedRun } = await D();
+  const cut = '{"gaps":["No story covers live bidding.","No story covers vendor \\"profiles\\".","No story covers withhold';
+  assert.deepEqual(salvageList("gaps")(cut), { gaps: ["No story covers live bidding.", 'No story covers vendor "profiles".'] });
+  assert.equal(salvageList("gaps")("nothing here"), undefined);
+  const root = mkdtempSync(join(tmpdir(), "design-")); const d = join(root, "plan-2026-11-18"); mkdirSync(d);
+  writeFileSync(join(d, "source.md"), "# Plan"); writeFileSync(join(d, "report.md"), "done");
+  assert.equal(unfinishedRun(root, "plan", "# Plan"), undefined);   // a finished run is not resumed…
+  assert.equal(unfinishedRun(root, "plan", "# Plan", true), d);      // …unless it is replanned
+});
+
+test("design: gap stories go to the epic they serve; --replan finds the last run even after the design changed", async () => {
+  const { gapEpic, unfinishedRun } = await D();
+  const ov = { title: "P", summary: "", stack: [], test_strategy: "", epics: [
+    { id: "E1", title: "Shop and chatbot", goal: "Customers order cookies and ask for refunds in chat", sections: [] },
+    { id: "E2", title: "Vendor bidding", goal: "Vendors bid live for raw material supply and upload test reports", sections: [] },
+    { id: "E3", title: "Fleet tracking", goal: "Track every EV fleet vehicle on a free map", sections: [] }] };
+  const stories = [{ id: "E2-S1", epic: "E2", title: "Vendor profile page" }];
+  assert.equal(gapEpic("Live bidding board for raw material vendors", "E1", ov, stories), "E2");   // clearly another epic's work
+  assert.equal(gapEpic("Refund request captured in chat", "E1", ov, stories), "E1");               // the model's choice stands
+  assert.equal(gapEpic("Show fleet vehicle positions on the map", undefined, ov, stories), "E3"); // no valid epic: best match
+  assert.equal(gapEpic("Something general", "E2", ov, stories), "E2");
+  const root = mkdtempSync(join(tmpdir(), "design-")); const d = join(root, "plan-2026-11-18"); mkdirSync(d);
+  writeFileSync(join(d, "source.md"), "# Plan v1"); writeFileSync(join(d, "report.md"), "done");
+  assert.equal(unfinishedRun(root, "plan", "# Plan v2", true), undefined);
+  assert.equal(unfinishedRun(root, "plan", undefined, true), d);
 });
