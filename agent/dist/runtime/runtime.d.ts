@@ -165,6 +165,9 @@ export declare class Runtime extends EventEmitter {
             done: boolean;
             reason: string;
         }>;
+        maxMinutes?: number;
+        meta?: Record<string, unknown>;
+        probe?: () => Promise<string>;
     }): Promise<{
         sessionId: string;
         final: string;

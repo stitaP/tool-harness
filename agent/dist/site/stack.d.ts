@@ -51,6 +51,8 @@ export interface StackOptions {
     budgetMb?: number;
     catalog?: TemplateEntry[];
     packsDir?: string;
+    /** the look the owner wants (from `site look <url>`): the choice favours the pack that can carry it */
+    look?: string;
     signal?: AbortSignal;
 }
 export declare function chooseStack(o: StackOptions, deps: {

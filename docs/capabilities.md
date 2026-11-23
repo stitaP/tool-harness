@@ -1,0 +1,75 @@
+# Capabilities — reuse before rebuilding
+
+The harness's job is to put **ready tools** in front of the model and let the model configure them, not to have it
+rebuild them. On the cookie board the workers made 3,221 tool calls: 83% `terminal`, one `tool_search`, one
+`use_tool`, while the Tool Store had `maps.geofence`, `maps.route`, `ecom.create_order`, `payment.verify` … for the very
+cards that wrote them again. A small model does not go looking for tools, so the harness finds them for it.
+
+Code: `agent/src/kanban/capabilities.ts` (matcher, index, harvest), `agent/src/tools/capability.ts` (the `capability`
+and `adopt` tools), wired into `agent/src/kanban/board.ts`.
+
+## What counts as a capability
+
+| Kind | Source | How the worker uses it |
+|---|---|---|
+| `store` | the Tool Store (367 tools) | `use_tool({"name": "store:maps.geofence", "arguments": {…}})` |
+| `pack` | `harness/packs/<name>/README.md` in the project | configure the pack (versions, settings, its check); never write a replacement |
+| `module` | code the project already has (git-tracked, not tests) | `import { … } from "…"`, or `capability call <file> <fn> [args]` |
+| `package` | open-source packages adopted with `adopt` | `import … from "<name>"` |
+
+## The five pieces
+
+1. **Matcher** (`matchCapabilities`). Before every attempt the board matches the card against all capabilities and keeps
+   the result on the card (`card.reuse`). Plain keyword scoring, no embedding model, so it runs the same on a phone, a
+   laptop or a cloud runner:
+   - a shared word counts by where it is (name 5, keywords 2, summary 1) × how rare it is among all capabilities;
+   - the card's **title** counts double: it says what the card is about;
+   - a Tool Store tool found by one word must be found by a rare title word ("geofences" → `maps.geofence`), so tools
+     that share passing words ("operational", "daily") stay out;
+   - at most 3 per kind and 6 in all (`kanban.reuse_max`).
+2. **Configure-first prompt**. The card prompt gets a `READY TOOLS` block with exactly how to use each one, and the
+   worker is told to say which ready tool it used, or why none fit. A narrow card tool list gets `use_tool` /
+   `tool_search` (when a store tool matched) and `capability`.
+3. **Reuse gate**. The card doctor warns when a file the card must create is already covered by a strong match. At
+   completion, a new file that re-exports two or more names of an existing module is reported (`kanban.reuse_gate:
+   warn`, the default), sent back (`block`) or ignored (`off`).
+4. **`adopt` tool** (reuse others' work like a person does): `search` npm or GitHub (or look up a PyPI name),
+   `check` the licence against the allowed list (MIT, Apache-2.0, BSD, ISC, MPL-2.0 … — `capabilities.licenses`),
+   `plan` the exact pinned install command (the agent runs it with the terminal tool, which asks for approval), then
+   `record` the package.
+5. **Capability index — the memory that makes new tools from finished work**. When a card is done, every code file it
+   built that exports something is recorded with its summary (the file's top comment), exports, the card's check and the
+   card key. Later cards find it as a READY TOOL, and `capability call` runs any exported function by name in a
+   subprocess (through the terminal tool, so sandbox and approvals apply) — the module becomes a tool without anyone
+   writing a wrapper. Uses are counted, so often-used capabilities rank first on a tie.
+
+## Where the memory lives
+
+- **Project index**: `<project>/.stitap/capabilities.json` — this project's modules and packages.
+- **Shared index**: the profile's `capabilities.json`, or `capabilities.global_path` in the config. Point it into a git
+  repository to share capabilities between machines and projects (the agentic-OS case): it is a small, sorted,
+  line-diffable JSON file, written atomically. Modules from other projects appear as "copy or vendor <path>".
+
+Both are plain JSON with no model or database behind them, so a phone or a small cloud runner can read and use them.
+
+## Commands
+
+```bash
+harness kanban match US0185          # the ready tools matched to a card (and stores them on it)
+harness kanban caps --cwd . geofence # how many capabilities, and a search
+harness kanban reuse                 # the board's reuse rate: terminal vs ready-tool calls per card
+```
+
+Agent tools: `capability` (search / show / call / record) and `adopt` (search / check / plan / record).
+
+## Settings
+
+```yaml
+kanban:
+  reuse: true            # match ready tools before every attempt
+  reuse_max: 6           # at most this many in a card prompt
+  reuse_gate: warn       # warn | block | off
+capabilities:
+  global_path: ~/agentic-os/capabilities.json   # optional: a git-synced shared index
+  licenses: [MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC]   # optional: narrow the adopt allow-list
+```
