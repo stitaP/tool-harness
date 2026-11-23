@@ -28,6 +28,7 @@ button { font: inherit; cursor: pointer; }
 /* the page itself never scrolls: only the conversation (#log) and each sidebar scroll, so both sidebars stay on screen */
 .app { display: grid; grid-template-columns: 270px minmax(0, 1fr) 300px; grid-template-rows: minmax(0, 1fr); height: 100vh; height: 100dvh; overflow: hidden; }
 .app.no-right { grid-template-columns: 270px 1fr; }
+.app.no-right aside.right { display: none; } /* without this the panel wraps to a second grid row and pushes the chat off screen */
 aside.left { border-right: 1px solid var(--border); background: var(--panel); display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
 .brand { display: flex; align-items: center; gap: 8px; padding: 14px 14px 10px; font-weight: 650; letter-spacing: .2px; }
 .brand .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }

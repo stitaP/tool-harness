@@ -26,8 +26,8 @@ interface Flags { profile?: string; cwd?: string; model?: string; yolo?: boolean
 export function parseArgs(argv: string[]): { cmd: string[]; flags: Flags } {
   const flags: Flags = {};
   const cmd: string[] = [];
-  const valueFlags: Record<string, string> = { "--searches": "searches", "--stories": "stories", "-p": "profile", "--profile": "profile", "--cwd": "cwd", "-m": "model", "--model": "model", "--resume": "resume", "-r": "resume", "--port": "port", "--host": "host", "-q": "query", "--query": "query", "--format": "format", "--deliver": "deliver", "--out": "out", "--facts": "facts", "--rounds": "rounds", "--attempts": "attempts", "--facts-checked": "factsChecked", "--redo": "redo", "--topics": "topics", "--research-context": "researchContext", "--budget-mb": "budgetMb", "--projects": "projects", "--concurrency": "concurrency", "--days": "days", "--name": "name", "--skills": "skills", "--goal": "goal", "--base-url": "base-url", "--provider": "provider", "--context-window": "context-window", "--project": "project", "--tests": "tests", "--key": "key", "--test": "test", "--type": "type", "--parent": "parent", "--reply": "reply", "--to": "to", "--board": "board", "--file": "file", "--path": "path", "--desc": "desc", "--folder": "folder", "--in": "in", "--title": "title", "--status": "status" };
-  const BOOL = new Set(["--commit", "--check-links", "--primary", "--with-boards", "--no-prior-art", "--no-research", "--fresh", "--lean", "--enrich", "--yes", "--yolo", "--json", "-v", "--verbose", "-f", "--follow", "--errors", "--now", "--gateway", "--no-open", "-h", "--help", "--version"]);
+  const valueFlags: Record<string, string> = { "--searches": "searches", "--stories": "stories", "-p": "profile", "--profile": "profile", "--cwd": "cwd", "-m": "model", "--model": "model", "--resume": "resume", "-r": "resume", "--port": "port", "--host": "host", "-q": "query", "--query": "query", "--format": "format", "--deliver": "deliver", "--out": "out", "--facts": "facts", "--rounds": "rounds", "--attempts": "attempts", "--facts-checked": "factsChecked", "--redo": "redo", "--topics": "topics", "--research-context": "researchContext", "--budget-mb": "budgetMb", "--brief": "brief", "--projects": "projects", "--concurrency": "concurrency", "--days": "days", "--name": "name", "--skills": "skills", "--goal": "goal", "--base-url": "base-url", "--provider": "provider", "--context-window": "context-window", "--project": "project", "--tests": "tests", "--key": "key", "--test": "test", "--type": "type", "--parent": "parent", "--reply": "reply", "--to": "to", "--board": "board", "--file": "file", "--path": "path", "--desc": "desc", "--folder": "folder", "--in": "in", "--title": "title", "--status": "status", "--assignee": "assignee", "--external": "external" };
+  const BOOL = new Set(["--apply", "--writes-tests", "--commit", "--check-links", "--primary", "--with-boards", "--no-prior-art", "--no-research", "--no-video", "--no-phone", "--fresh", "--lean", "--replan", "--enrich", "--yes", "--yolo", "--json", "-v", "--verbose", "-f", "--follow", "--errors", "--now", "--gateway", "--no-open", "-h", "--help", "--version"]);
   let queryFromRest = false;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -51,6 +51,7 @@ export function parseArgs(argv: string[]): { cmd: string[]; flags: Flags } {
     else if (a === "--no-research") flags.noResearch = true;
     else if (a === "--no-prior-art") flags.noPriorArt = true;
     else if (a === "--fresh") flags.fresh = true;
+    else if (a === "--replan") flags.replan = true;
     else if (a === "--commit") flags.commit = true;
     else if (a === "--check-links") flags.checkLinks = true;
     else if (a === "--research") flags.research = true;
@@ -60,6 +61,8 @@ export function parseArgs(argv: string[]): { cmd: string[]; flags: Flags } {
     else if (a === "--with-boards") flags.withBoards = true;
     else if (a === "-h" || a === "--help") flags.help = true;
     else if (a === "--version") flags.version = true;
+    // any other no-value flag in BOOL becomes its camelCase name (measured: --replan was listed in BOOL but never set)
+    else if (BOOL.has(a) && a.startsWith("--")) (flags as any)[a.slice(2).replace(/-([a-z])/g, (_m, c) => c.toUpperCase())] = true;
     else cmd.push(a);
   }
   if (queryFromRest && !flags.query && cmd.length) flags.query = cmd.splice(0).join(" ");
@@ -95,12 +98,15 @@ ${bold("Automation")}
   harness cron list | add "<schedule>" "<prompt>" [--deliver telegram:<id>] | run <id> | pause <id> | resume <id> | rm <id> | tick
   harness site board <spec.md> --project <dir> [--facts ..] [--board n]   draft kanban board with one card per page (code-written checks, site tools only)
   harness site publish --out <site dir> [--projects <dir>] [--yes]   creates the chosen CMS and front-end projects from the catalog, starts the CMS, pushes the checked pages, builds the front-end and checks every page (without --yes it only lists what it would download)
+  harness site capture <url|site folder> --out <dir> [--no-video] [--no-phone]   full-page desktop and phone pictures and a scroll video (.webm) of every page (pages from sitemap.xml or the home page links; a folder is served on 127.0.0.1); index.md lists them
+  harness site look <url> --out <dir> [--brief text]   measure a reference site's look (palette, fonts, type scale, sections, motion) and let the model describe its mood; the stack choice and the pack's brand colour follow it (inspired by, never copied); saved in content/look.json
   harness site stack <spec.md> --out <dir> [--budget-mb 4096]   the model picks the front-end framework and headless CMS from the catalog packs that can take pushed content (shortlisted by site kind and memory); saved in content/stack.json
   harness site research <spec.md> --out <dir> --topics "Kinnal,Nirmal" [--research-context "India handicraft toys"]   looks the names up on the web (sandboxed browser on the flint profile); the model writes facts with verbatim quotes, the harness keeps a fact only if the quote is on the page; the next site build uses them
   harness site build <spec.md> --out <dir> [--facts research-notes.md] [--rounds 2] [--attempts 3] [--fresh] [--redo a,b] [--base-url https://..] [--check-links] [--commit] [--research [--research-again] [--research-context ..]]   --research looks up the names the site mentions without a source and writes again the pages that name them; resumes a stopped run (pages written under older page rules are redone); builds a static website from the spec with the model: one schema-checked JSON per page, rendered and checked by the harness
-  harness kanban design <doc|folder|url> --project <dir> [--board n] [--searches 12] [--no-research] [--no-prior-art] [--lean] [--fresh]   researched draft board (MF010 features, US0101 stories); resumes an unfinished run, --lean for slow models and small builds
+  harness kanban design <doc|folder|url> --project <dir> [--board n] [--searches 12] [--no-research] [--no-prior-art] [--lean] [--fresh] [--replan]   researched draft board (MF010 features, US0101 stories); resumes an unfinished run, --lean for slow models and small builds
   harness kanban approve <board> [keys…]   reviewed draft tickets → ready
   harness kanban done <key> | enrich [board] | import … [--enrich] | projects | project new|show|update|use|archive|unarchive|delete|folder add/set/rm|attach … | boards | board new <name> [--project <dir>] [--in <project>] [--desc ..] | board show|update <name> [--to ..] [--desc ..] [--project <dir>] [--in <project>] | board project <name> --project <dir> | update <key> [--title ..] [--status ..] [--folder ..] | rm <key> --yes | board use|rename|archive|unarchive|clear|delete|save|restore <name> [--yes] | move <keys> --to <board> | link <key> <type> <key> | list | board | report | show <key> | add "<title>" [--type epic | --parent MF001] [--goal ..] [--test "<cmd>"] | comment <key> "<text>" [--reply <id>] | run | resume | test <key> | verify <key> | gentests <key> | regression [key] | sync <key> | import <planDir> --project <dir> [--tests <dir>]
+  harness kanban hybrid [--apply] [--external claude]   split the board: small self-contained cards to the local model, hard ones (UI, security, integration, money, no test) to an external worker; assign <key> local|claude|<name>; add … --assignee <name>
   harness batch <prompts.jsonl> --out traj.jsonl [--concurrency 4]
 
 ${bold("Data")}
@@ -247,13 +253,77 @@ export async function main(argv: string[]): Promise<void> {
       const K = rt.kanban;
       try {
         if (sub === "done") { const c = K.get(a1); if (!c) throw new Error(`no card ${a1}`); const v = await K.complete(c.id, "user"); console.log(`${K.fmt(v.card)} — ${v.detail}`); }
-        else if (sub === "add") console.log(K.create({ title: a1, body: f.goal ?? "", test_cmd: f.test, type: f.type, parent: f.parent, cwd: f.cwd, folder: f.folder }).key);
+        else if (sub === "add") {
+          // a card whose goal names the test file its check runs writes that test itself, so it may start before the file exists
+          const named = !!f.test && !!f.goal && String(f.test).split(/\s+/).some((t: string) => /\.(test|spec)\.[cm]?[jt]sx?$|(^|\/)test_[^/]+\.py$/.test(t) && String(f.goal).includes(t));
+          console.log(K.create({ title: a1, body: f.goal ?? "", test_cmd: f.test, type: f.type, parent: f.parent, cwd: f.cwd, folder: f.folder, assignee: f.assignee, writes_tests: !!f.writesTests || named }).key);
+        }
+        else if (sub === "assign") {   // hybrid mode: kanban assign KEY local|claude|<name>
+          const c = K.get(a1); if (!c) throw new Error(`no card ${a1}`); if (!a2) throw new Error("usage: kanban assign KEY local|claude|<name>");
+          console.log(K.fmt(K.update(c.id, { assignee: a2 === "local" ? undefined : a2 }, { by: "user", reason: `assigned to ${a2}` })));
+          try { const { execFileSync } = await import("node:child_process"); const gd = execFileSync("git", ["rev-parse", "--absolute-git-dir"], { cwd: K.projectDirOf(K.get(c.id)!) }).toString().trim(); K.writeExternalKeys(gd); } catch { /* not a git project */ }
+        }
+        else if (sub === "hybrid") {   // kanban hybrid [--apply] [--external claude]: suggest (and set) who works each open card
+          const { planHybrid, hybridSummary } = await import("../kanban/hybrid.js");
+          const picks = planHybrid(K.list().filter((c) => c.status !== "done"), f.external ?? "claude");
+          console.log(hybridSummary(picks));
+          if (f.apply) { for (const p of picks) { const c = K.get(p.key); if (c && (c.assignee ?? "local") !== p.assignee) K.update(c.id, { assignee: p.assignee === "local" ? undefined : p.assignee }, { by: "user", reason: "hybrid plan" }); } console.log("assignees set: `kanban run` now works only the local cards"); }
+          else console.log("(suggestion only — add --apply to set it)");
+        }
         else if (sub === "run") { K.recover(); const ready = K.ready(); for (const card of ready.slice(0, rt.cfg.data.kanban.workers)) { const done = await K.work(card.id); console.log(`${done.key ?? done.id} → ${done.status}`); } if (!ready.length) console.log("no ready cards"); }
         else if (sub === "resume") { const r = K.recover(); console.log(`re-queued ${r.length} interrupted card(s)`); }
         else if (sub === "show") console.log(K.show(a1));
         else if (sub === "board" && !a1) console.log(K.board());
         else if (sub === "report") console.log(K.report());
         else if (sub === "comment") { K.comment(a1, a2, "user", f.reply); console.log("ok"); }
+        // reuse: the ready tools matched to a card, a search of the capability index, and the board's reuse rate
+        else if (sub === "match") {
+          const c = K.get(a1); if (!c) throw new Error(`no card ${a1}`);
+          const m = await K.matchReuse(c);
+          console.log(m.reuse?.length ? m.reuse.map((r) => `${r.id} [${r.kind}, ${r.score}] ${r.summary.slice(0, 120)}\n  use: ${r.how ?? ""}\n  matches: ${r.hits.join(", ")}`).join("\n") : "no ready tools match this card");
+        }
+        else if (sub === "caps") {
+          const { matchCapabilities } = await import("../kanban/capabilities.js");
+          const cwd = f.cwd ? resolve(f.cwd) : process.cwd();
+          const caps = await K.capabilitiesAt(cwd);
+          const by: Record<string, number> = {};
+          for (const c of caps) by[c.kind] = (by[c.kind] ?? 0) + 1;
+          console.log(`${caps.length} capabilities: ${Object.entries(by).map(([k, n]) => `${n} ${k}`).join(", ")} (shared index: ${K.globalIndex()})`);
+          const query = rest.slice(1).filter((x) => !x.startsWith("--")).join(" ");
+          if (query) for (const { cap, hits } of matchCapabilities(query, caps, { max: 12, perKind: 5, min: 2 })) console.log(`- ${cap.id} [${cap.kind}] ${(cap.summary || cap.name).slice(0, 110)}  (${hits.join(", ")})`);
+        }
+        else if (sub === "harvest") { const r = K.harvestDone(); console.log(`recorded ${r.modules} module(s) from ${r.cards} finished card(s) in the capability index`); }
+        else if (sub === "reuse") {
+          const cards = K.list().filter((c) => c.type !== "epic" && c.tool_use);
+          const t = cards.reduce((s, c) => ({ terminal: s.terminal + c.tool_use!.terminal, ready: s.ready + c.tool_use!.ready, all: s.all + c.tool_use!.other }), { terminal: 0, ready: 0, all: 0 });
+          const withReuse = K.list().filter((c) => c.reuse?.length).length;
+          console.log(`cards measured: ${cards.length}; tool calls: ${t.all} (terminal ${t.terminal}, ready tools ${t.ready} = ${t.all ? Math.round(100 * t.ready / t.all) : 0}%)`);
+          console.log(`cards with matched ready tools: ${withReuse}; cards that used one: ${cards.filter((c) => c.tool_use!.ready_ids.length).length}`);
+          for (const c of cards) console.log(`  ${c.key}: ready ${c.tool_use!.ready}/${c.tool_use!.other}${c.tool_use!.ready_ids.length ? ` — used ${c.tool_use!.ready_ids.join(", ")}` : ""}`);
+        }
+        // re-planning: change a card's status, check or files, with the reason recorded on the card
+        //   kanban set US0164 status=backlog note="dropped: duplicate of US01525"   kanban set US0181 test_cmd="pytest fleet -q"
+        else if (sub === "set") {
+          const c = K.get(a1); if (!c) throw new Error(`no card ${a1}`);
+          const patch: Record<string, any> = {};
+          let note = "";
+          for (const kv of rest.slice(2)) {
+            const m = /^([a-z_]+)=(.*)$/s.exec(kv); if (!m) throw new Error(`expected key=value, got ${kv}`);
+            const [, k, v] = m;
+            if (k === "note") note = v;
+            else if (k === "status") { if (!["backlog", "ready", "blocked", "review"].includes(v)) throw new Error(`status must be backlog, ready, blocked or review (use "kanban done" for done)`); patch.status = v; }
+            else if (k === "test_cmd") patch.test_cmd = v || undefined;
+            else if (k === "files") patch.files = v ? v.split(",").map((x) => x.trim()).filter(Boolean) : [];
+            else if (k === "writes_tests") patch.writes_tests = v === "true";
+            else if (k === "priority") patch.priority = Number(v);
+            else if (k === "depends") patch.depends_on = v ? v.split(",").map((x) => { const d = K.get(x.trim()); if (!d) throw new Error(`no card ${x}`); return d.id; }) : [];
+            else throw new Error(`can set status, test_cmd, files, writes_tests, priority, depends or note — not ${k}`);
+          }
+          const changed = Object.entries(patch).map(([k, v]) => `${k} → ${k === "depends_on" ? (v as string[]).map((id) => K.get(id)?.key ?? id).join(", ") || "(none)" : Array.isArray(v) ? v.join(", ") : v ?? "(none)"}`).join("; ");
+          if (Object.keys(patch).length) K.update(c.id, { ...patch, ...(patch.status === "ready" ? { same_failures: 0, last_failure: undefined } : {}) }, { by: "user", reason: note || "re-plan" });
+          if (note || changed) K.comment(c.id, `Re-plan: ${changed || "no field changed"}${note ? `. ${note}` : ""}`, "user");
+          console.log(`${K.fmt(K.get(a1)!)}${changed ? ` — ${changed}` : ""}`);
+        }
         else if (sub === "test") { const t = await K.runTests(a1); console.log(`exit ${t.code}\n${t.output}`); }
         else if (sub === "verify") { const v = await K.verify(a1); console.log(v.markdown); if (!v.ok) process.exitCode = 1; }
         else if (sub === "gentests") console.log(`wrote ${K.genTests(a1)}`);
@@ -261,8 +331,8 @@ export async function main(argv: string[]): Promise<void> {
         else if (sub === "sync") console.log(`linked ${await K.syncCommits(a1)} commit(s)`);
         else if (sub === "import") { console.log(importPlan(K, { planDir: a1, projectDir: f.project, testsDir: f.tests, board: f.board })); if (f.enrich) console.log(describeEnrich(await enrichBoard(rt, { onProgress: (m) => console.log(gray("  " + m)) }))); }
         else if (sub === "design") {
-          if (!a1) throw new Error("usage: kanban design <file|folder|url> --project <dir> [--board name] [--searches 12] [--stories 8] [--no-research] [--no-prior-art] [--lean] [--fresh]");
-          const r = await designToBoard(rt, { source: a1, project: f.project ?? process.cwd(), board: f.board, research: !f.noResearch, priorArt: f.noPriorArt ? false : undefined, maxSearches: f.searches !== undefined ? Number(f.searches) : undefined, storiesPerEpic: f.stories !== undefined ? Number(f.stories) : undefined, fresh: !!f.fresh, lean: !!f.lean,
+          if (!a1) throw new Error("usage: kanban design <file|folder|url> --project <dir> [--board name] [--searches 12] [--stories 8] [--no-research] [--no-prior-art] [--lean] [--fresh] [--replan]");
+          const r = await designToBoard(rt, { source: a1, project: f.project ?? process.cwd(), board: f.board, research: !f.noResearch, priorArt: f.noPriorArt ? false : undefined, maxSearches: f.searches !== undefined ? Number(f.searches) : undefined, storiesPerEpic: f.stories !== undefined ? Number(f.stories) : undefined, fresh: !!f.fresh, lean: !!f.lean, replan: !!f.replan,
             onProgress: (p) => console.log(gray(`  [${p.stage}] ${p.message}`)) });
           console.log(`draft board "${r.board.name}": ${r.stories} stories in ${r.epics} epics, ${r.findings} research findings\nreport: ${r.report}${r.gaps.length ? `\nreview found ${r.gaps.length} gap(s) — read the report` : ""}\nreview the tickets, then: kanban approve "${r.board.name}"`);
         }
@@ -298,7 +368,7 @@ export async function main(argv: string[]): Promise<void> {
           const c = K.get(a1); if (!c) throw new Error(`no card ${a1}`);
           if (f.status === "done") { const v = await K.complete(c.id, "user"); console.log(`${K.fmt(v.card)} — ${v.detail}`); }
           else console.log(K.fmt(K.update(c.id, { ...(f.title ? { title: f.title } : {}), ...(f.goal !== undefined ? { body: f.goal } : {}), ...(f.test !== undefined ? { test_cmd: f.test || undefined } : {}), ...(f.status ? { status: f.status } : {}),
-            ...(f.folder !== undefined ? { folder: f.folder ? K.projects.checkFolder(c.board, f.folder) : undefined } : {}), ...(f.cwd !== undefined ? { cwd: f.cwd || undefined } : {}), ...(f.parent ? { parent: f.parent } : {}) }, { by: "user" })));
+            ...(f.folder !== undefined ? { folder: f.folder ? K.projects.checkFolder(c.board, f.folder) : undefined } : {}), ...(f.cwd !== undefined ? { cwd: f.cwd || undefined } : {}), ...(f.parent ? { parent: f.parent } : {}), ...(f.writesTests ? { writes_tests: true } : {}) }, { by: "user" })));
         }
         else if (sub === "rm" || sub === "delete") {
           const c = K.get(a1); if (!c) throw new Error(`no card ${a1}`);
@@ -423,6 +493,32 @@ export async function main(argv: string[]): Promise<void> {
         await rt.shutdown();
         return;
       }
+      if (sub === "capture") {
+        // site capture <url|built site folder> --out <dir> [--no-video] [--no-phone]: pictures and scroll videos of every page
+        if (!spec || !f.out) throw new Error("usage: site capture <url|site folder> --out <dir> [--no-video] [--no-phone]");
+        const { captureSite } = await import("../site/capture.js");
+        const r = await captureSite(spec, { out: String(f.out), video: !f.noVideo, phone: !f.noPhone, progress: (m) => console.log(gray(`  [capture] ${m}`)) });
+        const ok = r.shots.filter((s) => !s.error).length;
+        console.log(`captured ${ok}/${r.shots.length} page(s): ${r.shots.reduce((n, s) => n + (s.desktop ? 1 : 0) + (s.phone ? 1 : 0), 0)} picture(s), ${r.shots.filter((s) => s.video).length} video(s)\nfolder: ${r.dir}\nindex: ${r.index}`);
+        return;
+      }
+      if (sub === "look") {
+        // site look <reference-url> --out <dir> [--brief "what the new site is"]: measure a reference site's look for this site
+        if (!spec || !f.out) throw new Error("usage: site look <reference-url> --out <dir> [--brief text]");
+        if (!/^https?:\/\//.test(spec)) throw new Error("site look needs the reference site's URL (https://…)");
+        const { studyLook, inspectPage, saveLook, lookText } = await import("../site/look.js");
+        const { mkdirSync: mk } = await import("node:fs");
+        const { join: jn } = await import("node:path");
+        const rt = await makeRuntime(f, { mcp: false });
+        const prov = rt.providerFor("");
+        const l = await studyLook(spec, { inspect: (u) => inspectPage(u), chat: (req) => prov.chat(req), progress: (m) => console.log(gray(`  [look] ${m}`)) }, f.brief ? String(f.brief) : "");
+        const dir = jn(String(f.out), "content");
+        mk(dir, { recursive: true });
+        saveLook(dir, l);
+        console.log(`${lookText(l)}\n(described by ${l.by === "model" ? "the model" : "the harness, from the measurements"})\nsaved ${jn(dir, "look.json")}`);
+        await rt.shutdown();
+        return;
+      }
       if (sub === "stack") {
         if (!spec || !f.out) throw new Error("usage: site stack <spec.md> --out <dir> [--budget-mb 4096]");
         const { chooseStack, saveStack } = await import("../site/stack.js");
@@ -430,7 +526,10 @@ export async function main(argv: string[]): Promise<void> {
         const { join: jn } = await import("node:path");
         const rt = await makeRuntime(f, { mcp: false });
         const prov = rt.providerFor("");
-        const s = await chooseStack({ spec: rd(spec, "utf8"), ...(f.budgetMb ? { budgetMb: Number(f.budgetMb) } : {}) },
+        const { loadLook, lookText } = await import("../site/look.js");
+        const look = loadLook(jn(String(f.out), "content"));
+        if (look) console.log(gray(`  [stack] using the look of ${look.reference}`));
+        const s = await chooseStack({ spec: rd(spec, "utf8"), ...(f.budgetMb ? { budgetMb: Number(f.budgetMb) } : {}), ...(look ? { look: lookText(look) } : {}) },
           { chat: (req) => prov.chat(req), progress: (stage, message) => console.log(gray(`  [${stage}] ${message}`)) });
         const dir = jn(String(f.out), "content");
         mk(dir, { recursive: true });

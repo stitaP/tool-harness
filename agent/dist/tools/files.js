@@ -1,3 +1,4 @@
+import { afterEdit } from "./afteredit.js";
 import { execFile } from "node:child_process";
 import { runningDesignJob, DESIGN_WAIT } from "../kanban/design.js";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
@@ -195,9 +196,16 @@ export const writeFileTool = {
             return `Appended ${content.split("\n").length} lines to ${rel} (now ${total.split("\n").length} lines, ${Buffer.byteLength(total)} bytes)`;
         }
         writeFileSync(abs, content);
-        return `${existed ? "Overwrote" : "Created"} ${rel} (${content.split("\n").length} lines, ${Buffer.byteLength(content)} bytes)`;
+        return `${existed ? "Overwrote" : "Created"} ${rel} (${content.split("\n").length} lines, ${Buffer.byteLength(content)} bytes)${await afterEditNote(abs, ctx)}`;
     },
 };
+/** Format + compiler feedback after an edit (agent.format_after_edit, agent.diagnostics_after_edit). */
+async function afterEditNote(abs, ctx) {
+    const a = (ctx.rt?.cfg?.data?.agent ?? {});
+    if (a.diagnostics_after_edit === false && !a.format_after_edit)
+        return "";
+    return afterEdit(abs, ctx.cwd, { format: !!a.format_after_edit, diagnostics: a.diagnostics_after_edit !== false });
+}
 function normLine(l) { return l.replace(/\s+/g, " ").trim(); }
 /** Exact replace; otherwise whitespace-insensitive line-block match. */
 export function applyEdit(text, oldS, newS, replaceAll) {
@@ -301,7 +309,7 @@ export const patchTool = {
             return `error: ${vac} No changes were written.`;
         ctx.rt.checkpoints.take(ctx.rt.checkpointRoot(ctx.session.id, abs, ctx.cwd), `before patch ${relative(ctx.cwd, abs)}`, abs);
         writeFileSync(abs, text);
-        return `Patched ${relative(ctx.cwd, abs) || abs}: ${notes.join("; ")}`;
+        return `Patched ${relative(ctx.cwd, abs) || abs}: ${notes.join("; ")}${await afterEditNote(abs, ctx)}`;
     },
 };
 let rgAvailable = null;

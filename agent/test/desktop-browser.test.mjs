@@ -236,3 +236,13 @@ test("CLI: -q never swallows a following flag", async () => {
   assert.equal(parseArgs(["-q", "list files", "--json"]).flags.query, "list files");
   assert.deepEqual(parseArgs(["browser", "chrome", "--port", "9333"]), { cmd: ["browser", "chrome"], flags: { port: "9333" } });
 });
+
+test("CLI: every listed no-value flag is set, none falls into the positional arguments", async () => {
+  const { parseArgs } = await import("../dist/cli/main.js");
+  const r = parseArgs(["kanban", "design", "plan.md", "--lean", "--replan", "--no-prior-art", "--fresh"]);
+  assert.deepEqual(r.cmd, ["kanban", "design", "plan.md"]);
+  assert.equal(r.flags.replan, true);
+  assert.equal(r.flags.lean, true);
+  assert.equal(r.flags.noPriorArt, true);
+  assert.equal(r.flags.fresh, true);
+});

@@ -1,3 +1,5 @@
+import { type Capability } from "./capabilities.js";
+import { type BoardMemory } from "./memory.js";
 import type { Runtime } from "../runtime/runtime.js";
 import { type Tool } from "../tools/types.js";
 import { Boards, type CardRef } from "./boards.js";
@@ -54,6 +56,9 @@ export interface Card {
     spec?: string;
     cwd?: string;
     functional?: Step[];
+    /** the last failure's signature and how many attempts in a row failed the same way (same twice: retrying will not help) */
+    last_failure?: string;
+    same_failures?: number;
     /** kanban.worktrees: the git worktree this card's worker uses until the card is merged */
     worktree?: {
         path: string;
@@ -68,7 +73,7 @@ export interface Card {
     test_cases?: string[];
     /** name of a working folder of the board's project (projects.ts) the ticket is worked in */
     folder?: string;
-    kind?: "tests" | "story" | "gate";
+    kind?: "tests" | "story" | "gate" | "base";
     section?: string;
     files?: string[];
     exports?: Record<string, string[]>;
@@ -87,6 +92,23 @@ export interface Card {
     interrupts?: number;
     /** tools the worker gets for this card (a narrow set for a small model); default: the profile's tools */
     tools?: string[];
+    /** ready tools the harness matched to this card (Tool Store, service packs, project modules, the capability index) */
+    reuse?: {
+        id: string;
+        kind: string;
+        summary: string;
+        how?: string;
+        score: number;
+        hits: string[];
+    }[];
+    /** what the card's workers called: terminal vs ready tools (store / capability / adopt) — the board's reuse rate */
+    tool_use?: {
+        terminal: number;
+        files: number;
+        ready: number;
+        other: number;
+        ready_ids: string[];
+    };
     branch?: string;
     checkpoint?: {
         head: string;
@@ -95,6 +117,9 @@ export interface Card {
     };
     commits?: CardCommit[];
     history?: StatusChange[];
+    /** hybrid mode: who works the card. "local" (or unset) = this board's workers (the local model); any other name
+     *  ("claude", a person) = an external worker: the local dispatcher leaves it alone and that worker calls `kanban done` */
+    assignee?: string;
 }
 export type NewCard = {
     title: string;
@@ -123,9 +148,29 @@ export type NewCard = {
     writes_tests?: boolean;
     review_flags?: string[];
     tools?: string[];
+    assignee?: string;
     /** an explicit key; otherwise an epic is the next main feature (MF010) and a story is numbered after it (US0101) */
     key?: string;
 };
+/**
+ * PATH for a card's check: the project's own tools first, like `npm run` does — node_modules/.bin of the folder and
+ * of each folder above it — so a check can call markdownlint, tsc, eslint … that the card installed with npm.
+ */
+export declare function checkPath(cwd: string, path?: string): string;
+/**
+ * Paths a check command needs that do not exist yet: the test folders/files of pytest, jest, vitest, mocha, node --test,
+ * and the script of python/node/sh x. A card that writes its own tests must create them THERE; models put tests in their
+ * usual tests/ folder instead and the check keeps saying "file or directory not found".
+ */
+export declare function missingCheckPaths(cwd: string, testCmd: string): string[];
+/**
+ * Project files reachable through relative imports from `files` (JS/TS `from "./x.ts"` / `import("../y")`, Python
+ * `from .x import` stays out), so committing a card's files also commits the helpers they need. Folders are expanded to
+ * their code files. Only paths inside cwd; at most 200 files.
+ */
+export declare function importClosure(cwd: string, files: string[]): string[];
+/** The folders and files a check command runs, existing or not (pytest legal → legal; python scripts/x.py → scripts/x.py). */
+export declare function checkPathsOf(cwd: string, testCmd: string): string[];
 /** sh -n on a command: the parse error's first line, or null when the shell accepts it. */
 export declare function badShell(cmd: string): string | null;
 export declare class KanbanBoard {
@@ -135,6 +180,12 @@ export declare class KanbanBoard {
     readonly boards: Boards;
     /** projects: named groups of boards with their working folders */
     readonly projects: Projects;
+    /** fetch used to ask container registries whether pinned images exist (tests replace it) */
+    imageFetch?: (url: string, init?: any) => Promise<{
+        ok: boolean;
+        status: number;
+        json(): Promise<any>;
+    }>;
     constructor(rt: Runtime);
     isActive(id: string): boolean;
     private get cfg();
@@ -150,12 +201,14 @@ export declare class KanbanBoard {
     get settings(): {
         workers: number;
         worktrees: boolean;
+        escalate_to: string;
         worker_web: boolean;
         enabled: boolean;
         guard_chat_writes: boolean;
         cwd: string;
         max_attempts: number;
         test_timeout_s: number;
+        attempt_minutes: number;
         enforce_commit_keys: boolean;
         verify: boolean;
         worker_tier: "auto" | "fast" | "strong";
@@ -206,6 +259,8 @@ export declare class KanbanBoard {
     /** An epic is running while any child runs/is ready, blocked if a child is, done when all children are done. */
     private rollup;
     cwdOf(c: Card): string;
+    /** The card's project folder in the main checkout (never its worktree): where the capability index lives. */
+    projectDirOf(c: Card): string;
     private gitDir;
     /** Record a commit on the card (idempotent on hash). */
     linkCommit(ref: string, commit: {
@@ -215,9 +270,35 @@ export declare class KanbanBoard {
     /** Find commits whose message starts with the card key and link them. Returns the number of new links. */
     syncCommits(ref: string): Promise<number>;
     beginGit(c: Card): Promise<void>;
+    /**
+     * The check passed but the worker never committed (seen: a model re-checking finished work for hours instead of running
+     * git commit). Commit the card's own files — its listed files and the paths its check runs — under its key, so a
+     * finished card is not failed for a missing commit. Nothing else in the working tree is touched. (cfg kanban.auto_commit)
+     */
+    /**
+     * The test files a card that writes its own tests is checked with (the files whose test names match its check's name
+     * filter). They are the card's work too: US01526's tests/maps.test.ts was never committed, because only card.files
+     * were checked, so a clean checkout lost the card's tests.
+     */
+    private ownTestFiles;
+    private autoCommit;
     /** Null when the card's work is in git under its key; otherwise what is missing. Cards outside a git repo are not checked. */
     private uncommitted;
     endGit(c: Card): Promise<void>;
+    /**
+     * The JavaScript tools a card's done command runs through npx/npm when the project has no package.json yet. Measured with
+     * Flint 40B: the first cookie card's check was "npx tsc --noEmit && npx eslint …" in an empty folder; no card set the project
+     * up, and the worker spent two hours reading the spec and searching the disk for a project that did not exist.
+     */
+    missingBase(c: Card): string[];
+    /** The setup card that gives the project what its cards' checks run (one per board and folder, reused while it is open). */
+    private baseCard;
+    /**
+     * Whether the card must write its own check's tests: marked so, or the check runs a test path that does not exist
+     * and no other open card on the board will provide it (no tests card, no card listing a file there). Without this a
+     * card like "pytest operations -q" with no operations/ folder is told "the tests are provided" and can never pass.
+     */
+    writesOwnTests(c: Card): boolean;
     private missingTestFiles;
     /**
      * The card's done checks without changing its state: files built (no placeholders), work committed under the key,
@@ -230,6 +311,12 @@ export declare class KanbanBoard {
     }>;
     /** The card's check run before the worker starts, as a prompt section: what already passes and what is left. */
     private stateNote;
+    /**
+     * A card writing its own tests whose name filter only matches OTHER cards' tests: `npm test -- fleet` passed on
+     * US01524's "evFleet: …" tests while US01523 had none. The card's tests are the files its commits or its uncommitted
+     * work touch. Empty when there is no filter, no git, or one matching file is the card's.
+     */
+    private othersTestsOnly;
     /** Run the card's test command. The result is stored on the card. */
     runTests(ref: string): Promise<TestResult>;
     /** Move a card to done only if its tests pass. */
@@ -238,6 +325,36 @@ export declare class KanbanBoard {
         passed: boolean;
         detail: string;
     }>;
+    /**
+     * The status after a failed attempt. The same failure as the previous attempt `kanban.same_failure_limit` times in a
+     * row (default 2) blocks the card with the doctor's diagnosis instead of spending the remaining attempts on it.
+     */
+    private failStatus;
+    /** The card doctor for this card (see doctor.ts). */
+    doctor(c: Card): string[];
+    /** Every capability source for a card's project: Tool Store, service packs, project modules, project and shared index. */
+    capabilities(c: Card): Promise<Capability[]>;
+    /** The same for any project folder (the capability tool uses it outside a card); `home` holds the project index. */
+    capabilitiesAt(cwd: string, home?: string): Promise<Capability[]>;
+    /** Match ready tools to the card and keep them on it (shown in its prompt, its tool list and its doctor notes). */
+    matchReuse(c: Card): Promise<Card>;
+    globalIndex(): string;
+    /** New code files of the card whose exports an existing module already has. */
+    private duplicates;
+    /**
+     * The memory of finished work: record the card's code modules in the project and shared capability index, count the
+     * ready tools it used, and store its tool-use mix (the board's reuse rate). Never fails the card.
+     */
+    private harvest;
+    /** Backfill the capability index from cards already done (their code modules, with their checks). */
+    harvestDone(boardId?: string): {
+        cards: number;
+        modules: number;
+    };
+    /** Tool calls made in the card's worker session(s). */
+    private sessionCalls;
+    /** Finished cards of the same board whose check passed before and fails now. */
+    private regressions;
     /** Browser verification runs at the phase gate (and for hand-made cards with a spec), not after every story of a phase. */
     private wantsVerification;
     /** Full phase verification (built, unit, navigate, screenshots, functional, regression). Evidence is stored on the card. */
@@ -247,8 +364,12 @@ export declare class KanbanBoard {
     /** Re-run tests for done cards; a failure reopens the card and files a linked bug. */
     regression(ref?: string): Promise<string>;
     ready(): Card[];
+    /** Hybrid mode: the keys of open cards assigned to an external worker, which the commit hook also accepts. */
+    writeExternalKeys(gitDir: string): void;
     /** Put cards that were left running by a crash or power cut back on the queue. */
     recover(): Card[];
+    /** Remove the commit-key lock when it holds this card's key. */
+    releaseLock(c: Card): void;
     /** "Stop" pressed by the user: no card is started until Resume/Dispatch. Survives a restart. */
     get paused(): boolean;
     setPaused(b: boolean): void;
@@ -260,6 +381,13 @@ export declare class KanbanBoard {
     attemptPlan(n: number, max: number): string;
     /** A spec too long to read in one go (a whole design book): the worker searches it instead. */
     private specIsLarge;
+    /**
+     * What earlier cards left for every later card: the project's shape, the checks that must keep passing, and the tools
+     * already installed. It changes only when a card finishes, so it stays in the cached start of the prompt card to card.
+     */
+    /** The board's memory; built once from the cards already done when the board has none yet. */
+    boardMemory(board?: string): BoardMemory;
+    private projectNotes;
     private buildPrompt;
     work(ref: string): Promise<Card>;
     /**

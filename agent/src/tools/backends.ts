@@ -4,7 +4,7 @@
  * persists across calls by reading it back after each command.
  */
 import { spawn, execFileSync, type ChildProcess } from "node:child_process";
-import { existsSync, createWriteStream, realpathSync, type WriteStream } from "node:fs";
+import { existsSync, createWriteStream, realpathSync, mkdirSync, statSync, symlinkSync, type WriteStream } from "node:fs";
 import { platform, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { EventEmitter } from "node:events";
@@ -20,7 +20,45 @@ const MAX_CAPTURE = 4 * 1024 * 1024;
  * NODE_TEST_CONTEXT (set when the harness runs under `node --test`) makes every `node --test` the user runs skip its files. */
 export function childEnv(): NodeJS.ProcessEnv {
   const { NODE_TEST_CONTEXT: _drop, ...env } = process.env;
+  const shims = toolShims(env.PATH ?? "");
+  if (shims) env.PATH = `${env.PATH ?? ""}:${shims}`;   // last: a real python on PATH still wins
   return env;
+}
+
+/** First directory on PATH holding an executable named `name`, or undefined. */
+export function onPath(name: string, path: string): string | undefined {
+  for (const d of path.split(":")) {
+    if (!d) continue;
+    const p = join(d, name);
+    try { if (statSync(p).isFile()) return p; } catch { /* next */ }
+  }
+  return undefined;
+}
+
+let shimCache: { path: string; dir: string | undefined } | undefined;
+/**
+ * A folder of stand-ins for the common commands macOS lacks: `python` → python3 and `pip` → pip3. Models (and the
+ * checks they write) say `python …`; without this every such check fails with "command not found". The folder goes at
+ * the END of PATH, so a real python is still used when there is one. Undefined when nothing is missing.
+ */
+export function toolShims(path: string): string | undefined {
+  if (shimCache?.path === path) return shimCache.dir;
+  const pairs: [string, string][] = [["python", "python3"], ["pip", "pip3"]];
+  const missing = pairs.filter(([want, have]) => !onPath(want, path) && onPath(have, path));
+  let dir: string | undefined;
+  if (missing.length) {
+    // one folder per set of targets, so different PATHs (and tests with fake tools) never share links
+    dir = join(tmpdir(), `stitap-shims-${sha1(missing.map(([, have]) => onPath(have, path)).join("|")).slice(0, 10)}`);
+    try {
+      mkdirSync(dir, { recursive: true });
+      for (const [want, have] of missing) {
+        const link = join(dir, want);
+        if (!existsSync(link)) symlinkSync(onPath(have, path)!, link);
+      }
+    } catch { dir = undefined; }
+  }
+  shimCache = { path, dir };
+  return dir;
 }
 
 export const NONINTERACTIVE_ENV: Record<string, string> = {

@@ -29,7 +29,8 @@ export class ToolRegistry {
     const forced = new Set((rt.cfg.data.tools as any).enabled ?? []);
     return this.all().filter((t) => {
       if (opts.allowed && !opts.allowed.has(t.name)) return false;
-      if (t.deferred || deferredCfg.has(t.name)) return false;
+      // deferred tools stay out of the default list, but a list that names one (a card's tools) gets it
+      if ((t.deferred || deferredCfg.has(t.name)) && !opts.allowed?.has(t.name)) return false;
       if (TIER_RANK[t.tier ?? "standard"] > rank && !forced.has(t.name) && !forced.has(t.toolset)) return false;
       return this.isAvailable(t, rt);
     }).sort((a, b) => a.name.localeCompare(b.name));

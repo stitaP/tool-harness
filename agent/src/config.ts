@@ -51,6 +51,8 @@ export const DEFAULT_CONFIG = {
   aux: {} as Partial<ModelConfig>,
   agent: {
     max_iterations: 60,
+    diagnostics_after_edit: true,   // write_file/patch results include the compiler's errors for the edited file (tsc, node --check, py_compile, JSON)
+    format_after_edit: false,       // format edited files with the project's formatter (prettier/biome/ruff/black/gofmt, else eslint --fix)
     write_nudge_after: 0,   // >0: after this many tool steps in a row that write nothing, a harness note tells the model to write now (slow local models over-read)
     tool_profile: "standard", // slm | standard | full
     tool_selection: "auto" as "auto" | "on" | "off", // planner picks per-task tools from a one-line catalog: auto = only when the full tool set would crowd the window
@@ -64,7 +66,7 @@ export const DEFAULT_CONFIG = {
     effort: "", // reasoning effort for new chats: off | low | medium | high | xhigh | max ("" = the model default); /effort per chat
     output_style: "", // concise | explanatory | learning | report | a file in <home>/output-styles; /output-style per chat
   },
-  compression: { enabled: true, threshold: 0.6, keep_last: 8 },
+  compression: { enabled: true, threshold: 0.6, keep_last: 8, pinned_summary: "model" as "model" | "log" },
   goals: { max_turns: 20, max_idle_turns: 4 }, // pause a goal after this many consecutive turns that called no tool (0 = never)
   loops: { max_ticks: 100 },
   terminal: { backend: "local", shell: "auto", timeout: 120, docker_image: "python:3.12-slim", ssh_host: "", cwd: "", sandbox_write: [] as string[], sandbox_network: false },
@@ -97,7 +99,7 @@ export const DEFAULT_CONFIG = {
   store_bridge: { enabled: true, path: "" },
   hooks: {} as Record<string, (string | { match?: string; command: string })[]>, // shell hooks per event; pre_tool_call exit code 2 blocks the call
   ui: { statusline: { enabled: true, command: "" }, vim: false, keybindings: {} as Record<string, string> }, // CLI: status line above the prompt (command = your own script), vi keys, key → slash command
-  kanban: { workers: 1, worktrees: false, worker_web: true, enabled: true, guard_chat_writes: true, cwd: "", max_attempts: 5, test_timeout_s: 600, enforce_commit_keys: true, verify: true, worker_tier: "auto" as "auto" | "fast" | "strong", default_board: "Main", tier_by_kind: { tests: "fast", gate: "fast" } as Record<string, "fast" | "strong">,
+  kanban: { workers: 1, worktrees: false, escalate_to: "" as string, worker_web: true, enabled: true, guard_chat_writes: true, cwd: "", max_attempts: 5, test_timeout_s: 600, attempt_minutes: 180, enforce_commit_keys: true, verify: true, worker_tier: "auto" as "auto" | "fast" | "strong", default_board: "Main", tier_by_kind: { tests: "fast", gate: "fast" } as Record<string, "fast" | "strong">,
     // MF010 = 10th main feature, US0101 = its first story, BG0101 its first bug; every story or bug needs a main feature
     numbering: { feature_prefix: "MF", story_prefix: "US", bug_prefix: "BG", feature_digits: 3, story_digits: 1 },
     /** kanban import makes a DRAFT: its tickets wait in backlog until the user approves them (kanban approve) */

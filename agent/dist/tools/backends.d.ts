@@ -23,6 +23,14 @@ export interface ExecResult {
 /** The harness's environment for user commands, minus what belongs to the harness's own process:
  * NODE_TEST_CONTEXT (set when the harness runs under `node --test`) makes every `node --test` the user runs skip its files. */
 export declare function childEnv(): NodeJS.ProcessEnv;
+/** First directory on PATH holding an executable named `name`, or undefined. */
+export declare function onPath(name: string, path: string): string | undefined;
+/**
+ * A folder of stand-ins for the common commands macOS lacks: `python` → python3 and `pip` → pip3. Models (and the
+ * checks they write) say `python …`; without this every such check fails with "command not found". The folder goes at
+ * the END of PATH, so a real python is still used when there is one. Undefined when nothing is missing.
+ */
+export declare function toolShims(path: string): string | undefined;
 export declare const NONINTERACTIVE_ENV: Record<string, string>;
 export type ShellKind = "posix" | "powershell" | "cmd";
 export interface ShellSpec {

@@ -9,6 +9,8 @@ export const goalKey = (sid) => `goal:${sid}`;
  * model with a small judge cap returned nothing, so a done card was sent back up to 20 times).
  */
 export const goalChecks = new Map();
+/** Per-session progress probes (the card's check result, reduced to a signature): the stall watchdog compares them. */
+export const progressProbes = new Map();
 export const loopKey = (sid) => `loop:${sid}`;
 export const heartbeatKey = (sid) => `heartbeat:${sid}`;
 function recentActivity(rt, sid, n = 14) {
@@ -132,6 +134,10 @@ export async function afterTurn(rt, sid, final, info) {
     else if (g.turns >= g.max_turns) {
         g.status = "paused";
         g.last_reason = `paused — turn budget (${g.max_turns}) used. ${j.reason}`;
+    }
+    else if (g.deadline && Date.now() > g.deadline) {
+        g.status = "paused";
+        g.last_reason = `paused — time budget for this attempt (${Math.round((g.deadline - g.created_at) / 60000)} min) used. ${j.reason}`;
     }
     rt.db.setMeta(goalKey(sid), g);
     rt.emitEvent(sid, { type: "goal", state: g });
