@@ -11,7 +11,7 @@ import { hollowCheck, namePattern, testFilesMatching } from "./hollow.js";
 import { missingImages } from "./images.js";
 import { toolShims } from "../tools/backends.js";
 import { cardWords, factsBlock, projectShape } from "./facts.js";
-import { duplicateExports, globalIndexPath, harvestCard, loadIndex, matchCapabilities, packCaps, projectIndexPath, projectModuleCaps, readyToolsBlock, saveIndex, storeCaps, type Capability } from "./capabilities.js";
+import { duplicateExports, exampleCaps, exampleRoots, globalIndexPath, harvestCard, loadIndex, matchCapabilities, packCaps, projectIndexPath, projectModuleCaps, readyToolsBlock, saveIndex, storeCaps, type Capability } from "./capabilities.js";
 import { memoryBlock, readVault, remember, vaultLeaks, type BoardMemory } from "./memory.js";
 import { compileErrors } from "../tools/afteredit.js";
 import { cardDoctor, commandExists, expandNpmCheck, failureSignature, outsidePathHint, progressSignature } from "./doctor.js";
@@ -773,6 +773,12 @@ export class KanbanBoard {
     for (const g of loadIndex(this.globalIndex()).caps) {
       if (g.kind === "module" && g.project === here) continue;
       all.push(g.kind === "module" && g.project ? { ...g, how: `copy or vendor ${join(g.project, g.source)} (built in another project${g.origin?.card ? ` by ${g.origin.card}` : ""}; its check: ${g.test ?? "none"})` } : g);
+    }
+    // finished example projects (the harness's examples/ and capabilities.examples): tested tools to copy, not rebuild
+    const cc = (this.rt.cfg.data as any).capabilities ?? {};
+    if (cc.use_examples !== false) {
+      const ownPacks = new Set(all.filter((x) => x.kind === "pack").map((x) => x.source.replace(/.*\//, "")));
+      all.push(...exampleCaps(exampleRoots(cc.examples ?? []), here).filter((x) => !(x.kind === "pack" && ownPacks.has(x.source.replace(/.*\//, "")))));
     }
     // the project's modules as they are now come last: their summary, exports and how-to win over older index entries,
     // which keep what only the index knows (the card that built it, its check, how often it was used)

@@ -112,10 +112,10 @@ function drawMap(i,s,lt){const M=maps[i];const d=s.dur;
     M.fences.forEach((f,k)=>{const p=clamp((lt-(0.15+k*0.2)*d)/0.6);const pulse=p>=1?0.5+0.5*Math.sin((lt-(0.15+k*0.2)*d)*3):p;f.setStyle({opacity:p,fillOpacity:0.15+0.2*pulse*p})})}
   if(s.data.mode==="track"){const path=s.data.routes[0].path;const p=clamp((lt-0.08*d)/(0.84*d));const idx=Math.min(path.length-1,Math.floor(p*(path.length-1)));
     M.van.setLatLng(path[idx]);M.lines[0].live.setLatLngs(path.slice(0,idx+1));M.lines[0].stops.forEach(st=>{st.mk.setStyle({opacity:1,fillOpacity:1});st.mk.getTooltip().setOpacity(st.idx<=idx?0.9:0.35)});
-    const kmh=p>0&&p<1?Math.round(26+9*Math.sin(lt*0.9)+5*Math.sin(lt*2.3)):0;const knots=(kmh/1.852).toFixed(1);
-    const el=document.querySelector("#s"+i);el.querySelector(".spd").textContent=kmh+" km/h";el.querySelector(".spd").title=knots;
+    const kmh=p>0&&p<1?Math.round(26+9*Math.sin(lt*0.9)+5*Math.sin(lt*2.3)):0;
+    const el=document.querySelector("#s"+i);el.querySelector(".spd").textContent=kmh+" km/h";
     el.querySelector(".soc").textContent="battery "+Math.round(92-27*p)+"%";
-    el.querySelector(".legend div").textContent="EV-01 · "+knots+" knots from Traccar"}}
+    el.querySelector(".legend div").textContent="EV-01 · "+kmh+" km/h"}}
 function drawAuction(i,s,lt){const el=document.querySelector("#s"+i);const d=s.dur,A=s.data;const END=17.5;
   const minute=clamp((lt-0.12*d)/(0.72*d))*END;const shown=A.bids.filter(b=>b.min<=minute);
   let best=null,closes=15,pts=[];const X=m=>(m/END)*600,Y=v=>300-((v-57.5)/(62.5-57.5))*300;

@@ -43,6 +43,22 @@ and `adopt` tools), wired into `agent/src/kanban/board.ts`.
    subprocess (through the terminal tool, so sandbox and approvals apply) — the module becomes a tool without anyone
    writing a wrapper. Uses are counted, so often-used capabilities rank first on a tie.
 
+## Example projects: learning from finished work
+
+Every project in the harness's `examples/` folder (and any folder listed in `capabilities.examples`) is a source of
+ready tools. Each of its code modules and service packs is offered to cards of *other* projects as
+`example:<project>/<file>` or `example-pack:<project>/<pack>`, with the card that built it and that card's check (from
+the example's own `.stitap/capabilities.json`). The READY TOOLS block tells the worker to copy the file or pack folder
+and adapt names and settings, instead of writing a new one. A taxi-fleet card about live tracking gets the cookie
+company's `tracking.ts` (Traccar positions, knots converted to km/h) and its `fleet-traccar` pack; a card about reading
+the UTR from a payment screenshot gets the OCR service and the claim desk.
+
+Matching counts the whole top comment of a file (not only its first sentence) and short exact words: acronyms in prose
+(UTR, OCR, UPI, QR, GST) and short words in paths and names (`utr-ocr/ocr.py`, `upiDirect.ts`).
+
+To add an example: copy a finished project (its git-tracked files, with real names and private details replaced) into
+`examples/<name>/`. Set `capabilities.use_examples: false` to turn the source off.
+
 ## Where the memory lives
 
 - **Project index**: `<project>/.stitap/capabilities.json` — this project's modules and packages.
@@ -71,5 +87,7 @@ kanban:
   reuse_gate: warn       # warn | block | off
 capabilities:
   global_path: ~/agentic-os/capabilities.json   # optional: a git-synced shared index
+  examples: [~/work/finished-projects]   # optional: more example-project folders (examples/ is always read)
+  use_examples: true
   licenses: [MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC]   # optional: narrow the adopt allow-list
 ```
