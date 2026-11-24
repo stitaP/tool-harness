@@ -1,0 +1,23 @@
+# US0183: vroom-express settings for vroom-docker (mounted at /conf). Format: VROOM-Project/vroom-express config.yml.
+# VROOM asks the OSRM container (service "osrm" in docker-compose.vroom-osrm.yml) for road travel times.
+cliArgs:
+  geometry: true
+  planmode: false
+  threads: 4
+  explore: 5
+  limit: '1mb'
+  logdir: '/conf'
+  logsize: '100M'
+  maxlocations: 1000
+  maxvehicles: 200
+  override: ['c', 'g', 'l', 't', 'x']
+  path: ''
+  port: 3000
+  router: 'osrm'
+  timeout: 300000
+  baseurl: '/'
+routingServers:
+  osrm:
+    car:
+      host: 'osrm'
+      port: '5000'

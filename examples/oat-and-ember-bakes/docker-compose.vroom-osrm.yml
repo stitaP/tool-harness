@@ -1,0 +1,25 @@
+# US0183: route planning for Southern India roads — OSRM (roads) + VROOM (route optimiser), self-hosted, no Google Maps.
+# Images verified on ghcr.io (2026-11-23): OSRM release v26.11.0 (Debian build, Intel and Arm), vroom-docker v1.15.0.
+# Data: scripts/vroom-osrm-setup.sh downloads the Geofabrik "Southern Zone" extract (534 MB, with .md5) into data/maps/
+# and prepares it with osrm-extract / osrm-partition / osrm-customize (MLD). Start: docker compose -f docker-compose.vroom-osrm.yml up -d
+services:
+  osrm:
+    image: ghcr.io/project-osrm/osrm-backend:v26.11.0-debian
+    command: ["osrm-routed", "--algorithm", "mld", "/data/${OSRM_MAP:-southern-zone}.osrm"]   # OSRM_MAP=vizag: the Visakhapatnam region cut (fits a 6 GB VM)
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./data/maps:/data
+    restart: unless-stopped
+
+  vroom:
+    image: ghcr.io/vroom-project/vroom-docker:v1.15.0
+    environment:
+      - VROOM_ROUTER=osrm
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./config/vroom:/conf
+    depends_on:
+      - osrm
+    restart: unless-stopped

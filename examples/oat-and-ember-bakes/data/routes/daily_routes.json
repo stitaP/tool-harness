@@ -1,0 +1,10 @@
+{
+  "_note": "US0184 test day in VROOM's input format. SAMPLE values (TODO_OWNER): the owner has not given vehicle battery range, load capacity, delivery or vendor addresses. Coordinates are [longitude, latitude] around Visakhapatnam; max_distance is the battery range in metres, capacity the payload in kg.",
+  "vehicles": [
+    { "id": 1, "description": "EV-01 (sample, TODO_OWNER)", "start": [83.205, 17.684], "end": [83.205, 17.684], "capacity": [600], "max_distance": 120000 }
+  ],
+  "jobs": [
+    { "id": 1, "description": "cookie delivery, MVP Colony (sample)", "location": [83.3013, 17.7231], "delivery": [40] },
+    { "id": 2, "description": "ragi flour pickup, Anakapalle vendor (sample)", "location": [83.004, 17.691], "pickup": [300] }
+  ]
+}

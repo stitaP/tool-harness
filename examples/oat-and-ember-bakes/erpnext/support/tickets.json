@@ -1,0 +1,19 @@
+{
+  "tickets": [],
+  "support_channels": {
+    "support_email": "hello@oatandember.in",
+    "support_email_status": "approved",
+    "support_email_source": "Oat & Ember Bakes owner data, 2026-11-18",
+    "support_phone": "+91 90000 12345",
+    "support_phone_status": "approved",
+    "support_phone_source": "Oat & Ember Bakes owner data, 2026-11-18",
+    "routing_rules": [
+      {
+        "rule": "support_ticket_routing",
+        "queue": "support",
+        "routes_to_owner": true,
+        "note": "Customer support tickets are routed to the support queue for owner handling."
+      }
+    ]
+  }
+}

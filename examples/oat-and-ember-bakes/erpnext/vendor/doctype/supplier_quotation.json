@@ -1,0 +1,13 @@
+{
+  "doctype": "DocType",
+  "name": "Supplier Quotation",
+  "module": "Oat & Ember Bakes",
+  "description": "One vendor's single sealed price for a Quotation Request (US0161).",
+  "fields": [
+    { "fieldname": "quotation_request", "fieldtype": "Link", "options": "Quotation Request", "reqd": 1 },
+    { "fieldname": "supplier", "fieldtype": "Link", "options": "Supplier", "reqd": 1 },
+    { "fieldname": "price_per_kg_inr", "fieldtype": "Currency", "label": "Price per kg (INR)", "reqd": 1 },
+    { "fieldname": "prequalified", "fieldtype": "Check", "label": "Vendor is pre-qualified" },
+    { "fieldname": "submitted_at", "fieldtype": "Datetime", "label": "Submitted at", "read_only": 1 }
+  ]
+}

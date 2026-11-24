@@ -1,0 +1,146 @@
+{
+ "reference": "https://human-md.ai",
+ "style": {
+  "url": "https://www.human-md.ai/",
+  "title": "HUMAN.md — Briana (Mazzio) May",
+  "text": [
+   {
+    "hex": "#f4efe8",
+    "n": 29
+   },
+   {
+    "hex": "#201e1f",
+    "n": 9
+   },
+   {
+    "hex": "#fc4109",
+    "n": 3
+   }
+  ],
+  "backgrounds": [
+   {
+    "hex": "#f4efe8",
+    "n": 2
+   },
+   {
+    "hex": "#fc4109",
+    "n": 1
+   },
+   {
+    "hex": "#ffabc8",
+    "n": 1
+   },
+   {
+    "hex": "#201e1f",
+    "n": 1
+   },
+   {
+    "hex": "#0b41c2",
+    "n": 1
+   },
+   {
+    "hex": "#d1c2af",
+    "n": 1
+   }
+  ],
+  "accents": [
+   {
+    "hex": "#f4efe8",
+    "n": 4
+   },
+   {
+    "hex": "#201e1f",
+    "n": 3
+   },
+   {
+    "hex": "#ffabc8",
+    "n": 1
+   }
+  ],
+  "fonts": [
+   {
+    "family": "Bricolage Grotesque Variable",
+    "n": 28
+   },
+   {
+    "family": "Cutive Mono",
+    "n": 11
+   },
+   {
+    "family": "Instrument Serif",
+    "n": 2
+   }
+  ],
+  "h1": {
+   "size": 32,
+   "weight": 700,
+   "family": "Bricolage Grotesque Variable",
+   "letterSpacing": "normal"
+  },
+  "bodySize": 16,
+  "sections": 16,
+  "headings": [
+   "HUMAN.md",
+   "## what this file is",
+   "## the actual job",
+   "## things I am trying to stop doing",
+   "## things I am trying to do more"
+  ],
+  "motion": {
+   "animated": 1,
+   "transitions": 3,
+   "keyframes": [
+    "grain"
+   ],
+   "scrollLinked": 0,
+   "canvases": 1,
+   "videos": 0
+  },
+  "media": {
+   "images": 27,
+   "svgs": 23,
+   "backgroundImages": 4
+  },
+  "layout": {
+   "stickyHeader": false,
+   "radius": "999px",
+   "maxWidth": 1440,
+   "grids": 1,
+   "darkPage": true,
+   "gradients": 1,
+   "blur": 1
+  }
+ },
+ "mood": "The reference feels like a dark, tactile, slightly raw personal-brand experience: intimate and editorial, but with a bold accent that keeps it from feeling too serious. It mixes human warmth with technical precision, and the grain/texture adds a handmade, physical quality without becoming cozy kitsch.",
+ "traits": [
+  "layout: long, editorial scroll structure with many stacked sections; content width around 1440px; static header; generous spacing rhythm; grid usage for organizing dense info.",
+  "type: Bricolage Grotesque Variable for large headlines, Cutive Mono for technical/utility notes, Instrument Serif for expressive/editorial contrast; h1 around 32px weight 700, body 16px.",
+  "motion: subtle grain animation as signature; a few transitions; no scroll-linked motion or video; one canvas; mostly static layout with restrained motion.",
+  "colour use: near-black warm background (#0b0a0a-ish), off-white text (#f4efe8), burnt red accent (#fc4109); muted tan/kraft tones; occasional electric blue or pink accents used sparingly.",
+  "imagery: mostly photographic/illustrated reference imagery, SVG icons, background images, blurred layers, gradients, grids; corner radius often 999px for badges/avatars; grain and texture as active/fg",
+  "overall feel: dark, tactile, editorial, playful but controlled; warm neutrals + one loud accent; serif/editor + grotesque/mono mix; grain and softness."
+ ],
+ "avoid": [
+  "Do not copy the exact copy, logo, name, images, or brand identity of the reference.",
+  "Avoid making the new site feel too similar in structure if the brand concept is very different; eggless cookies with millets may suit a warmer, more playful food identity.",
+  "Avoid relying on scroll-linked animation or canvas effects unless they serve the cookie concept.",
+  "Avoid using too many accent colours; keep the burnt red as the primary disruptive accent.",
+  "Avoid making the type too neutral or corporate; the Bricolage/Cutive Mono/Instrument Serif mix is important.",
+  "Avoid excessive rounded 999px radius on everything; use it selectively for badges/chips rather than all cards.",
+  "copying the reference's text, logo, images or name"
+ ],
+ "palette": [
+  "#fc4109",
+  "#f4efe8",
+  "#ffabc8",
+  "#201e1f",
+  "#0b41c2",
+  "#d1c2af"
+ ],
+ "brand_color": "orange",
+ "fonts": {
+  "heading": "Bricolage Grotesque Variable",
+  "body": "Bricolage Grotesque Variable"
+ },
+ "by": "model"
+}

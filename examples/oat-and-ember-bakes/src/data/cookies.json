@@ -1,0 +1,12 @@
+{
+  "source": "Owner data (2026-11-18), .stitap/design/design-2026-11-18/source.md lines 3-4: the first request named chocolate, vanilla, badam and milk cookies; the owner catalog replaces it.",
+  "replaced_names": [
+    "Chocolate Cookies",
+    "Vanilla Cookies",
+    "Badam Cookies",
+    "Milk Cookies"
+  ],
+  "replaced_by": "the owner-approved catalog in src/catalog.ts (six SKUs)",
+  "mapping": null,
+  "note": "The owner gave no one-to-one mapping from the old cookies to the new ones, so none is invented: an old name is retired, never shown to customers, and a search for it points to the current catalog. TODO_OWNER: give a mapping only if old names should redirect to a specific cookie."
+}

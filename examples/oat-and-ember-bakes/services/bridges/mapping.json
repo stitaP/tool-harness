@@ -1,0 +1,6 @@
+{
+  "note": "US0174: how a paid shop order maps to an ERPNext Sales Order. Read by services/bridges/medusa-to-erpnext.ts.",
+  "erpnext": { "doctype": "Sales Order", "company": "Oat & Ember Artisanal Foods Pvt. Ltd.", "price_list": "Standard Selling (INR, GST inclusive)", "warehouse": "TODO_OWNER: finished goods warehouse" },
+  "delivery_days": { "delivery": 2, "pickup": 1 },
+  "only_when_paid": true
+}

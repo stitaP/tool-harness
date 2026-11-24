@@ -1,0 +1,398 @@
+[
+ {
+  "id": "E2-S2",
+  "epic": "E2",
+  "title": "Add cookie lead capture form to marketing site",
+  "what": "Add lead capture form submissions through the existing site pipeline and Payload CMS for cookie interest, retailers, and distributors, with submission handling kept separate from order and ERP systems.",
+  "why": "The epic is marketing website and lead capture, so the site must capture qualified interest before the later CRM and e-commerce connected flow.",
+  "depends_on": [
+   "E2-S1"
+  ],
+  "files": [
+   "src/components/LeadCaptureForm.astro",
+   "src/pages/api/leads.ts",
+   "src/payload.config.ts",
+   "src/content/lead-capture.json"
+  ],
+  "steps": [
+   "Create a lead capture form component using the chosen front-end pack and Payload CMS submission endpoint.",
+   "Add fields for name, contact, organisation, email, phone, interest type, flavours, quantity, and message without over-collecting data beyond the plan.",
+   "Wire the form to the existing site pipeline submission flow or Payload form endpoint.",
+   "Store or enqueue lead submissions through the configured Payload integration without creating ERPNext records yet.",
+   "Run the form validation and site build checks.",
+   "Verify submissions are accepted and persisted according to the existing site pipeline behavior."
+  ],
+  "acceptance": [
+   "The marketing site renders a lead capture form on relevant pages without disrupting the cookie content pages.",
+   "Form submissions are accepted through the existing site pipeline or Payload endpoint.",
+   "Lead data is captured without prematurely creating ERPNext customers, orders, or payments.",
+   "The site still builds successfully and existing cookie pages remain intact."
+  ],
+  "test_cases": [
+   "Input: submit valid lead with interest type retailer and flavour chocolate; Expected: submission succeeds and lead is captured.",
+   "Input: submit invalid or empty required fields; Expected: validation errors are returned and no invalid lead is accepted."
+  ],
+  "check_cmd": "npm run build",
+  "references": [
+   "https://github.com/traccar/traccar-client",
+   "https://www.traccar.org/client/",
+   "https://www.cloudron.io/store/org.traccar.cloudronapp.html",
+   "https://docs.frappe.io/erpnext/india-gst-help.md",
+   "https://tallysolutions.com/accounting/e-invoicing-rules-in-india/",
+   "https://marmelab.com/blog/2026/01/09/open-source-crm-benchmark-2026.html"
+  ],
+  "undo": "Remove the lead capture form component, API route, and related Payload fields or content entries, then rerun the site build.",
+  "size": "M"
+ },
+ {
+  "id": "E3-S1",
+  "epic": "E3",
+  "title": "Configure ERPNext CRM lead pipeline",
+  "what": "Configure ERPNext CRM (inside ERPNext) with lead stages for captured cookie leads, retailers, and distributors, plus follow-up task automation.",
+  "why": "The CRM must hold the single customer record before sales pipeline stages and order history can be trusted.",
+  "depends_on": [
+   "E2-S2"
+  ],
+  "files": [
+   "apps/cookie_company/erpnext_crm/erpnext_crm/doctype/crm_lead/crm_lead.json",
+   "apps/cookie_company/erpnext_crm/erpnext_crm/doctype/crm_lead/crm_lead.py",
+   "apps/cookie_company/erpnext_crm/custom_field/crm_custom_field.json",
+   "apps/cookie_company/erpnext_crm/automation/crm_follow_up.json"
+  ],
+  "steps": [
+   "Confirm ERPNext CRM is enabled on the ERPNext site using the pinned version-16 stack.",
+   "Create or update CRM Lead custom fields for retailer and distributor source tracking without adding unrelated objects.",
+   "Create the sales pipeline stages required by the plan: lead, retailer contact, distributor contact, qualified, proposal, won, lost.",
+   "Add a follow-up task automation rule that creates follow-up tasks from lead stage changes.",
+   "Run bench migrate and verify the CRM Lead doctype and stages exist."
+  ],
+  "acceptance": [
+   "ERPNext CRM is enabled and migrated without errors.",
+   "Leads can be created from the captured marketing-site leads through the existing bridge or manual import.",
+   "Sales pipeline stages are available in ERPNext CRM.",
+   "Follow-up tasks can be generated from lead stage changes.",
+   "No unrelated CRM modules or custom objects are added."
+  ],
+  "test_cases": [
+   "Create a captured cookie lead in the ERPNext CRM Lead doctype.: The lead appears with the configured source and stage fields.",
+   "Move the lead from Lead stage to Qualified stage.: A follow-up task is created or the stage transition is recorded according to the configured automation."
+  ],
+  "check_cmd": "test -f apps/cookie_company/erpnext_crm/erpnext_crm/doctype/crm_lead/crm_lead.json && bench --site cookie_company run-tests",
+  "references": [
+   "https://docs.frappe.io/erpnext/india-gst-help.md",
+   "https://marmelab.com/blog/2026/01/09/open-source-crm-benchmark-2026.html"
+  ],
+  "undo": "Remove the custom CRM Lead fields, automation rule, and migrated custom doctype records; restore prior CRM configuration.",
+  "size": "S"
+ },
+ {
+  "id": "E3-S2",
+  "epic": "E3",
+  "title": "Build retailer distributor sales pipeline",
+  "what": "Configure ERPNext CRM for retailer and distributor accounts, follow-ups, and sales pipeline stages.",
+  "why": "The cookie sales process depends on tracking retailers and distributors through the same ERPNext single record.",
+  "depends_on": [
+   "E3-S1"
+  ],
+  "files": [
+   "apps/cookie_company/erpnext_crm/erpnext_crm/doctype/crm_lead/crm_lead.json",
+   "apps/cookie_company/erpnext_crm/erpnext_crm/doctype/crm_party/crm_party.json",
+   "apps/cookie_company/erpnext_crm/automation/crm_follow_up.json",
+   "apps/cookie_company/erpnext_crm/lookup/crm_pipeline_stage.json"
+  ],
+  "steps": [
+   "Create or update retailer and distributor CRM party types or link leads to ERPNext Customer records.",
+   "Configure pipeline stages for retailer and distributor sales progression.",
+   "Configure follow-up task templates for distributor and retailer outreach.",
+   "Verify a retailer lead can become a Customer and move through the pipeline.",
+   "Run bench migrate and CRM tests."
+  ],
+  "acceptance": [
+   "Retailer and distributor leads map to the correct ERPNext CRM records.",
+   "Pipeline stages support lead, qualified, proposal, order, and closed states.",
+   "Follow-up tasks are created for open pipeline activities.",
+   "The configuration stays within ERPNext CRM and does not duplicate customer records."
+  ],
+  "test_cases": [
+   "Convert a retailer lead into a qualified distributor opportunity.: The opportunity moves to the correct pipeline stage and a follow-up task is created.",
+   "Close a distributor deal as won.: The linked Customer or Lead record reflects the won state without duplicate records."
+  ],
+  "check_cmd": "test -f apps/cookie_company/erpnext_crm/lookup/crm_pipeline_stage.json && bench --site cookie_company run-tests",
+  "references": [
+   "https://marmelab.com/blog/2026/01/09/open-source-crm-benchmark-2026.html",
+   "https://docs.frappe.io/erpnext/india-gst-help.md"
+  ],
+  "undo": "Revert pipeline stage lookup changes, follow-up automation, and any converted Customer records created during testing.",
+  "size": "S"
+ },
+ {
+  "id": "E5-S1",
+  "epic": "E5",
+  "title": "Configure Medusa v2 Razorpay test payments",
+  "what": "Build the Medusa v2 e-commerce payment setup with the Razorpay payment plugin in test mode for UPI, cards, and net banking, and verify a paid Medusa order can be created.",
+  "why": "The e-commerce epic needs a working paid checkout path before paid orders can become ERPNext sales orders.",
+  "depends_on": [],
+  "files": [
+   "docker-compose.yml",
+   "apps/shop/.env",
+   "apps/shop/src/modules/payments/infrastructure/adapters/razorpay.ts",
+   "apps/shop/src/modules/orders/services/orders.ts"
+  ],
+  "steps": [
+   "Create or update the Medusa v2 shop module structure for the Razorpay payment provider.",
+   "Add the Razorpay payment plugin configuration using test mode first.",
+   "Configure UPI, card, and net banking payment methods through the Razorpay plugin as supported by the chosen plugin version.",
+   "Run the Medusa shop in local or server mode with the configured environment values.",
+   "Create a test product or use an existing test product in Medusa.",
+   "Place a test order through the checkout flow using Razorpay test mode.",
+   "Confirm the order status becomes paid in Medusa.",
+   "Capture the paid order reference or transaction details needed by the later ERPNext sales order bridge.",
+   "Run the shop build or typecheck command for the Medusa app.",
+   "Document or verify the Razorpay test-mode credentials and webhook or checkout configuration without inventing live credentials."
+  ],
+  "acceptance": [
+   "Medusa v2 shop is configured with the Razorpay payment plugin.",
+   "Razorpay is configured for test mode.",
+   "UPI, card, and net banking payment methods are available through the configured Razorpay plugin path.",
+   "A test payment can be completed in Razorpay test mode.",
+   "The Medusa order status reflects a successful paid order.",
+   "The paid order identifier is available for the ERPNext sales order creation story."
+  ],
+  "test_cases": [
+   "Use Razorpay test UPI flow with a test payment instrument and complete checkout in Medusa.",
+   "Use Razorpay test card flow and complete checkout in Medusa.",
+   "Use Razorpay test net banking flow and complete checkout in Medusa.",
+   "Expected result: Medusa order transitions to paid and payment metadata or order reference is retained."
+  ],
+  "check_cmd": "cd apps/shop && npm run build",
+  "references": [
+   "https://github.com/SGFOV/medusa-payment-plugins",
+   "https://razorpay.com/docs/payments/payment-methods/upi.md"
+  ],
+  "undo": "Remove or disable the Razorpay payment provider configuration and restore the previous Medusa payment settings.",
+  "size": "S"
+ },
+ {
+  "id": "E5-S2",
+  "epic": "E5",
+  "title": "Create ERPNext sales order from paid order",
+  "what": "Create an ERPNext sales order from a paid Medusa order through the order bridge flow.",
+  "why": "The e-commerce goal requires each paid order to become a sales order in the ERPNext single business record system.",
+  "depends_on": [
+   "E5-S1",
+   "E3-S2"
+  ],
+  "files": [
+   "apps/api/src/bridges/medusa-to-erpnext.ts",
+   "apps/api/src/orders/medusa_paid_order_handler.ts",
+   "erpnext/config/gst_settings.json"
+  ],
+  "steps": [
+   "Read the paid order reference and customer or cart data from the Medusa paid order payload.",
+   "Map the paid order to an ERPNext customer or existing customer as appropriate without inventing new requirements.",
+   "Map the ordered cookie items to ERPNext sales order items using product/flavour mappings already established or configured for the company.",
+   "Create an ERPNext sales order from the paid Medusa order using the ERPNext API or configured integration path.",
+   "Set the ERPNext sales order status to completed or based on paid state as supported by the ERPNext version and India Compliance setup.",
+   "Attach or reference the Medusa payment transaction details for accounting and reconciliation context.",
+   "Run the bridge or integration test with a simulated paid Medusa order payload.",
+   "Verify the resulting ERPNext sales order exists with correct customer, items, quantities, and status.",
+   "Verify no ERPNext sales order is created from unpaid or failed Medusa orders in the tested flow."
+  ],
+  "acceptance": [
+   "A paid Medusa order triggers ERPNext sales order creation in the configured flow.",
+   "The ERPNext sales order contains the mapped customer and cookie order lines.",
+   "The ERPNext sales order reflects the paid order state or payment reference as supported by the integration.",
+   "Unpaid or failed orders do not create ERPNext sales orders in the tested scenario."
+  ],
+  "test_cases": [
+   "Input: valid paid Medusa order payload with customer and cookie items. Expected result: ERPNext sales order is created successfully.",
+   "Input: unpaid Medusa order payload. Expected result: no ERPNext sales order is created or the flow does not mark it paid."
+  ],
+  "check_cmd": "cd apps/api && npm run build",
+  "references": [
+   "https://docs.frappe.io/erpnext/india-gst-help.md",
+   "https://github.com/SGFOV/medusa-payment-plugins"
+  ],
+  "undo": "Disable or remove the Medusa-to-ERPNext sales order creation trigger and revert ERPNext sales order test data changes.",
+  "size": "M"
+ },
+ {
+  "id": "E5-S3",
+  "epic": "E5",
+  "title": "Add Razorpay UPI card net banking checkout",
+  "what": "Add and verify Razorpay checkout support for UPI, card, and net banking in the Medusa storefront payment flow.",
+  "why": "The e-commerce goal requires UPI, cards, and net banking through Razorpay in the Medusa v2 setup.",
+  "depends_on": [
+   "E5-S1"
+  ],
+  "files": [
+   "apps/shop/src/modules/payments/infrastructure/adapters/razorpay.ts",
+   "apps/shop/src/modules/payments/pages/checkout.tsx"
+  ],
+  "steps": [
+   "Inspect the installed Medusa version and Razorpay plugin version for supported payment methods.",
+   "Configure Razorpay provider credentials and payment method behavior for test mode.",
+   "Enable UPI, card, and net banking methods in the Medusa checkout payment configuration.",
+   "Add or wire the Razorpay checkout component or redirect flow for the selected payment method.",
+   "Run checkout in test mode with Razorpay test credentials.",
+   "Complete UPI, card, and net banking test payments through the Medusa checkout flow.",
+   "Confirm orders are created and marked paid in Medusa.",
+   "Run the Medusa typecheck or build command.",
+   "Fix any version-specific API or component mismatches without changing the underlying payment scope."
+  ],
+  "acceptance": [
+   "Medusa checkout exposes Razorpay as the payment provider.",
+   "Razorpay test mode is enabled.",
+   "UPI, card, and net banking methods are available for checkout.",
+   "A successful Razorpay test payment results in a paid Medusa order.",
+   "The checkout flow does not expose unsupported payment methods."
+  ],
+  "test_cases": [
+   "Select UPI in Medusa checkout and complete Razorpay test payment. Expected: order paid.",
+   "Select card in Medusa checkout and complete Razorpay test payment. Expected: order paid.",
+   "Select net banking in Medusa checkout and complete Razorpay test payment. Expected: order paid."
+  ],
+  "check_cmd": "cd apps/shop && npm run build",
+  "references": [
+   "https://github.com/SGFOV/medusa-payment-plugins",
+   "https://razorpay.com/docs/payments/payment-methods/upi.md"
+  ],
+  "undo": "Remove the Razorpay payment methods or revert checkout payment configuration to the prior state.",
+  "size": "M"
+ },
+ {
+  "id": "E5-S4",
+  "epic": "E5",
+  "title": "Create ERPNext sales order from paid Medusa order",
+  "what": "Create ERPNext sales order from paid Medusa order via bridge and verify order flow.",
+  "why": "The e-commerce goal requires paid orders to become ERPNext sales orders for stock, invoice, and fulfillment integration.",
+  "depends_on": [
+   "E5-S1",
+   "E5-S3"
+  ],
+  "files": [
+   "apps/api/src/bridges/medusa-to-erpnext.ts",
+   "apps/api/src/orders/medusa_paid_order_handler.ts",
+   "erpnext/config/gst_settings.json"
+  ],
+  "steps": [
+   "Create a paid Medusa order event or simulated paid order payload for testing.",
+   "Trigger the ERPNext sales order creation bridge from the paid order state.",
+   "Map customer, shipping, and line items from Medusa to ERPNext sales order fields.",
+   "Create the ERPNext sales order and handle ERPNext validation or errors.",
+   "Record the mapping between Medusa order and ERPNext sales order where appropriate.",
+   "Run the integration test with a paid Medusa order fixture.",
+   "Verify the ERPNext sales order is created and linked to the paid order.",
+   "Run the API build or test command.",
+   "Clean up test ERPNext sales orders after verification."
+  ],
+  "acceptance": [
+   "Paid Medusa order creates an ERPNext sales order through the bridge.",
+   "ERPNext sales order contains the expected customer and order lines.",
+   "The bridge handles the paid order transition correctly.",
+   "The integration test passes for the paid order scenario."
+  ],
+  "test_cases": [
+   "Input: paid Medusa order with one chocolate cookie line. Expected: ERPNext sales order created with one line.",
+   "Input: paid Medusa order with multiple flavours. Expected: ERPNext sales order created with multiple mapped lines."
+  ],
+  "check_cmd": "cd apps/api && npm run build",
+  "references": [
+   "https://docs.frappe.io/erpnext/india-gst-help.md"
+  ],
+  "undo": "Disable the bridge trigger and delete any test ERPNext sales orders created during verification.",
+  "size": "M"
+ },
+ {
+  "id": "E6-S1",
+  "epic": "E6",
+  "title": "Set up Traccar fleet tracking server and test client",
+  "what": "Install the pinned Traccar server with database, configure the Traccar Client connection for a test driver phone, and verify the device appears on the live map.",
+  "why": "The fleet tracking goal requires a self-hosted Traccar server and Traccar Client sending location updates before any vehicle or route work can be validated.",
+  "depends_on": [],
+  "files": [
+   "docker-compose.yml",
+   "traccar/traccar.yml",
+   "traccar.env",
+   "docs/fleet/traccar-client-setup.md"
+  ],
+  "steps": [
+   "Use Traccar server version 6.17.0 as pinned from the research findings.",
+   "Run Traccar server with at least 1024MB minimum memory via Docker.",
+   "Add Traccar database service using a supported major SQL database.",
+   "Start Traccar server and confirm REST API is reachable.",
+   "Create one test vehicle and driver record in Traccar.",
+   "Install and run Traccar Client on the test driver phone using standard Flutter setup.",
+   "Connect Traccar Client to the self-hosted Traccar server instead of the default demo server.",
+   "Start location update interval and accuracy settings on the client.",
+   "Open Traccar web interface and confirm the test device reports location.",
+   "Record geofence creation for factory as a follow-up only if required by existing epic scope."
+  ],
+  "acceptance": [
+   "Traccar server runs at pinned version 6.17.0.",
+   "Traccar server uses at least 1024MB memory.",
+   "Traccar Client connects to the self-hosted server.",
+   "Test driver phone sends location updates to Traccar server.",
+   "Test device appears in Traccar live map.",
+   "Traccar REST API is available for later vehicle and route integration."
+  ],
+  "test_cases": [
+   "Traccar server version 6.17.0 with database and client connected to self-hosted server.: Client location updates appear in Traccar map and API.",
+   "Traccar Client default demo server setting.: Client is switched to self-hosted Traccar server before validation."
+  ],
+  "check_cmd": "docker compose ps --format json | grep -q '\"6.17.0\"'",
+  "references": [
+   "https://github.com/traccar/traccar-client",
+   "https://www.traccar.org/client/",
+   "https://www.cloudron.io/store/org.traccar.cloudronapp.html"
+  ],
+  "undo": "Stop and remove the temporary Traccar Docker container and database volume; keep no persistent test vehicle data.",
+  "size": "S"
+ },
+ {
+  "id": "E6-S2",
+  "epic": "E6",
+  "title": "Plan EV route on OSRM via VROOM",
+  "what": "Configure VROOM route optimiser with OSRM roads and OpenStreetMap data for Andhra Pradesh and Telangana to plan a daily EV route within battery range and load.",
+  "why": "The EV route planning goal requires daily routes that combine raw-material pickups and cookie deliveries within each vehicle battery range and load.",
+  "depends_on": [
+   "E6-S1"
+  ],
+  "files": [
+   "docker-compose.yml",
+   "vroom/vroom-config.yml",
+   "osm/AP-Telangana.osm.pbf",
+   "routing/route_request.json",
+   "docs/fleet/vroom-ev-route.md"
+  ],
+  "steps": [
+   "Use VROOM route optimiser with OSRM roads.",
+   "Use OpenStreetMap data for Andhra Pradesh and Telangana.",
+   "Configure OSRM server with Southern India extract.",
+   "Create a test route request with one raw-material pickup and one delivery stop.",
+   "Run VROOM optimisation for one electric vehicle.",
+   "Set vehicle battery range and load constraints in route request.",
+   "Verify planned route respects battery range and load.",
+   "Log route output for later Traccar delivery trip integration."
+  ],
+  "acceptance": [
+   "VROOM route optimiser is configured with OSRM.",
+   "OSRM uses OpenStreetMap data for Andhra Pradesh and Telangana.",
+   "A test route request includes pickup and delivery stops.",
+   "VROOM returns a route for the test electric vehicle.",
+   "Planned route respects battery range and load constraints."
+  ],
+  "test_cases": [
+   "Route request with pickup stop and delivery stop for one EV.: VROOM returns a valid optimised route within battery range and load.",
+   "Vehicle battery range below estimated route distance.: VROOM rejects or does not return route that exceeds battery range."
+  ],
+  "check_cmd": "curl -fsS -X POST http://localhost:1028/route -H 'Content-Type: application/json' -d @routing/route_request.json > /dev/null",
+  "references": [
+   "https://heigit.org/solve-routing-optimization-with-vroom-openrouteservice/",
+   "https://vroom.run/",
+   "https://openrouteservice.org/"
+  ],
+  "undo": "Stop VROOM and OSRM containers and remove temporary route request data.",
+  "size": "S"
+ }
+]

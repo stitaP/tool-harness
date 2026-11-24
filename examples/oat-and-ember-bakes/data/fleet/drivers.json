@@ -1,0 +1,19 @@
+{
+  "note": "US0181: company EV fleet drivers as supplied by the owner. TODO_OWNER: owner-supplied driver names and phone numbers still needed; sample placeholder records below are for harness tests only.",
+  "drivers": [
+    {
+      "id": "DRV-01",
+      "name": "TODO_OWNER driver name",
+      "phone": "TODO_OWNER phone number",
+      "vehicleId": "EV-01",
+      "phoneBasedTracking": true
+    },
+    {
+      "id": "DRV-02",
+      "name": "TODO_OWNER driver name",
+      "phone": "TODO_OWNER phone number",
+      "vehicleId": "EV-02",
+      "phoneBasedTracking": true
+    }
+  ]
+}

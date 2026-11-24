@@ -1,0 +1,112 @@
+{
+  "source": "Owner data (2026-11-18), product catalog table in .stitap/design/design-2026-11-18/source.md",
+  "rule": "An ingredient may be called organic on packs and the site only while its supplier's organic certificate is on file, approved and not expired (spec line 11). Until then show the ingredient without the word organic and say 'made with natural ingredients'.",
+  "skus": [
+    {
+      "sku_id": "SKU-001",
+      "name": "Ragi Chocolate Cookies",
+      "pack": "200 g pouch",
+      "mrp_inr": 220,
+      "shelf_life_days": 60,
+      "ingredients_per_10kg_batch": [
+        "Sprouted ragi (finger millet) flour 3.2 kg",
+        "whole wheat atta 1.2 kg",
+        "unsalted butter 2.2 kg",
+        "organic jaggery powder 1.8 kg",
+        "Dutch-processed cocoa powder and 55% dark chocolate chips 1.4 kg",
+        "baking powder, rock salt and vanilla 200 g"
+      ],
+      "dietary_and_allergens": "100% eggless. Contains dairy, wheat (gluten)",
+      "organic_claims": [
+        {
+          "ingredient": "organic jaggery powder",
+          "supplier": "TODO_OWNER: jaggery supplier name",
+          "certificate": {
+            "status": "pending",
+            "number": null,
+            "scheme": null,
+            "expiry_date": null
+          }
+        }
+      ]
+    },
+    {
+      "sku_id": "SKU-002",
+      "name": "Mini Chocochip Cookies",
+      "pack": "150 g jar/pouch",
+      "mrp_inr": 180,
+      "shelf_life_days": 60,
+      "ingredients_per_10kg_batch": [
+        "Refined wheat flour (maida) 3.8 kg",
+        "cultured butter 2.3 kg",
+        "caster and brown sugar blend 2.1 kg",
+        "mini semi-sweet choco chips 1.6 kg",
+        "milk solids, baking soda and vanilla extract 200 g"
+      ],
+      "dietary_and_allergens": "100% eggless. Contains dairy, wheat (gluten), soy (lecithin)",
+      "organic_claims": []
+    },
+    {
+      "sku_id": "SKU-003",
+      "name": "Delight Chocoflow Cookies",
+      "pack": "Box of 6 (240 g)",
+      "mrp_inr": 320,
+      "shelf_life_days": 45,
+      "ingredients_per_10kg_batch": [
+        "Maida and cocoa cookie shell dough 5.8 kg (flour, butter, icing sugar, cocoa)",
+        "molten dark and milk chocolate ganache core 3.4 kg (couverture chocolate, fresh cream, liquid glucose)",
+        "sea salt and espresso pinch 800 g"
+      ],
+      "dietary_and_allergens": "100% eggless. Contains dairy, wheat (gluten), soy",
+      "organic_claims": []
+    },
+    {
+      "sku_id": "SKU-004",
+      "name": "Crunchy Millet Cookies — Mango",
+      "pack": "200 g pouch",
+      "mrp_inr": 210,
+      "shelf_life_days": 60,
+      "ingredients_per_10kg_batch": [
+        "Foxtail and jowar millet flour blend 3.6 kg",
+        "unsalted butter 2.2 kg",
+        "cane sugar 1.9 kg",
+        "freeze-dried Alphonso mango powder and candied mango bits 1.5 kg",
+        "custard powder, cardamom and leavening 800 g"
+      ],
+      "dietary_and_allergens": "100% eggless. Contains dairy",
+      "organic_claims": []
+    },
+    {
+      "sku_id": "SKU-005",
+      "name": "Crunchy Millet Cookies — Butterscotch",
+      "pack": "200 g pouch",
+      "mrp_inr": 210,
+      "shelf_life_days": 60,
+      "ingredients_per_10kg_batch": [
+        "Jowar and bajra millet flour blend 3.5 kg",
+        "salted butter 2.3 kg",
+        "dark brown sugar 1.8 kg",
+        "house-made crunchy cashew-caramel butterscotch nibs 1.7 kg",
+        "milk powder, caramel essence and baking soda 700 g"
+      ],
+      "dietary_and_allergens": "100% eggless. Contains dairy, tree nuts (cashews)",
+      "organic_claims": []
+    },
+    {
+      "sku_id": "SKU-006",
+      "name": "Strawberry Cookies",
+      "pack": "200 g pouch",
+      "mrp_inr": 230,
+      "shelf_life_days": 45,
+      "ingredients_per_10kg_batch": [
+        "Refined wheat flour 3.7 kg",
+        "unsalted butter 2.3 kg",
+        "icing sugar 2.0 kg",
+        "freeze-dried Mahabaleshwar strawberry crush and chunks 1.4 kg",
+        "white chocolate bits, beetroot natural colour and vanilla 600 g"
+      ],
+      "dietary_and_allergens": "100% eggless. Contains dairy, wheat (gluten)",
+      "organic_claims": []
+    }
+  ]
+}

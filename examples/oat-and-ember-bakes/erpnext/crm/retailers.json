@@ -1,0 +1,59 @@
+{
+  "doctype": "CRM Retailer",
+  "module": "Oat & Ember Bakes",
+  "fields": [
+    {
+      "fieldname": "retailer_name",
+      "fieldtype": "Data",
+      "label": "Retailer Name",
+      "reqd": 1
+    },
+    {
+      "fieldname": "contact_name",
+      "fieldtype": "Data",
+      "label": "Contact Name"
+    },
+    {
+      "fieldname": "email",
+      "fieldtype": "Data",
+      "label": "Email"
+    },
+    {
+      "fieldname": "phone",
+      "fieldtype": "Data",
+      "label": "Phone"
+    },
+    {
+      "fieldname": "location",
+      "fieldtype": "Data",
+      "label": "Location"
+    },
+    {
+      "fieldname": "status",
+      "fieldtype": "Select",
+      "label": "Status",
+      "options": "Prospect\nNegotiation\nApproved\nActive\nPaused",
+      "default": "Prospect"
+    },
+    {
+      "fieldname": "pipeline_stage",
+      "fieldtype": "Select",
+      "label": "Pipeline Stage",
+      "options": "New\nQualified\nProposal\nNegotiation\nClosed Won\nClosed Lost",
+      "default": "New"
+    },
+    {
+      "fieldname": "next_follow_up",
+      "fieldtype": "Date",
+      "label": "Next Follow-Up"
+    },
+    {
+      "fieldname": "owner",
+      "fieldtype": "Link",
+      "label": "Owner",
+      "options": "User"
+    }
+  ],
+  "issingle": true,
+  "quick_entry": 1
+}

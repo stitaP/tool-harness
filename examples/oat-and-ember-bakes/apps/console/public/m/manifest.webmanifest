@@ -1,0 +1,12 @@
+{
+  "name": "Oat & Ember Team",
+  "short_name": "C&C Team",
+  "description": "Team apps for Oat & Ember Bakes: sales, support, finance, procurement, delivery and transportation.",
+  "start_url": "/m/",
+  "scope": "/m/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#fbf7f1",
+  "theme_color": "#2a1d14",
+  "icons": [{ "src": "/m/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

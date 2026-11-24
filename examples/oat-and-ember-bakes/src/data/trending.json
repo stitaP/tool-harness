@@ -1,0 +1,13 @@
+{
+  "source_note": "Proposed from 2025–2026 industry trend reports (US, Canada, Europe). These are trend signals, not a worldwide sales ranking. The storefront shows only entries the owner has approved.",
+  "approval": "TODO_OWNER: set approved to true for each trend the shop should feature.",
+  "trends": [
+    { "id": "brookie", "name": "Brookies (brownie-cookie mash-ups)", "region": "North America", "rank": 1, "approved": false, "matches_sku": ["SKU-003"], "source": "https://tastewise.io/blog/cookie-food-trend" },
+    { "id": "dulce-de-leche", "name": "Dulce de leche cookies", "region": "Americas", "rank": 2, "approved": false, "matches_sku": ["SKU-005"], "source": "https://www.bakingbusiness.com/articles/67255-cookies-are-evolving-in-taste-and-texture" },
+    { "id": "berry", "name": "Berry and strawberry cookies", "region": "Global", "rank": 3, "approved": false, "matches_sku": ["SKU-006"], "source": "https://tastewise.io/blog/cookie-food-trend" },
+    { "id": "banana", "name": "Banana cookies", "region": "North America", "rank": 4, "approved": false, "matches_sku": [], "source": "https://www.bakingbusiness.com/articles/67255-cookies-are-evolving-in-taste-and-texture" },
+    { "id": "botanical", "name": "Botanical and floral cookies", "region": "Europe", "rank": 5, "approved": false, "matches_sku": [], "source": "https://www.innovamarketinsights.com/trends/global-cookies-market-trends" },
+    { "id": "savoury-sweet", "name": "Savoury-sweet cookies", "region": "Global", "rank": 6, "approved": false, "matches_sku": [], "source": "https://www.innovamarketinsights.com/trends/global-cookies-market-trends" },
+    { "id": "rich-chocolate", "name": "Rich chocolate cookies", "region": "Global", "rank": 7, "approved": false, "matches_sku": ["SKU-001", "SKU-002", "SKU-003"], "source": "https://www.barry-callebaut.com/en-US/trends-insights/top-cookie-trends" }
+  ]
+}
