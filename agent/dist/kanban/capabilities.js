@@ -14,7 +14,8 @@
  *  - harvest: when a card is done, the code files it built are recorded with their exports, summary and check, so the
  *    next card finds them, and the `capability` tool can call their exported functions by name (a new tool, no codegen).
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { dirname, extname, join, relative, resolve } from "node:path";
 import { exportsOf, keywords, tracked } from "./facts.js";
 const NOISE = new Set(["module", "modules", "function", "functions", "export", "exports", "import", "harness", "tool", "tools", "config",
@@ -23,14 +24,28 @@ const NOISE = new Set(["module", "modules", "function", "functions", "export", "
     "number", "object", "array", "return", "returns", "const", "async", "await", "new", "file", "files", "path", "name", "names",
     "input", "exist", "requir", "configur", "count", "total", "detail", "option", "result", "status", "process", "manag", "handl", "chang"]);
 /** Content words of a text: the board's keyword rules (stop words, plural/-ing/-ed folded) minus code noise. */
-export function capWords(text) {
+export function capWords(text, o = {}) {
     // the board's folding strips -s/-es but not a final -e ("geofences" → "geofenc", "geofence" stays): fold that too, so both meet
     // (the length rule is the board's, applied before the -e fold: "rule" → "rul" stays a word)
-    return [...new Set(keywords(text.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_./:-]+/g, " ")).filter((w) => !NOISE.has(w)).map((w) => w.replace(/e$/, "")))].filter((w) => !NOISE.has(w));
+    const spaced = text.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_./:-]+/g, " ");
+    const words = keywords(spaced).filter((w) => !NOISE.has(w)).map((w) => w.replace(/e$/, ""));
+    // short words the length rule drops but that name the thing exactly: acronyms in prose (UTR, OCR, UPI, QR, GST, EV), and
+    // in identifiers (a path or a name: utr-ocr/ocr.py, upiDirect) every short word that is not code filler
+    const short = (text.match(/\b[A-Z]{2,5}s?\b/g) ?? []).map((w) => w.replace(/s$/, "").toLowerCase());
+    if (o.short)
+        short.push(...(spaced.toLowerCase().match(/\b[a-z]{2,3}\b/g) ?? []));
+    return [...new Set([...words.filter((w) => !NOISE.has(w)), ...short.filter((w) => !SHORT_NOISE.has(w))])];
 }
+const SHORT_NOISE = new Set(["src", "lib", "app", "api", "mjs", "cjs", "js", "ts", "tsx", "py", "sh", "md", "json", "yml", "the", "and",
+    "for", "get", "set", "new", "old", "out", "run", "use", "add", "del", "put", "map", "key", "ids", "id", "at", "by", "to", "of", "in",
+    "on", "is", "it", "as", "or", "do", "go", "up", "no", "io", "ui", "db", "fs", "os", "cli", "bin", "cmd", "tmp", "dir", "env", "var",
+    "str", "num", "obj", "arr", "fn", "cb", "err", "msg", "res", "req", "ctx", "opt", "cfg", "dev", "mod", "pkg", "idx", "def", "val",
+    "all", "any", "one", "two", "raw", "max", "min", "sum", "has", "not", "can", "may", "a", "an", "be", "if", "we", "us", "per", "via",
+    "its", "but", "how", "why", "who", "our", "you", "are", "was", "own", "too", "see", "now", "off", "web", "dom", "css", "html", "url",
+    "todo", "note", "pack", "harn", "ok", "pr", "nd", "st", "rd", "th", "etc", "ie", "eg", "vs", "x", "y", "z", "mod", "doc", "docs"]);
 /** The words a capability is found by, by field (name 5, keywords 2, summary 1). */
 function fields(cap) {
-    return { name: new Set(capWords(`${cap.id} ${cap.name}`)), key: new Set(cap.keywords), sum: new Set(capWords(cap.summary)) };
+    return { name: new Set(capWords(`${cap.id} ${cap.name}`, { short: true })), key: new Set(cap.keywords), sum: new Set(capWords(cap.summary)) };
 }
 /**
  * How well a capability fits a card: each shared word counts by where it is (name 5, keywords 2, summary 1) times how rare
@@ -56,6 +71,9 @@ export function scoreCapability(cap, cardWords, idf = () => 1, core = new Set())
     // a passing word of the body ("operational", "dispatch")
     // … and a rare one: "daily" names a dozen tools, "geofence" one
     const enough = cap.kind === "store" ? (hits.length >= 3 || strong && (hits.length >= 2 || hits.some((w) => (core.size === 0 || core.has(w)) && f.name.has(w) && idf(w) >= 1.2))) : strong || hits.length >= 2;
+    // a tool from an example project is a copy to adapt: the project's own tools and the Tool Store win at the same fit
+    if (cap.id.startsWith("example"))
+        score *= 0.8;
     return { cap, score: enough ? Math.round(score * 10) / 10 : 0, hits, named: strong, nameScore: Math.round(nameScore * 100) / 100 };
 }
 /** Rarity weights of words over a set of capabilities: ln(1 + N / (1 + df)), scaled so a typical word is about 1. */
@@ -123,9 +141,13 @@ const CODE = /\.(ts|mts|js|mjs|py)$/;
 const SKIP = /(^|\/)(tests?|__tests__|node_modules|\.stitap|design|dist|build|e2e)\/|(^|\/)(test_[^/]+|[^/]+\.(test|spec)\.\w+|conftest\.py)$|\.d\.ts$/;
 /** The first sentence of a file's top comment (/** … *\/, //, # or a Python docstring). */
 export function summaryOf(src) {
-    const m = src.match(/^\s*\/\*\*?([\s\S]*?)\*\//) ?? src.match(/^\s*((?:\/\/[^\n]*\n)+)/) ?? src.match(/^\s*(?:#![^\n]*\n)?\s*(?:"""|''')([\s\S]*?)(?:"""|''')/) ?? src.match(/^\s*((?:#[^\n]*\n)+)/);
-    const text = (m?.[1] ?? "").replace(/^\s*(\*|\/\/|#)\s?/gm, " ").replace(/\s+/g, " ").trim();
+    const text = topComment(src);
     return (text.match(/^.*?[.!?](\s|$)/)?.[0] ?? text).slice(0, 240).trim();
+}
+/** A file's whole top comment as one line (what its author says it does). */
+export function topComment(src) {
+    const m = src.match(/^\s*\/\*\*?([\s\S]*?)\*\//) ?? src.match(/^\s*((?:\/\/[^\n]*\n)+)/) ?? src.match(/^\s*(?:#![^\n]*\n)?\s*(?:"""|''')([\s\S]*?)(?:"""|''')/) ?? src.match(/^\s*((?:#[^\n]*\n)+)/);
+    return (m?.[1] ?? "").replace(/^\s*(\*|\/\/|#)\s?/gm, " ").replace(/\s+/g, " ").trim();
 }
 /** One code file as a module capability (undefined for a file with nothing exported). */
 export function moduleCap(cwd, rel, extra = {}) {
@@ -145,7 +167,7 @@ export function moduleCap(cwd, rel, extra = {}) {
     const how = ext === ".py"
         ? `from ${rel.replace(/\.py$/, "").replace(/\//g, ".")} import ${exports.slice(0, 3).join(", ")}`
         : `import { ${exports.slice(0, 3).join(", ")} } from "<relative path to ${rel}>"  (or run it: use_tool({"name": "capability", "arguments": {"action": "call", "target": "${rel}", "fn": "${fn}", "args": [ … ]}}))`;
-    return { id: `module:${rel}`, kind: "module", name: rel.replace(/.*\//, "").replace(/\.\w+$/, ""), summary, keywords: capWords(`${rel} ${exports.join(" ")}`),
+    return { id: `module:${rel}`, kind: "module", name: rel.replace(/.*\//, "").replace(/\.\w+$/, ""), summary, keywords: [...new Set([...capWords(`${rel} ${exports.join(" ")}`, { short: true }), ...capWords(topComment(src).slice(0, 800))])].slice(0, 40),
         source: rel, exports, how, project: resolve(cwd), ...extra };
 }
 /** Code modules the project already has (git-tracked, not tests): reuse candidates for every card. */
@@ -159,6 +181,83 @@ export function projectModuleCaps(cwd, limit = 400) {
             out.push(c);
         if (out.length >= limit)
             break;
+    }
+    return out;
+}
+// ── example projects (finished projects the harness built, shipped as worked examples) ──
+/** The harness's own examples folder (<repo>/examples, next to agent/), plus any configured extra folders. */
+export function exampleRoots(extra = []) {
+    const own = fileURLToPath(new URL("../../../examples/", import.meta.url));
+    return [own, ...extra.map((p) => resolve(p.replace(/^~(?=\/)/, process.env.HOME ?? "~")))].filter((p, i, a) => existsSync(p) && a.indexOf(p) === i);
+}
+function walkCode(dir, base = dir, out = [], limit = 600) {
+    let names = [];
+    try {
+        names = readdirSync(dir);
+    }
+    catch {
+        return out;
+    }
+    for (const n of names.sort()) {
+        if (out.length >= limit)
+            break;
+        if (n.startsWith(".") || n === "node_modules" || n === "out" || n === "dist")
+            continue;
+        const p = join(dir, n);
+        const rel = relative(base, p);
+        let isDir = false;
+        try {
+            isDir = statSync(p).isDirectory();
+        }
+        catch {
+            continue;
+        }
+        if (isDir)
+            walkCode(p, base, out, limit);
+        else if (CODE.test(rel) && !SKIP.test(rel))
+            out.push(rel);
+    }
+    return out;
+}
+const EXAMPLE_CACHE = new Map();
+/**
+ * Every example project's modules and service packs as copy-from capabilities: a new project finds the tool a finished
+ * project already built and tested (Traccar positions, UPI QR, route plans, OCR …) and copies it instead of rebuilding.
+ * The example's own index adds what only it knows: the card that built a module and that card's check.
+ */
+export function exampleCaps(roots, here = "") {
+    const out = [];
+    for (const root of roots) {
+        let names = [];
+        try {
+            names = readdirSync(root).filter((n) => !n.startsWith(".") && statSync(join(root, n)).isDirectory());
+        }
+        catch {
+            continue;
+        }
+        for (const name of names) {
+            const dir = join(root, name);
+            if (here && resolve(here) === resolve(dir))
+                continue;
+            if (!EXAMPLE_CACHE.has(dir)) {
+                const known = new Map(loadIndex(projectIndexPath(dir)).caps.map((c) => [c.source, c]));
+                const list = [];
+                for (const rel of walkCode(dir)) {
+                    const c = moduleCap(dir, rel);
+                    if (!c)
+                        continue;
+                    const k = known.get(rel);
+                    list.push({ ...c, id: `example:${name}/${rel}`, project: dir, ...(k?.origin ? { origin: k.origin } : {}), ...(k?.test ? { test: k.test } : {}),
+                        keywords: [...new Set([...c.keywords, ...(k?.keywords ?? [])])],
+                        how: `copy ${join(dir, rel)} into this project (built and tested in example project ${name}${k?.origin?.card ? ` by ${k.origin.card}` : ""}; its check: ${k?.test ?? "see its tests/"}), then adapt names and settings` });
+                }
+                for (const p of packCaps(dir))
+                    list.push({ ...p, id: `example-pack:${name}/${p.source.replace(/.*\//, "")}`, project: dir,
+                        how: `copy the folder ${join(dir, p.source)} into ${p.source} of this project, then configure it (its README has versions, settings and the check); do not write a replacement` });
+                EXAMPLE_CACHE.set(dir, list);
+            }
+            out.push(...EXAMPLE_CACHE.get(dir));
+        }
     }
     return out;
 }
@@ -218,7 +317,7 @@ export function readyToolsBlock(matches) {
     if (!matches.length)
         return "";
     const lines = matches.map(({ cap, hits }) => {
-        const what = cap.kind === "store" ? "Tool Store tool" : cap.kind === "pack" ? "service pack" : cap.kind === "package" ? `adopted package${cap.license ? ` (${cap.license})` : ""}` : `module${cap.origin?.card ? ` built by ${cap.origin.card}` : ""}`;
+        const what = cap.id.startsWith("example") ? `from example project ${cap.id.replace(/^example(-pack)?:/, "").split("/")[0]}${cap.kind === "pack" ? " (service pack)" : ""}` : cap.kind === "store" ? "Tool Store tool" : cap.kind === "pack" ? "service pack" : cap.kind === "package" ? `adopted package${cap.license ? ` (${cap.license})` : ""}` : `module${cap.origin?.card ? ` built by ${cap.origin.card}` : ""}`;
         return `- ${cap.id} — ${what}: ${cap.summary || cap.name}${hits.length ? ` [matches: ${hits.slice(0, 4).join(", ")}]` : ""}\n  use: ${cap.how ?? cap.source}`;
     });
     return `READY TOOLS (found for this card — reuse them before writing new code):\n${lines.join("\n")}\n` +

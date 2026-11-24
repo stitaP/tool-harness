@@ -204,3 +204,27 @@ test("harvestDone backfills the index from cards already done", async () => {
     assert.deepEqual(idx.map((x) => [x.id, x.origin.card, x.origin.by]), [["module:src/upi.mjs", c.key, "backfill"]]);
   } finally { await t.close(); }
 });
+
+test("example projects: their modules and packs are copy-from ready tools, with the card and check that built them", () => {
+  const root = mkdtempSync(join(tmpdir(), "examples-"));
+  const ex = join(root, "bakery");
+  mkdirSync(join(ex, "src"), { recursive: true }); mkdirSync(join(ex, "services", "utr-ocr"), { recursive: true });
+  mkdirSync(join(ex, "harness", "packs", "fleet-traccar"), { recursive: true }); mkdirSync(join(ex, ".stitap")); mkdirSync(join(ex, "tests"));
+  writeFileSync(join(ex, "src", "notify.ts"), "/**\n * Order updates to customers on free channels first.\n *\n * - telegram FREE bot; email FREE.\n */\nexport function messageFor() {}\nexport class Notifier {}\n");
+  writeFileSync(join(ex, "services", "utr-ocr", "ocr.py"), '"""Read a UPI payment screenshot and pull out the UTR."""\ndef parse(lines):\n    return {}\n');
+  writeFileSync(join(ex, "tests", "notify.test.ts"), "export function helper() {}\n");
+  writeFileSync(join(ex, "harness", "packs", "fleet-traccar", "README.md"), "# Fleet Traccar pack\n\n## What this pack is for\n\nLive vehicle tracking.\n");
+  writeFileSync(join(ex, ".stitap", "capabilities.json"), JSON.stringify({ version: 1, caps: [{ id: "module:src/notify.ts", kind: "module", name: "notify", summary: "", keywords: [], source: "src/notify.ts", test: "node --test tests/notify.test.ts", origin: { card: "US0300", at: "2026-11-24" } }] }));
+  const all = caps.exampleCaps([root]);
+  assert.deepEqual(all.map((c) => c.id).sort(), ["example-pack:bakery/fleet-traccar", "example:bakery/services/utr-ocr/ocr.py", "example:bakery/src/notify.ts"]);
+  const n = all.find((c) => c.id.endsWith("notify.ts"));
+  assert.equal(n.test, "node --test tests/notify.test.ts"); assert.equal(n.origin.card, "US0300");
+  assert.match(n.how, /^copy .*bakery\/src\/notify\.ts into this project .*US0300/);
+  // words past the first sentence of the top comment count ("telegram"), and short acronyms do (UTR, OCR)
+  assert.equal(caps.matchCapabilities("Send order updates by Telegram", all, { title: "Customer messages" })[0].cap.id, "example:bakery/src/notify.ts");
+  assert.equal(caps.matchCapabilities("OCR reads the UTR", all, { title: "Payment screenshot" })[0].cap.id, "example:bakery/services/utr-ocr/ocr.py");
+  assert.match(caps.readyToolsBlock([{ cap: n, hits: ["telegram"] }]), /from example project bakery/);
+  // a project never gets itself back as an example
+  assert.equal(caps.exampleCaps([root], ex).length, 0);
+  assert.ok(caps.capWords("the UTR and the QR").includes("utr")); assert.ok(!caps.capWords("the and for").length);
+});

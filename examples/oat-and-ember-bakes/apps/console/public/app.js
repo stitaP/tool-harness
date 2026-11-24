@@ -445,7 +445,7 @@ VIEWS.fleet = {
     if ($("#flPlay")) $("#flPlay").onclick = () => {
       clearInterval(playTimer); const path = P.routes[0].path; let i = 0; const van = L.circleMarker(path[0], { radius: 11, color: "#fff", weight: 3, fillColor: "#1d4ed8", fillOpacity: 1 }).addTo(map);
       playTimer = setInterval(() => { i = Math.min(path.length - 1, i + Math.max(1, Math.floor(path.length / 300))); van.setLatLng(path[i]); const kmh = Math.round(24 + 10 * Math.sin(i / 25)), soc = Math.round(ST.fleet[0].socPct - 25 * (i / path.length));
-        const ti = $("#trackInfo"); if (!ti) { clearInterval(playTimer); return; } ti.textContent = `${P.routes[0].van} (simulated): ${(kmh / 1.852).toFixed(1)} knots from Traccar → ${kmh} km/h · battery ${soc}%`; if (i >= path.length - 1) clearInterval(playTimer); }, 60);
+        const ti = $("#trackInfo"); if (!ti) { clearInterval(playTimer); return; } ti.textContent = `${P.routes[0].van} (simulated): ${kmh} km/h · battery ${soc}%`; if (i >= path.length - 1) clearInterval(playTimer); }, 60);
     };
   },
 };

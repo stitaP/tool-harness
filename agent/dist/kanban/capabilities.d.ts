@@ -36,7 +36,9 @@ export interface Match {
     nameScore?: number;
 }
 /** Content words of a text: the board's keyword rules (stop words, plural/-ing/-ed folded) minus code noise. */
-export declare function capWords(text: string): string[];
+export declare function capWords(text: string, o?: {
+    short?: boolean;
+}): string[];
 /**
  * How well a capability fits a card: each shared word counts by where it is (name 5, keywords 2, summary 1) times how rare
  * it is among all capabilities (`idf`; "geofence" in one tool says more than "alert" in twenty). A match needs a word in
@@ -76,10 +78,20 @@ export declare function storeCaps(tools: readonly StoreToolLike[]): Capability[]
 export declare function packCaps(cwd: string): Capability[];
 /** The first sentence of a file's top comment (/** … *\/, //, # or a Python docstring). */
 export declare function summaryOf(src: string): string;
+/** A file's whole top comment as one line (what its author says it does). */
+export declare function topComment(src: string): string;
 /** One code file as a module capability (undefined for a file with nothing exported). */
 export declare function moduleCap(cwd: string, rel: string, extra?: Partial<Capability>): Capability | undefined;
 /** Code modules the project already has (git-tracked, not tests): reuse candidates for every card. */
 export declare function projectModuleCaps(cwd: string, limit?: number): Capability[];
+/** The harness's own examples folder (<repo>/examples, next to agent/), plus any configured extra folders. */
+export declare function exampleRoots(extra?: readonly string[]): string[];
+/**
+ * Every example project's modules and service packs as copy-from capabilities: a new project finds the tool a finished
+ * project already built and tested (Traccar positions, UPI QR, route plans, OCR …) and copies it instead of rebuilding.
+ * The example's own index adds what only it knows: the card that built a module and that card's check.
+ */
+export declare function exampleCaps(roots: readonly string[], here?: string): Capability[];
 export declare function loadIndex(path: string): CapIndex;
 /** Add or update capabilities (same id: newer facts win, use counts add up), written atomically and sorted. */
 export declare function saveIndex(path: string, add: readonly Capability[], o?: {

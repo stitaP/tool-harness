@@ -1,6 +1,6 @@
 /**
  * US0186: Traccar positions into the fleet module. Traccar's Position (openapi.yaml): deviceId, latitude and longitude
- * in decimal degrees, speed in knots, fixTime in ISO 8601. The company maps each Traccar device to a van id.
+ * in decimal degrees, speed in knots (converted to km/h here; everything after this shows km/h), fixTime in ISO 8601. The company maps each Traccar device to a van id.
  */
 import type { Fleet, EvVehicle } from "./evFleet.ts";
 
