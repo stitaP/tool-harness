@@ -1,0 +1,7 @@
+{
+  "note": "US0185: Traccar alert rules (notifications) for geofence events. They fire for every geofence linked to a van. Only Traccar's own web notifications: email, SMS or other channels are owner inputs and are not added.",
+  "alerts": [
+    { "type": "geofenceEnter", "always": true, "notificators": "web", "description": "van entered a geofence (factory, vendor pickup or delivery point)" },
+    { "type": "geofenceExit", "always": true, "notificators": "web", "description": "van left a geofence (factory, vendor pickup or delivery point)" }
+  ]
+}

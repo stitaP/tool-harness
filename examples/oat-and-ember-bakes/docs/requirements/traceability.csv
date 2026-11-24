@@ -1,0 +1,13 @@
+Requirement,Area,Requirement text,Maps to story or decision
+REQ-PM-01,Leads,Capture a lead from every channel the chatbot and marketing site use (web chat, walk-in, referral, social),US0157
+REQ-PM-02,Leads,Record lead source, initial interest, contact details and consent state,US0157
+REQ-PM-03,Leads,Qualify leads into the sales pipeline stages with an owner-decided scoring basis,US0157, TODO_OWNER scoring decision
+REQ-PM-04,Retailers,Register a retailer with legal entity, address, GSTIN and contact details,US0157
+REQ-PM-05,Retailers,Attach the retailer to the lead that produced it and to the products it may stock,US0157
+REQ-PM-06,Retailers,Track retailer onboarding status (prospect, onboarded, active, paused, inactive),US0157, TODO_OWNER onboarding decision
+REQ-PM-07,Distributors,Register a distributor with territory, contact details and credit terms,US0157, TODO_OWNER credit terms decision
+REQ-PM-08,Distributors,Track distributor fulfilment commitments and stock availability per product,US0157, TODO_OWNER credit terms decision
+REQ-PM-09,Follow-ups,Schedule and record follow-ups (call, WhatsApp, visit) against a lead or retailer,US0157, US0158
+REQ-PM-10,Follow-ups,Follow-ups are due-date driven and visible on the dashboard,US0157, US0158
+REQ-PM-11,Sales pipeline,Sales pipeline stages: lead -> qualified -> proposal -> order -> fulfilled (owner may reorder or rename),US0157, US0158
+REQ-PM-12,Sales pipeline,Every pipeline movement is logged with actor, timestamp and source (chatbot, owner, system),US0157, US0158

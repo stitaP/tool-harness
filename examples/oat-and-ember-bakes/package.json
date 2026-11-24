@@ -1,0 +1,29 @@
+{
+  "name": "cookie-company",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test --test-name-pattern",
+    "validate:chatbot-order-intake": "node --test tests/chatbot-order-intake.test.ts",
+    "shop:seed:check": "node --test tests/shop-seed.test.ts",
+    "bridge:medusa-erpnext:test": "node --test tests/bridge.test.ts",
+    "refund:intake:check": "node --test tests/refund-intake.test.ts"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@eslint/js": "^9.39.2",
+    "eslint": "^9.39.2",
+    "markdownlint-cli": "^0.50.0",
+    "markdownlint-cli2": "^0.24.2",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.46.0"
+  },
+  "dependencies": {
+    "paytmchecksum": "^1.5.1"
+  }
+}

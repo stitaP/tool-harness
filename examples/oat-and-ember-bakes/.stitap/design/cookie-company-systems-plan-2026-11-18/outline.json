@@ -1,0 +1,132 @@
+{
+ "overview": {
+  "title": "Cookie Company Systems Build",
+  "summary": "Build the connected software systems described in the Cookie Company Systems Plan for the cookie company, centered on ERPNext as the single business record, including marketing website, CRM, vendor onboarding and bidding, e-commerce, fleet tracking, EV route planning, harness packs, business pipeline, end-to-end order flow, and FSSAI compliance considerations. The build is for the software delivery team using the stitaP tool harness and Flint 40B model on open-source foundations.",
+  "stack": [
+   "Open-source foundations",
+   "ERPNext",
+   "India Compliance app",
+   "Payload CMS",
+   "Astro, Nuxt UI, or Next.js",
+   "Medusa v2",
+   "Razorpay payment plugin",
+   "Traccar server and Traccar Client app",
+   "VROOM route optimiser",
+   "OSRM roads",
+   "OpenStreetMap data for Andhra Pradesh and Telangana",
+   "Bridge services"
+  ],
+  "test_strategy": "How work is checked in this project: test runner, commands, simulators",
+  "epics": [
+   {
+    "id": "E1",
+    "title": "Foundational Business Backbone and Harness",
+    "goal": "Establish the central ERPNext business record, India Compliance setup, and shared harness foundation before building connected systems.",
+    "sections": [
+     0
+    ]
+   },
+   {
+    "id": "E2",
+    "title": "Marketing Website and Lead Capture",
+    "goal": "Build the marketing website through the existing site pipeline and Payload CMS with the chosen front-end pack.",
+    "sections": [
+     0
+    ]
+   },
+   {
+    "id": "E3",
+    "title": "CRM, Sales Pipeline, and Customer Records",
+    "goal": "Configure ERPNext CRM or Twenty for leads, retailers, distributors, follow-ups, and sales pipeline.",
+    "sections": [
+     0
+    ]
+   },
+   {
+    "id": "E4",
+    "title": "Vendor Onboarding and Bidding",
+    "goal": "Set up ERPNext supplier portal with Request for Quotation and Supplier Quotation for vendor onboarding and bidding.",
+    "sections": [
+     0
+    ]
+   },
+   {
+    "id": "E5",
+    "title": "E-Commerce, Payments, and Order Flow",
+    "goal": "Build Medusa v2 e-commerce with Razorpay payment plugin for UPI, cards, and net banking, and create ERPNext sales orders from paid orders.",
+    "sections": [
+     0
+    ]
+   },
+   {
+    "id": "E6",
+    "title": "Fleet Tracking and EV Route Planning",
+    "goal": "Implement Traccar fleet tracking and VROOM route optimiser on OSRM roads for EV route planning.",
+    "sections": [
+     0
+    ]
+   },
+   {
+    "id": "E7",
+    "title": "Integration Bridges and End-to-End Flow",
+    "goal": "Create bridge services connecting the systems and complete the end-to-end order flow.",
+    "sections": [
+     0
+    ]
+   }
+  ]
+ },
+ "notes": [
+  {
+   "index": 0,
+   "heading": "Cookie Company Systems Plan … Cookie Company Systems Plan › Sources",
+   "summary": "The Cookie Company Systems Plan calls for building seven connected software systems through the stitaP tool harness using the Flint 40B model on open-source foundations, centered on ERPNext as the single business record. The plan covers a marketing website, ERP backbone, CRM, vendor onboarding and bidding, e-commerce, fleet tracking, and EV route planning, with bridge services connecting them. It also includes harness packs/tools, a business pipeline, an end-to-end order flow, FSSAI compliance considerations, phased order of work, and six startup decisions.",
+   "goals": [
+    "Build every software piece the cookie company needs on open-source foundations using the stitaP tool harness and Flint 40B.",
+    "Create one central business system in ERPNext for products, recipes, stock, vendors, customers, orders, and money.",
+    "Connect marketing website, e-commerce, ERP, CRM, vendor, fleet tracking, and EV route planning into one order flow.",
+    "Support 400 packets a day of four cookie flavours through production planning, procurement, delivery, and tracking.",
+    "Avoid unsupported or misleading organic claims until FSSAI certification is in hand.",
+    "Run the system on an appropriate server with Docker and the harness over SSH while Flint stays on the Mac.",
+    "components\":[{\"name\":\"Marketing website\",\"purpose\":\"Show cookie range, flavours, ingredients, sourcing story, and where to buy using Payload CMS and a chosen front-end pack such as Astro, Nuxt UI, or Next.js.\"},{\"name\":\"Business backbone (ERP)\",\"purpose\":\"Use ERPNext with India Compliance app as single record for items, recipes, stock, vendors, customers, orders, and money.\"},{\"name\":\"CRM\",\"purpose\":\"Use ERPNext CRM or Twenty for leads, retailers, distributors, follow-ups, and sales pipeline.\"},{\"name\":\"Vendor onboarding and bidding\",\"purpose\":\"Use ERPNext supplier portal with Request for Quotation and Supplier Quotation for vendor registration, sealed quotes, comparison, award, and purchase order.\"},{\"name\":\"E-commerce\",\"purpose\":\"Use Medusa v2 with Razorpay payment plugin for online shop, UPI, cards, net banking, and sales order creation in ERPNext.\"},{\"name\":\"Fleet tracking\",\"purpose\":\"Use Traccar server and Traccar Client app for live map, trip history, geofences, and alerts.\"},{\"name\":\"EV route planning\",\"purpose\":\"Use VROOM route optimiser on OSRM roads for daily routes combining raw-material pickups and cookie deliveries.\"},{\"name\":\"Bridges\",\"purpose\":\"Provide small bridge services for order to sales order, purchase order to pickup job, delivery trip to route, and vehicle position to delivery status.\"},{\"name\":\"Harness business build company\",\"purpose\":\"Read company spec, make board, fill setup steps, push through tools, read back, check, report, and run end-to-end test.\"},{\"name\":\"FSSAI compliance check\",\"purpose\":\"Flag organic claims without certificate and handle FSSAI licence number requirements.\"},{\"name\":\"Phone consent tracking\",\"purpose\":\"Handle drivers phone tracking consent under India data protection law.\"},{\"name\":\"Six startup decisions\",\"purpose\":\"Decide where systems run, GPL use, vendor bidding method, trackers, payments, and brand name.\"}"
+   ],
+   "requirements": [
+    "Build the marketing website through the existing site pipeline and Payload CMS with a front-end pack Flint chooses, such as Astro, Nuxt UI, or Next.js.\"\"\"",
+    "Use ERPNext with the India Compliance app as the central business backbone for items, recipes, stock, vendors, customers, orders, and money.\"\"\"",
+    "Use ERPNext CRM or Twenty for leads, retailers, distributors, follow-ups, and sales pipeline.\"\"\"",
+    "Use ERPNext supplier portal with Request for Quotation and Supplier Quotation for vendor onboarding and bidding.\"\"\"",
+    "Use Medusa v2 with a Razorpay payment plugin for e-commerce with UPI, cards, and net banking, and create sales orders in ERPNext from paid orders.\"\"\"",
+    "Use Traccar server and Traccar Client app for fleet tracking with live map, trips, geofences, and alerts.\"\"\"",
+    "Use VROOM route optimiser on OSRM roads for EV route planning with OpenStreetMap data for Andhra Pradesh and Telangana.\"\"\"",
+    "Add harness packs: erp-erpnext, fleet-traccar, shop-medusa, routing-vroom-osrm, and bridges.\"\"\"",
+    "Add harness tools: erpnext, traccar, medusa, and route_plan with checked inputs.\"\"\"",
+    "Run a business pipeline like the site pipeline to build company setup steps and end-to-end test.\"\"\"",
+    "Ensure a test-mode web order is paid, appears in ERPNext, is added to next production plan, gets delivery trip and route, and assigned vehicle tracker reports delivery.\"\"\"",
+    "Keep real data Flint must not invent, including recipes, GSTIN, FSSAI licence number, organic certificate, vendor list, vehicles, drivers, retailers, distributors, and brand name.\"\"\"",
+    "Use website wording such as made with natural ingredients until organic certificates are in hand.\"\"\"",
+    "Flag any organic claim without a certificate on file.\"\"\"",
+    "Put FSSAI licence number on every product page.\"\"\"",
+    "Obtain written consent for driver phone tracking under India's data protection law.\"\"\"",
+    "Build phases 0 through 6 in order, starting with server, website, backbone, vendors, fleet, shop, and whole flow.\"\"\"",
+    "Run each phase with harness work, harness run with Flint, then fixes from harness report.\"\"\"",
+    "Phase 1 can start now; phases 2 to 6 need the server.\"\"\"",
+    "Use sealed quotes first before considering live reverse auction.\"\"\"",
+    "Build and test payments in Razorpay test mode before going live.\"\"\"",
+    "Recommend server in India with 16 GB RAM for ERPNext, Traccar, Medusa, CMS, and route planning.\"\"\""
+   ],
+   "constraints": [
+    "The Mac has no Docker, 30 GB free disk, and Flint uses about 10 of 16 GB RAM.\"\"\"",
+    "ERPNext, Traccar, Medusa, CMS, and route planning need roughly 8 to 16 GB RAM running all day.\"\"\"",
+    "Harness catalog so far takes only permissive licenses.\"\"\"",
+    "ERPNext is GPL-3.0.\"\"\"",
+    "Twenty CRM is AGPL-3.0.\"\"\"",
+    "Running ERPNext for own company carries no obligation to publish anything; matters only if distributing modified copies.\"\"\"",
+    "FSSAI is actively enforcing food claims in 2026.\"\"\"",
+    "Organic claims need"
+   ],
+   "technologies": [],
+   "unknowns": [],
+   "components": []
+  }
+ ]
+}

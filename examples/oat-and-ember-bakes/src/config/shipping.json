@@ -1,0 +1,10 @@
+{
+  "note": "US01518: free shipping on orders above INR 599; flat INR 60 shipping below the threshold. Owner-approved values from the spec (design-2026-11-18 source.md line 38).",
+  "shipping": {
+    "freeShippingAboveInr": 599,
+    "flatShippingFeeBelowInr": 60,
+    "currency": "INR",
+    "thresholdLabel": "Free shipping on orders above ₹599"
+  },
+  "TODO_OWNER": "Approved shipping threshold and currency (owner input on the ticket); values above are the spec-approved ones until the owner confirms."
+}

@@ -1,0 +1,11 @@
+node_modules/
+dist/
+media/out/
+data/console/
+media/tutorials/out/
+# runtime logs
+*.log
+logs/
+config/vroom/access.log
+# third-party repos cloned for design research (large; re-fetched by the design step)
+.stitap/design/*/prior-art/

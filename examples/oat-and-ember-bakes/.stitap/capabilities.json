@@ -1,0 +1,1311 @@
+{
+ "version": 1,
+ "caps": [
+  {
+   "id": "module:apps/shop/src/admin/seed.ts",
+   "kind": "module",
+   "name": "seed",
+   "summary": "US0172: the shop's product records, built only from the owner-approved catalog (src/catalog.ts).",
+   "keywords": [
+    "shop",
+    "admin",
+    "product"
+   ],
+   "source": "apps/shop/src/admin/seed.ts",
+   "exports": [
+    "SeedProduct",
+    "buildSeed",
+    "checkSeed"
+   ],
+   "how": "import { SeedProduct, buildSeed, checkSeed } from \"<relative path to apps/shop/src/admin/seed.ts>\"  (or: capability call apps/shop/src/admin/seed.ts buildSeed [args])",
+   "project": "/path/to/oat-and-ember-bakes",
+   "test": "npm run shop:seed:check",
+   "origin": {
+    "card": "US0172",
+    "by": "backfill",
+    "at": "2026-11-22T19:47:30.714Z"
+   },
+   "uses": 0
+  },
+  {
+   "id": "module:erpnext/vendor/sealed_quotes.py",
+   "kind": "module",
+   "name": "sealed_quotes",
+   "summary": "US0161: sealed vendor quotations for raw materials, ending in a purchase order (ERPNext side).",
+   "keywords": [
+    "erpnext",
+    "vendor",
+    "seal",
+    "quot",
+    "supplier",
+    "quotation",
+    "request",
+    "purchas",
+    "order",
+    "stor"
+   ],
+   "source": "erpnext/vendor/sealed_quotes.py",
+   "exports": [
+    "SupplierQuotation",
+    "QuotationRequest",
+    "purchase_order",
+    "Store"
+   ],
+   "how": "from erpnext.vendor.sealed_quotes import SupplierQuotation, QuotationRequest, purchase_order",
+   "project": "/path/to/oat-and-ember-bakes",
+   "test": "python3 -m pytest tests/erpnext/e3_vendor_quotation_test.py -q --tb=short -ra",
+   "origin": {
+    "card": "US0161",
+    "by": "backfill",
+    "at": "2026-11-22T19:47:30.711Z"
+   },
+   "uses": 0
+  },
+  {
+   "id": "module:harness/dashboards/crm.ts",
+   "kind": "module",
+   "name": "crm",
+   "summary": "US0195: CRM and sales pipeline dashboard — leads, retailers, distributors, follow-ups and the pipeline, using the stages of the ERPNext CRM forms (erpnext/crm/*.json, US0157).",
+   "keywords": [
+    "dashboard",
+    "stag",
+    "record",
+    "lead",
+    "chatbot"
+   ],
+   "source": "harness/dashboards/crm.ts",
+   "exports": [
+    "Stage",
+    "CrmRecord",
+    "CrmDashboard",
+    "leadsFromChatbot",
+    "crmDashboard"
+   ],
+   "how": "import { Stage, CrmRecord, CrmDashboard } from \"<relative path to harness/dashboards/crm.ts>\"  (or: capability call harness/dashboards/crm.ts leadsFromChatbot [args])",
+   "project": "/path/to/oat-and-ember-bakes",
+   "test": "npm test -- crmDashboard",
+   "origin": {
+    "card": "US0195",
+    "by": "backfill",
+    "at": "2026-11-22T19:47:30.719Z"
+   },
+   "uses": 0
+  },
+  {
+   "id": "module:harness/dashboards/render.ts",
+   "kind": "module",
+   "name": "render",
+   "summary": "Dashboards as one static HTML page (no UI framework yet): trending demand, CRM pipeline and chatbot workflow counts.",
+   "keywords": [
+    "dashboard",
+    "render"
+   ],
+   "source": "harness/dashboards/render.ts",
+   "exports": [
+    "renderDashboards"
+   ],
+   "how": "import { renderDashboards } from \"<relative path to harness/dashboards/render.ts>\"  (or: capability call harness/dashboards/render.ts renderDashboards [args])",
+   "project": "/path/to/oat-and-ember-bakes",
+   "test": "npm test -- trendingDashboard",
+   "origin": {
+    "card": "US0193",
+    "by": "backfill",
+    "at": "2026-11-22T19:47:30.718Z"
+   },
+   "uses": 0
+  },
+  {
+   "id": "module:harness/dashboards/trending.ts",
+   "kind": "module",
+   "name": "trending",
+   "summary": "US0193: trending cookies dashboard — which of the shop's cookies are in demand, from chatbot captures and paid orders, next to the worldwide trends the owner approved (src/data/trending.json, US01519).",
+   "keywords": [
+    "dashboard",
+    "trend",
+    "rank",
+    "sourc",
+    "demand"
+   ],
+   "source": "harness/dashboards/trending.ts",
+   "exports": [
+    "RankingSource",
+    "DemandRow",
+    "rankDemand",
+    "TrendingDashboard",
+    "trendingDashboard"
+   ],
+   "how": "import { RankingSource, DemandRow, rankDemand } from \"<relative path to harness/dashboards/trending.ts>\"  (or: capability call harness/dashboards/trending.ts rankDemand [args])",
+   "project": "/path/to/oat-and-ember-bakes",
+   "test": "npm test -- trendingDashboard",
+   "origin": {
+    "card": "US0193",
+    "by": "backfill",
+    "at": "2026-11-22T19:47:30.718Z"
+   },
+   "uses": 0
+  },
+  {
+   "id": "module:harness/tools/bridges/check_config.py",
+   "kind": "module",
+   "name": "check_config",
+   "summary": "US0155: Bridge services config harness pack readiness check.",
+   "keywords": [
+    "bridg",
+    "project",
+    "root",
+    "pack",
+    "readm",
+    "load",
+    "four",
+    "endpoint",
+    "present",
+    "main"
+   ],
+   "source": "harness/tools/bridges/check_config.py",
+   "exports": [
+    "PROJECT_ROOT",
+    "PACK_DIR",
+    "CONFIG_PATH",
+    "README_PATH",
+    "check_files_exist",
+    "check_config_loads",
+    "check_four_bridges",
+    "check_endpoints_configured",
+    "check_required_endpoints_present",
+    "main"
+   ],
+   "how": "from harness.tools.bridges.check_config import PROJECT_ROOT, PACK_DIR, CONFIG_PATH",
+   "project": "/path/to/oat-and-ember-bakes",
+   "test": "python3 harness/tools/bridges/check_config.py",
+   "origin": {
+    "card": "US0155",
+    "by": "backfill",
+    "at": "2026-11-22T19:47:30.700Z"
+   },
+   "uses": 0
+  },
+  {
+   "id": "module:harness/tools/erpnext/check_site.py",
+   "kind": "module",
+   "name": "check_site",
+   "summary": "ERPNext India site readiness check for the erp-erpnext harness pack.",
+   "keywords": [
+    "erpnext",
+    "sit",
+    "pack",
+    "root",
+    "compos",
+    "readm",
+    "next",
+    "imag",
+    "india",
+    "complianc",
+    "version",
+    "prefix",
+    "read",
+    "docker",
+    "match"
+   ],
+   "source": "harness/tools/erpnext/check_site.py",
+   "exports": [
+    "PACK_ROOT",
+    "COMPOSE_PATH",
+    "README_PATH",
+    "ERP_NEXT_IMAGE",
+    "INDIA_COMPLIANCE_VERSION",
+    "ERP_NEXT_VERSION",
+    "INDIA_COMPLIANCE_VERSION_PREFIX",
+    "read_file",
+    "check_docker_compose",
+    "check_india_compliance",
+    "check_version_match",
+    "check_owner_inputs"
+   ],
+   "how": "from harness.tools.erpnext.check_site import PACK_ROOT, COMPOSE_PATH, README_PATH",
+   "project": "/path/to/oat-and-ember-bakes",
+   "test": "python3 harness/tools/erpnext/check_site.py",
+   "origin": {
+    "card": "US0151",
+    "by": "backfill",
+    "at": "2026-11-22T19:47:30.696Z"
+   },
+   "uses": 0
+  },
+  {
+   "id": "module:harness/tools/harness-business-build/run_build.py",
+   "kind": "module",
+   "name": "run_build",
+   "summary": "US0156: Harness business build command.",
+   "keywords": [
+    "busines",
+    "pack",
+    "root",
+    "company",
+    "board",
+    "json",
+    "self",
+    "diagnosi",
+    "flint",
+    "runner",
+    "fill",
+    "hook",
+    "push",
+    "readback",
+    "prep",
+    "order",
+    "main"
+   ],
+   "source": "harness/tools/harness-business-build/run_build.py",
+   "exports": [
+    "PACK_ROOT",
+    "BUSINESS_BUILD_DIR",
+    "COMPANY_MD",
+    "BOARD_JSON",
+    "SELF_DIAGNOSIS",
+    "FLINT_RUNNER",
+    "FILL_HOOKS",
+    "TOOL_PUSH_READBACK",
+    "E2E_TEST_PREP",
+    "E2E_TEST_ORDER_FLOW",
+    "check_file",
+    "main"
+   ],
+   "how": "from harness.tools.harness-business-build.run_build import PACK_ROOT, BUSINESS_BUILD_DIR, COMPANY_MD",
+   "project": "/path/to/oat-and-ember-bakes",
+   "test": "python3 harness/tools/harness-business-build/run_build.py --check",
+   "origin": {
+    "card": "US0156",
+    "by": "backfill",
+    "at": "2026-11-22T19:47:30.700Z"
+   },
+   "uses": 0
+  },
+  {
+   "id": "module:harness/tools/llm-chatbot/workflow.ts",
+   "kind": "module",
+   "name": "workflow",
+   "summary": "US0191 / US0192: the chatbot's tool calls start the matching business workflows.",
+   "keywords": [
+    "chatbot",
+    "call",
+    "captur",
+    "order",
+    "event"
+   ],
+   "source": "harness/tools/llm-chatbot/workflow.ts",
+   "exports": [
+    "ToolCall",
+    "CapturedOrder",
+    "WorkflowEvent",
+    "ChatbotWorkflow"
+   ],
+   "how": "import { ToolCall, CapturedOrder, WorkflowEvent } from \"<relative path to harness/tools/llm-chatbot/workflow.ts>\"  (or: capability call harness/tools/llm-chatbot/workflow.ts ToolCall [args])",
+   "project": "/path/to/oat-and-ember-bakes",
+   "test": "npm test -- chatbotRefund",
+   "origin": {
+    "card": "US0192",
+    "by": "backfill",
+    "at": "2026-11-22T19:47:30.718Z"
+   },
+   "uses": 0
+  },
+  {
+   "id": "module:harness/tools/medusa/check_store.py",
+   "kind": "module",
+   "name": "check_store",
+   "summary": "US0153: Medusa v2 shop harness pack readiness check.",
+   "keywords": [
+    "medusa",
+    "stor",
+    "project",
+    "root",
+    "pack",
+    "compos",
+    "readm",
+    "pinn",
+    "razorpay",
+    "mod",
+    "main"
+   ],
+   "source": "harness/tools/medusa/check_store.py",
+   "exports": [
+    "PROJECT_ROOT",
+    "PACK_DIR",
+    "COMPOSE_PATH",
+    "README_PATH",
+    "check_medusa_pinned",
+    "check_razorpay_test_mode",
+    "check_files_exist",
+    "main"
+   ],
+   "how": "from harness.tools.medusa.check_store import PROJECT_ROOT, PACK_DIR, COMPOSE_PATH",
+   "project": "/path/to/oat-and-ember-bakes",
+   "test": "python3 harness/tools/medusa/check_store.py",
+   "origin": {
+    "card": "US0153",
+    "by": "backfill",
+    "at": "2026-11-22T19:47:30.697Z"
+   },
+   "uses": 0
+  },
+  {
+   "id": "module:harness/tools/route_plan/check_osrm.py",
+   "kind": "module",
+   "name": "check_osrm",
+   "summary": "OSRM + VROOM routing harness check for the routing-vroom-osrm harness pack (US0154).",
+   "keywords": [
+    "rout",
+    "plan",
+    "osrm",
+    "pack",
+    "root",
+    "compos",
+    "readm",
+    "imag",
+    "version",
+    "vroom",
+    "host",
+    "port",
+    "read",
+    "docker"
+   ],
+   "source": "harness/tools/route_plan/check_osrm.py",
+   "exports": [
+    "PACK_ROOT",
+    "COMPOSE_PATH",
+    "README_PATH",
+    "OSRM_IMAGE",
+    "OSRM_VERSION",
+    "VROOM_IMAGE",
+    "VROOM_VERSION",
+    "OSRM_HOST",
+    "OSRM_PORT",
+    "read_file",
+    "check_docker_compose",
+    "check_readme"
+   ],
+   "how": "from harness.tools.route_plan.check_osrm import PACK_ROOT, COMPOSE_PATH, README_PATH",
+   "project": "/path/to/oat-and-ember-bakes",
+   "test": "python3 harness/tools/route_plan/check_osrm.py",
+   "origin": {
+    "card": "US0154",
+    "by": "backfill",
+    "at": "2026-11-22T19:47:30.698Z"
+   },
+   "uses": 0
+  },
+  {
+   "id": "module:harness/tools/traccar/check_server.py",
+   "kind": "module",
+   "name": "check_server",
+   "summary": "Traccar fleet tracking server health check for the fleet-traccar harness pack (US0152).",
+   "keywords": [
+    "traccar",
+    "server",
+    "pack",
+    "root",
+    "compos",
+    "readm",
+    "imag",
+    "version",
+    "memory",
+    "recommend",
+    "flutter",
+    "read",
+    "docker"
+   ],
+   "source": "harness/tools/traccar/check_server.py",
+   "exports": [
+    "PACK_ROOT",
+    "COMPOSE_PATH",
+    "README_PATH",
+    "TRACCAR_IMAGE",
+    "TRACCAR_VERSION",
+    "MIN_MEMORY_MB",
+    "RECOMMENDED_MEMORY_MB",
+    "FLUTTER_PUB_GET",
+    "FLUTTER_RUN",
+    "read_file",
+    "check_docker_compose",
+    "check_readme"
+   ],
+   "how": "from harness.tools.traccar.check_server import PACK_ROOT, COMPOSE_PATH, README_PATH",
+   "project": "/path/to/oat-and-ember-bakes",
+   "test": "python3 harness/tools/traccar/check_server.py",
+   "origin": {
+    "card": "US0152",
+    "by": "backfill",
+    "at": "2026-11-22T19:47:30.697Z"
+   },
+   "uses": 0
+  },
+  {
+   "id": "module:packages/chatbot/src/schemas/order-intake.ts",
+   "kind": "module",
+   "name": "order-intake",
+   "summary": "US0171: what the chatbot must capture for an order, and the boundary of what it may do.",
+   "keywords": [
+    "packag",
+    "chatbot",
+    "schema",
+    "order",
+    "intak",
+    "forbidden",
+    "validat"
+   ],
+   "source": "packages/chatbot/src/schemas/order-intake.ts",
+   "exports": [
+    "OrderIntake",
+    "CHATBOT_TOOLS",
+    "FORBIDDEN_FIELDS",
+    "validateOrderIntake"
+   ],
+   "how": "import { OrderIntake, CHATBOT_TOOLS, FORBIDDEN_FIELDS } from \"<relative path to packages/chatbot/src/schemas/order-intake.ts>\"  (or: capability call packages/chatbot/src/schemas/order-intake.ts validateOrderIntake [args])",
+   "project": "/path/to/oat-and-ember-bakes",
+   "test": "npm run validate:chatbot-order-intake",
+   "origin": {
+    "card": "US0171",
+    "by": "backfill",
+    "at": "2026-11-22T19:47:30.712Z"
+   },
+   "uses": 0
+  },
+  {
+   "id": "module:scripts/check_feature_rigor.py",
+   "kind": "module",
+   "name": "check_feature_rigor",
+   "summary": "US0159: No-feature-regression guardrails.",
+   "keywords": [
+    "script",
+    "featur",
+    "rigor",
+    "pack",
+    "root",
+    "quality",
+    "standard",
+    "sourc",
+    "area",
+    "load",
+    "collect",
+    "failur",
+    "main"
+   ],
+   "source": "scripts/check_feature_rigor.py",
+   "exports": [
+    "PACK_ROOT",
+    "QUALITY_STANDARDS",
+    "SOURCE_SPEC",
+    "FEATURE_AREAS",
+    "REQUIRED_STANDARDS",
+    "check_file",
+    "load_standards",
+    "load_source",
+    "collect_failures",
+    "main"
+   ],
+   "how": "from scripts.check_feature_rigor import PACK_ROOT, QUALITY_STANDARDS, SOURCE_SPEC",
+   "project": "/path/to/oat-and-ember-bakes",
+   "test": "python scripts/check_feature_rigor.py",
+   "origin": {
+    "card": "US0159",
+    "by": "backfill",
+    "at": "2026-11-22T19:47:30.701Z"
+   },
+   "uses": 0
+  },
+  {
+   "id": "module:services/bridges/medusa-to-erpnext.ts",
+   "kind": "module",
+   "name": "medusa-to-erpnext",
+   "summary": "US0174: a paid shop order becomes an ERPNext Sales Order, so production planning can start.",
+   "keywords": [
+    "servic",
+    "bridg",
+    "medusa",
+    "erpnext",
+    "shop",
+    "order",
+    "mapp"
+   ],
+   "source": "services/bridges/medusa-to-erpnext.ts",
+   "exports": [
+    "ShopOrder",
+    "Mapping",
+    "SalesOrder",
+    "Bridge"
+   ],
+   "how": "import { ShopOrder, Mapping, SalesOrder } from \"<relative path to services/bridges/medusa-to-erpnext.ts>\"  (or: capability call services/bridges/medusa-to-erpnext.ts ShopOrder [args])",
+   "project": "/path/to/oat-and-ember-bakes",
+   "test": "npm run bridge:medusa-erpnext:test",
+   "origin": {
+    "card": "US0174",
+    "by": "backfill",
+    "at": "2026-11-22T19:47:30.714Z"
+   },
+   "uses": 0
+  },
+  {
+   "id": "module:services/orders/src/refund-intake.ts",
+   "kind": "module",
+   "name": "refund-intake",
+   "summary": "US0175: refunds the chatbot captures wait for a person's approval before any money goes back.",
+   "keywords": [
+    "servic",
+    "order",
+    "refund",
+    "intak",
+    "statu",
+    "request",
+    "paid",
+    "info",
+    "desk"
+   ],
+   "source": "services/orders/src/refund-intake.ts",
+   "exports": [
+    "RefundStatus",
+    "RefundRequest",
+    "PaidOrderInfo",
+    "RefundDesk"
+   ],
+   "how": "import { RefundStatus, RefundRequest, PaidOrderInfo } from \"<relative path to services/orders/src/refund-intake.ts>\"  (or: capability call services/orders/src/refund-intake.ts RefundStatus [args])",
+   "project": "/path/to/oat-and-ember-bakes",
+   "test": "npm run refund:intake:check",
+   "origin": {
+    "card": "US0175",
+    "by": "backfill",
+    "at": "2026-11-22T19:47:30.715Z"
+   },
+   "uses": 0
+  },
+  {
+   "id": "module:src/brand.ts",
+   "kind": "module",
+   "name": "brand",
+   "summary": "Owner-approved brand identity for Oat & Ember Bakes.",
+   "keywords": [
+    "brand"
+   ],
+   "source": "src/brand.ts",
+   "exports": [
+    "BRAND_NAME"
+   ],
+   "how": "import { BRAND_NAME } from \"<relative path to src/brand.ts>\"  (or: capability call src/brand.ts BRAND_NAME [args])",
+   "project": "/path/to/oat-and-ember-bakes",
+   "test": "npx tsc --noEmit && npx eslint src/brand.ts src/legal.ts",
+   "origin": {
+    "card": "US0141",
+    "by": "backfill",
+    "at": "2026-11-22T19:47:30.673Z"
+   },
+   "uses": 0
+  },
+  {
+   "id": "module:src/catalog.ts",
+   "kind": "module",
+   "name": "catalog",
+   "summary": "Owner-approved product catalog for Oat & Ember Bakes.",
+   "keywords": [
+    "catalog",
+    "rat",
+    "dietary",
+    "ragi",
+    "chocolat",
+    "cooki",
+    "mini",
+    "chocochip",
+    "delight",
+    "chocoflow",
+    "crunchy",
+    "milk",
+    "mango",
+    "butterscotch",
+    "strawberry",
+    "approv",
+    "shelf"
+   ],
+   "source": "src/catalog.ts",
+   "exports": [
+    "CATALOG_GST_RATE",
+    "CatalogDietary",
+    "CatalogSku",
+    "RAGI_CHOCOLATE_COOKIES",
+    "MINI_CHOCOCHIP_COOKIES",
+    "DELIGHT_CHOCOFLOW_COOKIES",
+    "CRUNCHY_MILK_COOKIE_MANGO",
+    "CRUNCHY_MILK_COOKIE_BUTTERSCOTCH",
+    "STRAWBERRY_COOKIES",
+    "APPROVED_SKUS",
+    "APPROVED_MRPS_INR",
+    "APPROVED_SHELF_LIVES_DAYS"
+   ],
+   "how": "import { CATALOG_GST_RATE, CatalogDietary, CatalogSku } from \"<relative path to src/catalog.ts>\"  (or: capability call src/catalog.ts CATALOG_GST_RATE [args])",
+   "project": "/path/to/oat-and-ember-bakes",
+   "test": "npx tsc --noEmit",
+   "origin": {
+    "card": "US0143",
+    "by": "backfill",
+    "at": "2026-11-22T19:47:30.688Z"
+   },
+   "uses": 0
+  },
+  {
+   "id": "module:src/legal.ts",
+   "kind": "module",
+   "name": "legal",
+   "summary": "Owner-approved legal entity identity for Oat & Ember Bakes.",
+   "keywords": [
+    "legal",
+    "entity"
+   ],
+   "source": "src/legal.ts",
+   "exports": [
+    "LEGAL_ENTITY_NAME"
+   ],
+   "how": "import { LEGAL_ENTITY_NAME } from \"<relative path to src/legal.ts>\"  (or: capability call src/legal.ts LEGAL_ENTITY_NAME [args])",
+   "project": "/path/to/oat-and-ember-bakes",
+   "test": "npx tsc --noEmit && npx eslint src/brand.ts src/legal.ts",
+   "origin": {
+    "card": "US0141",
+    "by": "backfill",
+    "at": "2026-11-22T19:47:30.673Z"
+   },
+   "uses": 0
+  },
+  {
+   "id": "module:src/legalPlaceholder.ts",
+   "kind": "module",
+   "name": "legalPlaceholder",
+   "summary": "Legal placeholder status for Oat & Ember Bakes.",
+   "keywords": [
+    "legal",
+    "placeholder",
+    "statu",
+    "gstin",
+    "fssai",
+    "licenc",
+    "organic",
+    "certificat",
+    "email",
+    "phon",
+    "display",
+    "pend",
+    "confirm"
+   ],
+   "source": "src/legalPlaceholder.ts",
+   "exports": [
+    "LegalStatus",
+    "GSTIN_PLACEHOLDER",
+    "GSTIN_STATUS",
+    "FSSAI_LICENCE_PLACEHOLDER",
+    "FSSAI_LICENCE_STATUS",
+    "ORGANIC_CERTIFICATE_STATUS",
+    "SUPPORT_EMAIL",
+    "SUPPORT_PHONE",
+    "GSTIN_PLACEHOLDER_DISPLAY",
+    "FSSAI_LICENCE_PLACEHOLDER_DISPLAY",
+    "isPendingLegalStatus",
+    "isConfirmedLegalStatus"
+   ],
+   "how": "import { LegalStatus, GSTIN_PLACEHOLDER, GSTIN_STATUS } from \"<relative path to src/legalPlaceholder.ts>\"  (or: capability call src/legalPlaceholder.ts isPendingLegalStatus [args])",
+   "project": "/path/to/oat-and-ember-bakes",
+   "test": "npx tsc --noEmit",
+   "origin": {
+    "card": "US0142",
+    "by": "backfill",
+    "at": "2026-11-22T19:47:30.686Z"
+   },
+   "uses": 0
+  },
+  {
+   "id": "module:src/lib/cookieNames.ts",
+   "kind": "module",
+   "name": "cookieNames",
+   "summary": "US01513: the earlier cookie naming is used only as replaced by the new catalog.",
+   "keywords": [
+    "cooki",
+    "replac",
+    "lookup",
+    "customer"
+   ],
+   "source": "src/lib/cookieNames.ts",
+   "exports": [
+    "REPLACED_COOKIE_NAMES",
+    "NameLookup",
+    "lookupCookieName",
+    "customerFacingName",
+    "replacedNamesIn"
+   ],
+   "how": "import { REPLACED_COOKIE_NAMES, NameLookup, lookupCookieName } from \"<relative path to src/lib/cookieNames.ts>\"  (or: capability call src/lib/cookieNames.ts lookupCookieName [args])",
+   "project": "/path/to/oat-and-ember-bakes",
+   "test": "npm test -- cookieNames",
+   "origin": {
+    "card": "US01513",
+    "by": "backfill",
+    "at": "2026-11-22T19:47:30.702Z"
+   },
+   "uses": 0
+  },
+  {
+   "id": "module:src/lib/search.ts",
+   "kind": "module",
+   "name": "search",
+   "summary": "US01520: special searches, including millet cookies.",
+   "keywords": [
+    "search",
+    "index",
+    "millet"
+   ],
+   "source": "src/lib/search.ts",
+   "exports": [
+    "SearchDoc",
+    "SearchOptions",
+    "buildIndex",
+    "search",
+    "MilletResult",
+    "milletSearch"
+   ],
+   "how": "import { SearchDoc, SearchOptions, buildIndex } from \"<relative path to src/lib/search.ts>\"  (or: capability call src/lib/search.ts buildIndex [args])",
+   "project": "/path/to/oat-and-ember-bakes",
+   "test": "npm test -- search",
+   "origin": {
+    "card": "US01520",
+    "by": "backfill",
+    "at": "2026-11-22T19:47:30.703Z"
+   },
+   "uses": 0
+  },
+  {
+   "id": "module:src/modules/auction.ts",
+   "kind": "module",
+   "name": "auction",
+   "summary": "US01521: live reverse auction for raw materials (\"stock-exchange-style bidding: live bids, not only sealed quotations\").",
+   "keywords": [
+    "modul",
+    "auction",
+    "stat",
+    "event",
+    "revers"
+   ],
+   "source": "src/modules/auction.ts",
+   "exports": [
+    "AuctionRules",
+    "DEFAULT_RULES",
+    "AuctionState",
+    "Bid",
+    "AuctionEvent",
+    "auctionModule",
+    "ReverseAuction"
+   ],
+   "how": "import { AuctionRules, DEFAULT_RULES, AuctionState } from \"<relative path to src/modules/auction.ts>\"  (or: capability call src/modules/auction.ts auctionModule [args])",
+   "project": "/path/to/oat-and-ember-bakes",
+   "test": "npm test -- auction",
+   "origin": {
+    "card": "US01521",
+    "by": "backfill",
+    "at": "2026-11-22T19:47:30.704Z"
+   },
+   "uses": 0
+  },
+  {
+   "id": "module:src/modules/checkout.ts",
+   "kind": "module",
+   "name": "checkout",
+   "summary": "US01518: checkout shipping rules for Oat & Ember Bakes.",
+   "keywords": [
+    "modul",
+    "checkout",
+    "shipp",
+    "rul",
+    "fre"
+   ],
+   "source": "src/modules/checkout.ts",
+   "exports": [
+    "ShippingRule",
+    "shippingRule",
+    "shippingFeeFor",
+    "isFreeShipping"
+   ],
+   "how": "import { ShippingRule, shippingRule, shippingFeeFor } from \"<relative path to src/modules/checkout.ts>\"  (or: capability call src/modules/checkout.ts shippingRule [args])",
+   "project": "/path/to/oat-and-ember-bakes",
+   "test": "npm test -- checkout",
+   "origin": {
+    "card": "US01518",
+    "by": "backfill",
+    "at": "2026-11-22T19:47:30.702Z"
+   },
+   "uses": 0
+  },
+  {
+   "id": "module:src/modules/dayPlan.ts",
+   "kind": "module",
+   "name": "dayPlan",
+   "summary": "US0184: one daily route per EV that combines raw-material pickups and cookie deliveries, within each van's battery range and load.",
+   "keywords": [
+    "modul",
+    "plan",
+    "vehicl",
+    "problem",
+    "solution",
+    "vroom",
+    "validat",
+    "offlin"
+   ],
+   "source": "src/modules/dayPlan.ts",
+   "exports": [
+    "DayVehicle",
+    "DayJob",
+    "DayProblem",
+    "DaySolution",
+    "vroomInput",
+    "validateDay",
+    "planDayOffline"
+   ],
+   "how": "import { DayVehicle, DayJob, DayProblem } from \"<relative path to src/modules/dayPlan.ts>\"  (or run it: use_tool({\"name\": \"capability\", \"arguments\": {\"action\": \"call\", \"target\": \"src/modules/dayPlan.ts\", \"fn\": \"vroomInput\", \"args\": [ … ]}}))",
+   "project": "/path/to/oat-and-ember-bakes",
+   "test": "pytest routing/test_plan_day.py -q",
+   "origin": {
+    "card": "US0184",
+    "by": "user",
+    "at": "2026-11-22T22:02:39.704Z"
+   },
+   "uses": 0
+  },
+  {
+   "id": "module:src/modules/evFleet.ts",
+   "kind": "module",
+   "name": "evFleet",
+   "summary": "US01524: the company's EV fleet (\"transportation arranged through the company's EV fleet\").",
+   "keywords": [
+    "modul",
+    "fleet",
+    "vehicl",
+    "charger",
+    "rang"
+   ],
+   "source": "src/modules/evFleet.ts",
+   "exports": [
+    "LatLng",
+    "EvVehicle",
+    "Charger",
+    "fleetModule",
+    "rangeKm",
+    "Fleet"
+   ],
+   "how": "import { LatLng, EvVehicle, Charger } from \"<relative path to src/modules/evFleet.ts>\"  (or: capability call src/modules/evFleet.ts fleetModule [args])",
+   "project": "/path/to/oat-and-ember-bakes",
+   "test": "npm test -- evFleet",
+   "origin": {
+    "card": "US01524",
+    "by": "backfill",
+    "at": "2026-11-22T19:47:30.706Z"
+   },
+   "uses": 0
+  },
+  {
+   "id": "module:src/modules/fleetPickup.ts",
+   "kind": "module",
+   "name": "fleetPickup",
+   "summary": "US01523: scheduled pickup of supplies, or the vendor's own transportation (spec: \"Vendor onboarding and bidding\").",
+   "keywords": [
+    "modul",
+    "fleet",
+    "pickup",
+    "mod",
+    "statu",
+    "window",
+    "request",
+    "schedul",
+    "validat",
+    "book"
+   ],
+   "source": "src/modules/fleetPickup.ts",
+   "exports": [
+    "OWNER_INPUTS",
+    "PickupMode",
+    "PickupStatus",
+    "PickupWindow",
+    "PickupRequest",
+    "ScheduledPickup",
+    "validatePickup",
+    "PickupBook"
+   ],
+   "how": "import { OWNER_INPUTS, PickupMode, PickupStatus } from \"<relative path to src/modules/fleetPickup.ts>\"  (or: capability call src/modules/fleetPickup.ts validatePickup [args])",
+   "project": "/path/to/oat-and-ember-bakes",
+   "test": "npm test -- fleet",
+   "origin": {
+    "card": "US01523",
+    "by": "backfill",
+    "at": "2026-11-22T19:47:30.705Z"
+   },
+   "uses": 0
+  },
+  {
+   "id": "module:src/modules/geofences.ts",
+   "kind": "module",
+   "name": "geofences",
+   "summary": "US0185: Traccar geofences and alerts for the factory, vendor pickup points and delivery points.",
+   "keywords": [
+    "modul",
+    "geofenc",
+    "kind",
+    "alert",
+    "request",
+    "circl",
+    "pend",
+    "apply",
+    "traccar"
+   ],
+   "source": "src/modules/geofences.ts",
+   "exports": [
+    "GeofenceKind",
+    "GeofenceSpec",
+    "AlertSpec",
+    "Request",
+    "wktCircle",
+    "pendingInputs",
+    "checkAlerts",
+    "createRequests",
+    "applyToTraccar"
+   ],
+   "how": "import { GeofenceKind, GeofenceSpec, AlertSpec } from \"<relative path to src/modules/geofences.ts>\"  (or run it: use_tool({\"name\": \"capability\", \"arguments\": {\"action\": \"call\", \"target\": \"src/modules/geofences.ts\", \"fn\": \"wktCircle\", \"args\": [ … ]}}))",
+   "project": "/path/to/oat-and-ember-bakes",
+   "test": "pytest fleet/geofences -q",
+   "origin": {
+    "card": "US0185",
+    "by": "user",
+    "at": "2026-11-22T23:24:36.292Z"
+   },
+   "uses": 0
+  },
+  {
+   "id": "module:src/modules/maps.ts",
+   "kind": "module",
+   "name": "maps",
+   "summary": "US01526: map-based tracking for the company's EV fleet.",
+   "keywords": [
+    "modul",
+    "provider",
+    "approv",
+    "track",
+    "marker"
+   ],
+   "source": "src/modules/maps.ts",
+   "exports": [
+    "MapProviderConfig",
+    "approvedMapProvider",
+    "mapsModule",
+    "getMapProvider",
+    "trackingMarkers"
+   ],
+   "how": "import { MapProviderConfig, approvedMapProvider, mapsModule } from \"<relative path to src/modules/maps.ts>\"  (or: capability call src/modules/maps.ts approvedMapProvider [args])",
+   "project": "/path/to/oat-and-ember-bakes",
+   "test": "npm test -- maps",
+   "origin": {
+    "card": "US01526",
+    "by": "backfill",
+    "at": "2026-11-22T19:47:30.710Z"
+   },
+   "uses": 0
+  },
+  {
+   "id": "module:src/modules/payments.ts",
+   "kind": "module",
+   "name": "payments",
+   "summary": "US01525: the company's own payment system (\"create my own Razorpay\"), test mode only.",
+   "keywords": [
+    "modul",
+    "payment",
+    "statu",
+    "readines",
+    "liv",
+    "method",
+    "intent",
+    "provider",
+    "gateway",
+    "event",
+    "pais"
+   ],
+   "source": "src/modules/payments.ts",
+   "exports": [
+    "ItemStatus",
+    "ReadinessItem",
+    "canGoLive",
+    "PaymentMethod",
+    "IntentStatus",
+    "PaymentIntent",
+    "PaymentProvider",
+    "GatewayEvent",
+    "TestGateway",
+    "toPaise"
+   ],
+   "how": "import { ItemStatus, ReadinessItem, canGoLive } from \"<relative path to src/modules/payments.ts>\"  (or: capability call src/modules/payments.ts canGoLive [args])",
+   "project": "/path/to/oat-and-ember-bakes",
+   "test": "npm test -- payments",
+   "origin": {
+    "card": "US01525",
+    "by": "backfill",
+    "at": "2026-11-22T19:47:30.709Z"
+   },
+   "uses": 0
+  },
+  {
+   "id": "module:src/modules/routes.ts",
+   "kind": "module",
+   "name": "routes",
+   "summary": "US01524: charging-aware routes for the EV fleet.",
+   "keywords": [
+    "modul",
+    "rout",
+    "stop",
+    "plan",
+    "road",
+    "factor"
+   ],
+   "source": "src/modules/routes.ts",
+   "exports": [
+    "Stop",
+    "Leg",
+    "RoutePlan",
+    "ROAD_FACTOR",
+    "roadKm",
+    "planRoute"
+   ],
+   "how": "import { Stop, Leg, RoutePlan } from \"<relative path to src/modules/routes.ts>\"  (or: capability call src/modules/routes.ts roadKm [args])",
+   "project": "/path/to/oat-and-ember-bakes",
+   "test": "npm test -- evFleet",
+   "origin": {
+    "card": "US01524",
+    "by": "backfill",
+    "at": "2026-11-22T19:47:30.706Z"
+   },
+   "uses": 1,
+   "last_used": "2026-11-22T22:02:39.733Z"
+  },
+  {
+   "id": "module:src/modules/statement.ts",
+   "kind": "module",
+   "name": "statement",
+   "summary": "US0176: match UPI payments from the company's bank statement to orders.",
+   "keywords": [
+    "modul",
+    "statement",
+    "lin",
+    "pars",
+    "dat",
+    "amount",
+    "match",
+    "reconcil"
+   ],
+   "source": "src/modules/statement.ts",
+   "exports": [
+    "StatementRow",
+    "csvLine",
+    "parseDate",
+    "parseAmount",
+    "refsIn",
+    "parseStatement",
+    "MatchResult",
+    "reconcile"
+   ],
+   "how": "import { StatementRow, csvLine, parseDate } from \"<relative path to src/modules/statement.ts>\"  (or: capability call src/modules/statement.ts csvLine [args])",
+   "project": "/path/to/oat-and-ember-bakes",
+   "test": "npm test -- upiDirect",
+   "origin": {
+    "card": "US0176",
+    "by": "backfill",
+    "at": "2026-11-22T19:47:30.708Z"
+   },
+   "uses": 0
+  },
+  {
+   "id": "module:src/modules/testReports.ts",
+   "kind": "module",
+   "name": "testReports",
+   "summary": "US01522: vendor test report uploads (\"a test upload page where vendors upload the test reports for the raw materials they supply\").",
+   "keywords": [
+    "modul",
+    "report",
+    "allow",
+    "valid",
+    "upload",
+    "statu",
+    "validat",
+    "stor"
+   ],
+   "source": "src/modules/testReports.ts",
+   "exports": [
+    "ALLOWED_TYPES",
+    "MAX_BYTES",
+    "VALID_DAYS",
+    "UploadInput",
+    "ReportStatus",
+    "TestReport",
+    "validateUpload",
+    "TestReportStore"
+   ],
+   "how": "import { ALLOWED_TYPES, MAX_BYTES, VALID_DAYS } from \"<relative path to src/modules/testReports.ts>\"  (or: capability call src/modules/testReports.ts validateUpload [args])",
+   "project": "/path/to/oat-and-ember-bakes",
+   "test": "npm test -- testReports",
+   "origin": {
+    "card": "US01522",
+    "by": "backfill",
+    "at": "2026-11-22T19:47:30.704Z"
+   },
+   "uses": 0
+  },
+  {
+   "id": "module:src/modules/tracking.ts",
+   "kind": "module",
+   "name": "tracking",
+   "summary": "US0186: Traccar positions into the fleet module.",
+   "keywords": [
+    "modul",
+    "track",
+    "traccar",
+    "position",
+    "knot",
+    "apply"
+   ],
+   "source": "src/modules/tracking.ts",
+   "exports": [
+    "TraccarPosition",
+    "KNOTS_TO_KMH",
+    "applyPosition"
+   ],
+   "how": "import { TraccarPosition, KNOTS_TO_KMH, applyPosition } from \"<relative path to src/modules/tracking.ts>\"  (or run it: use_tool({\"name\": \"capability\", \"arguments\": {\"action\": \"call\", \"target\": \"src/modules/tracking.ts\", \"fn\": \"applyPosition\", \"args\": [ … ]}}))",
+   "project": "/path/to/oat-and-ember-bakes",
+   "test": "bash scripts/harness-e2e-fleet.sh",
+   "origin": {
+    "card": "US0186",
+    "by": "user",
+    "at": "2026-11-22T23:26:14.824Z"
+   },
+   "uses": 0
+  },
+  {
+   "id": "module:src/modules/upi.ts",
+   "kind": "module",
+   "name": "upi",
+   "summary": "US0176: take payments by direct UPI into the company bank account — no payment gateway, no gateway fee.",
+   "keywords": [
+    "modul",
+    "order",
+    "valid",
+    "link",
+    "payment",
+    "direct",
+    "provider"
+   ],
+   "source": "src/modules/upi.ts",
+   "exports": [
+    "UpiConfig",
+    "isVpa",
+    "orderRef",
+    "refValid",
+    "upiLink",
+    "UpiPayment",
+    "UpiDirectProvider"
+   ],
+   "how": "import { UpiConfig, isVpa, orderRef } from \"<relative path to src/modules/upi.ts>\"  (or: capability call src/modules/upi.ts isVpa [args])",
+   "project": "/path/to/oat-and-ember-bakes",
+   "test": "npm test -- upiDirect",
+   "origin": {
+    "card": "US0176",
+    "by": "backfill",
+    "at": "2026-11-22T19:47:30.708Z"
+   },
+   "uses": 0
+  },
+  {
+   "id": "module:src/modules/vendorTransport.ts",
+   "kind": "module",
+   "name": "vendorTransport",
+   "summary": "US01523: the vendor's own transportation, tracked as a small state machine.",
+   "keywords": [
+    "modul",
+    "vendor",
+    "transport",
+    "statu",
+    "start",
+    "next",
+    "advanc"
+   ],
+   "source": "src/modules/vendorTransport.ts",
+   "exports": [
+    "VendorTransportStatus",
+    "VendorTransport",
+    "startVendorTransport",
+    "nextStatuses",
+    "advanceVendorTransport"
+   ],
+   "how": "import { VendorTransportStatus, VendorTransport, startVendorTransport } from \"<relative path to src/modules/vendorTransport.ts>\"  (or: capability call src/modules/vendorTransport.ts startVendorTransport [args])",
+   "project": "/path/to/oat-and-ember-bakes",
+   "test": "npm test -- fleet",
+   "origin": {
+    "card": "US01523",
+    "by": "backfill",
+    "at": "2026-11-22T19:47:30.705Z"
+   },
+   "uses": 0
+  },
+  {
+   "id": "module:src/operations.ts",
+   "kind": "module",
+   "name": "operations",
+   "summary": "Owner-approved operations facts for Oat & Ember Bakes.",
+   "keywords": [
+    "operation",
+    "founder",
+    "summary",
+    "production",
+    "quality",
+    "packag",
+    "fulfilment",
+    "shipp"
+   ],
+   "source": "src/operations.ts",
+   "exports": [
+    "FOUNDERS_STORY_SUMMARY",
+    "PRODUCTION_AND_QUALITY",
+    "PACKAGING_AND_FULFILMENT",
+    "SHIPPING_AND_SUPPORT"
+   ],
+   "how": "import { FOUNDERS_STORY_SUMMARY, PRODUCTION_AND_QUALITY, PACKAGING_AND_FULFILMENT } from \"<relative path to src/operations.ts>\"  (or: capability call src/operations.ts FOUNDERS_STORY_SUMMARY [args])",
+   "project": "/path/to/oat-and-ember-bakes",
+   "test": "npx tsc --noEmit",
+   "origin": {
+    "card": "US0144",
+    "by": "backfill",
+    "at": "2026-11-22T19:47:30.692Z"
+   },
+   "uses": 0
+  },
+  {
+   "id": "module:src/productionTarget.ts",
+   "kind": "module",
+   "name": "productionTarget",
+   "summary": "Owner-approved daily production target for Oat & Ember Bakes.",
+   "keywords": [
+    "production",
+    "target",
+    "daily"
+   ],
+   "source": "src/productionTarget.ts",
+   "exports": [
+    "PRODUCTION_DAILY_TARGET",
+    "PRODUCTION_TARGET_PER_SKU",
+    "PRODUCTION_DAILY_TARGET_BY_SKU",
+    "PRODUCTION_DAILY_TARGET_TOTAL"
+   ],
+   "how": "import { PRODUCTION_DAILY_TARGET, PRODUCTION_TARGET_PER_SKU, PRODUCTION_DAILY_TARGET_BY_SKU } from \"<relative path to src/productionTarget.ts>\"  (or: capability call src/productionTarget.ts PRODUCTION_DAILY_TARGET [args])",
+   "project": "/path/to/oat-and-ember-bakes",
+   "test": "npx tsc --noEmit",
+   "origin": {
+    "card": "US0145",
+    "by": "backfill",
+    "at": "2026-11-22T19:47:30.694Z"
+   },
+   "uses": 0
+  }
+ ]
+}

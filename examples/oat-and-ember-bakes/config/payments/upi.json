@@ -1,0 +1,9 @@
+{
+  "note": "US0176: the company's own UPI collection (direct to the company bank account, no gateway). Owner fills payee_vpa from the bank's merchant UPI set-up; until then live links are refused.",
+  "payee_vpa": "TODO_OWNER",
+  "payee_name": "Oat & Ember Bakes",
+  "merchant_category_code": "5462",
+  "ref_prefix": "CC",
+  "link_valid_hours": 24,
+  "amount_match_window_hours": 48
+}

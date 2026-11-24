@@ -1,0 +1,28 @@
+{
+  "fssai": {
+    "licenceNumber": "10000000000000",
+    "licenceStatus": "pending",
+    "licenceStatusSource": "TODO_OWNER: owner confirmation of real FSSAI licence number pending",
+    "category": "07",
+    "expiryDate": "2031-11-30",
+    "licencePlaceholderDisplay": "FSSAI licence pending confirmation",
+    "publicPageMessage": "FSSAI licence number pending confirmation. Product details shown are drafts.",
+    "labelMessage": "FSSAI licence pending confirmation. Do not print or publish until confirmed.",
+    "invoiceMessage": "FSSAI licence pending confirmation. Invoice draft only; not for supply.",
+    "pendingHandling": {
+      "showPlaceholder": true,
+      "blockClaims": true,
+      "blockOrganicClaims": true,
+      "block100PercentOrganicClaims": true,
+      "requiredOnLabel": true,
+      "requiredOnInvoice": true,
+      "requiredOnPublicPage": true
+    },
+    "organic": {
+      "organicClaimBlockedUntilNpopOrPgs": true,
+      "jaivikBharatRequiresBoth": true,
+      "madeWithNaturalIngredientsFallback": true,
+      "fallbackText": "made with natural ingredients"
+    }
+  }
+}

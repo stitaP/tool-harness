@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oat &amp; Ember Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div class="app">
+  <aside class="nav" id="nav">
+    <div class="brand"><span class="logo">🍪</span><div><b>Oat &amp; Ember</b><small>Bakes · Console</small></div></div>
+    <nav id="menu"></nav>
+    <div class="navfoot">Local only · 127.0.0.1<br><span id="sampleNote">Sample data</span></div>
+  </aside>
+  <main>
+    <header class="top">
+      <div><div class="crumb" id="crumb">Console</div><h1 id="title">Dashboard</h1></div>
+      <div class="topr"><span class="badge warn" id="upiBadge" hidden>Sample UPI ID — set the real one in Settings</span><span class="badge">Today <b id="today"></b></span></div>
+    </header>
+    <section id="page"></section>
+  </main>
+</div>
+<div id="toast"></div>
+<div class="drawer" id="drawer"><div class="dhead"><h2 id="dTitle"></h2><button class="btn ghost" id="dClose">✕ Close</button></div><div id="dBody"></div></div>
+<script src="/app.js"></script>
+</body>
+</html>

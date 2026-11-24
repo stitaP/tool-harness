@@ -1,0 +1,32 @@
+[
+ {
+  "q": "How can the FSSAI licence number 10000000000000 be verified for current status and bakery product eligibility?",
+  "why": "The build needs owner-approved legal data and production labelling before selling Category 07 bakery products.",
+  "query": "FSSAI licence 10000000000000 verify status bakery"
+ },
+ {
+  "q": "How can a business validate a GSTIN and apply the correct 18% GST rate for bakery products?",
+  "why": "The build needs accurate invoicing, pricing, and tax handling for the six-SKU cookie catalog.",
+  "query": "GSTIN validation API India GST 18 percent bakery"
+ },
+ {
+  "q": "How can a small open-source LLM run an order and refund chatbot with tool calls on modest Indian hardware?",
+  "why": "The build needs a low-cost chatbot workflow integrated with orders and refunds before launch.",
+  "query": "small open source LLM tool calling order refund chatbot modest hardware"
+ },
+ {
+  "q": "How can Traccar be installed and configured with OpenStreetMap or MapLibre for live vehicle tracking in India?",
+  "why": "The build needs fleet tracking and routing workflows for delivery or production vehicles.",
+  "query": "Traccar OpenStreetMap MapLibre live vehicle tracking India"
+ },
+ {
+  "q": "How can ERPNext be installed and used with a GPL-3.0 license for vendor bidding and production targets?",
+  "why": "The build needs an open-source ERP for vendor bidding, production batches, and bakery operations.",
+  "query": "ERPNext install use GPL-3.0 vendor bidding production"
+ },
+ {
+  "q": "How can Razorpay be used in test mode and connected to an in-house payment gateway for UPI payments?",
+  "why": "The build needs shop payments, refunds, and UPI acceptance before going live.",
+  "query": "Razorpay test mode UPI payment gateway India"
+ }
+]

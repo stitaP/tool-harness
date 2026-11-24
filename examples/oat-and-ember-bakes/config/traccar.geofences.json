@@ -1,0 +1,8 @@
+{
+  "note": "US0185: Traccar geofences for Oat & Ember Bakes. Locations are owner inputs (TODO_OWNER): no address or coordinate is invented, so scripts/traccar-geofence-setup.sh creates nothing until they are filled in. radius_m is a starting size the owner may change.",
+  "geofences": [
+    { "name": "Factory", "kind": "factory", "description": "Oat & Ember kitchen", "center": { "lat": "TODO_OWNER: factory latitude", "lng": "TODO_OWNER: factory longitude" }, "radius_m": 150 },
+    { "name": "Vendor Pickup", "kind": "vendor_pickup", "description": "raw-material vendor pickup point", "center": { "lat": "TODO_OWNER: vendor pickup latitude", "lng": "TODO_OWNER: vendor pickup longitude" }, "radius_m": 150 },
+    { "name": "Delivery", "kind": "delivery", "description": "delivery point", "center": { "lat": "TODO_OWNER: delivery latitude", "lng": "TODO_OWNER: delivery longitude" }, "radius_m": 100 }
+  ]
+}

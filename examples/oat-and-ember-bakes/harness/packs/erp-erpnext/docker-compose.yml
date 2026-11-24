@@ -1,0 +1,33 @@
+services:
+  db:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - db-data:/var/lib/postgresql/data/pgdata
+    restart: unless-stopped
+
+  erpnext:
+    image: frappe/erpnext:version-16
+    container_name: erpnext
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      FRAPPE_SITE_NAME: oat_embers
+      ADMIN_PASSWORD: changeme
+      DB_PASSWORD: postgres
+    volumes:
+      - erpnext-bench:/frappe-bench
+      - erpnext-logs:/var/log/frappe
+    command: bench new-site --db-user postgres --admin-password changeme --site-name oat_embers
+    depends_on:
+      - db
+
+volumes:
+  db-data:
+  erpnext-bench:
+  erpnext-logs:
