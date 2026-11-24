@@ -22,7 +22,7 @@ export default {
       do: async (h) => { await h.point(".card .row .badge.ok", { ms: 1400 }); await h.point("#map", { ring: false, ms: 2600 }); await h.unring(); } },
     { cap: "<b>Run sheets</b>: arrival times and the load after each stop", say: "Below the map, each van gets a run sheet: when it arrives at each stop, the kilos picked up or delivered, and its load after the stop. Give it to the driver.",
       do: async (h) => { await h.scroll("#page", 620); await h.wait(2600); await h.scroll("#page", -620); } },
-    { cap: "<b>▶ Play tracking</b> (simulated until Traccar runs)", say: "Play tracking shows how live tracking will look. The van moves along its route. Traccar reports speed in knots, and the console converts it to kilometres per hour. These positions are simulated until the owners' phones run Traccar.",
+    { cap: "<b>▶ Play tracking</b> (simulated until Traccar runs)", say: "Play tracking shows how live tracking will look. The van moves along its route. Its speed shows in kilometres per hour. These positions are simulated until the owners' phones run Traccar.",
       do: async (h) => { await h.click("#flPlay", { after: 5200 }); await h.point("#trackInfo", { ms: 1500 }); await h.unring(); } },
     { cap: "<b>Geofences</b>: alerts at the kitchen, vendors and delivery points", say: "Geofences raise an alert when a van arrives or leaves the kitchen, a vendor or a delivery point. Their exact locations are still owner inputs.",
       do: async (h) => { await h.scroll("#page", 1400); await h.wait(2200); } },
