@@ -1,0 +1,4 @@
+# US0154 pack: the routing stack (OSRM + VROOM) is defined once, in the project root's docker-compose.vroom-osrm.yml
+# (US0183). This file includes it, so `docker compose up -d` here and there start the same services.
+include:
+  - ../../../docker-compose.vroom-osrm.yml

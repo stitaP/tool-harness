@@ -1,0 +1,14 @@
+{
+  "doctype": "DocType",
+  "name": "Quotation Request",
+  "module": "Oat & Ember Bakes",
+  "description": "A sealed request for one raw material: vendors each send one price; prices stay hidden until the request closes (US0161).",
+  "fields": [
+    { "fieldname": "item", "fieldtype": "Data", "label": "Raw material", "reqd": 1 },
+    { "fieldname": "quantity_kg", "fieldtype": "Float", "label": "Quantity (kg)", "reqd": 1 },
+    { "fieldname": "delivery_window", "fieldtype": "Data", "label": "Requested delivery window" },
+    { "fieldname": "closes_at", "fieldtype": "Datetime", "label": "Quotes close at", "reqd": 1 },
+    { "fieldname": "require_prequalification", "fieldtype": "Check", "label": "Only pre-qualified vendors may win", "default": 1 },
+    { "fieldname": "status", "fieldtype": "Select", "label": "Status", "options": "Open\nClosed\nAwarded\nTie - owner decision\nNo qualified quote" }
+  ]
+}

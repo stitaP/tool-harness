@@ -1,0 +1,27 @@
+{
+  "note": "US0181: company EV fleet vehicles as supplied by the owner. TODO_OWNER: owner-supplied vehicle list (number of electric vans, plate numbers, models, battery range, load capacity) still needed; sample placeholder records below are for harness tests only.",
+  "vehicles": [
+    {
+      "id": "EV-01",
+      "name": "EV Van 1 (TODO_OWNER)",
+      "licensePlate": "TODO_OWNER",
+      "batteryKwh": 30,
+      "kwhPerKm": 0.15,
+      "payloadKg": 600,
+      "socPct": 90,
+      "position": { "lat": 17.684, "lng": 83.205 },
+      "status": "idle"
+    },
+    {
+      "id": "EV-02",
+      "name": "EV Van 2 (TODO_OWNER)",
+      "licensePlate": "TODO_OWNER",
+      "batteryKwh": 30,
+      "kwhPerKm": 0.15,
+      "payloadKg": 600,
+      "socPct": 90,
+      "position": { "lat": 17.684, "lng": 83.205 },
+      "status": "idle"
+    }
+  ]
+}

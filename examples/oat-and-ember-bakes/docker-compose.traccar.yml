@@ -1,0 +1,19 @@
+# US0181 (corrected in US0185): Traccar fleet tracking server, self-hosted.
+# Facts from traccar.org/docker and the image's Dockerfile (2026-11-23): web interface and API on 8082; the Traccar
+# Client phone app (OsmAnd protocol) reports to 5055; data, logs and conf/traccar.xml live under /opt/traccar. The image
+# runs `java -XX:+ExitOnOutOfMemoryError` + CMD, so memory is set by overriding CMD (it does not read JAVA_OPTS).
+services:
+  traccar:
+    image: traccar/traccar:6.17.0
+    container_name: traccar
+    restart: unless-stopped
+    command: ["-Xms1024m", "-Xmx1024m", "-jar", "tracker-server.jar", "conf/traccar.xml"]
+    ports:
+      - "8082:8082"   # web interface and REST API
+      - "5055:5055"   # Traccar Client on drivers' phones (OsmAnd protocol)
+    environment:
+      - TZ=Asia/Kolkata
+    volumes:
+      - ./config/traccar.xml:/opt/traccar/conf/traccar.xml:ro
+      - ./data/traccar/data:/opt/traccar/data
+      - ./data/traccar/logs:/opt/traccar/logs

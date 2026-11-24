@@ -1,0 +1,7 @@
+{
+  "provider": "openstreetmap",
+  "tileUrlTemplate": "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+  "attribution": "&copy; OpenStreetMap contributors",
+  "maxZoom": 19,
+  "apiKey": "TODO_OWNER: free map tile provider key if required (never Google Maps)"
+}

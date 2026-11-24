@@ -1,0 +1,5 @@
+# US0183: map extracts and prepared OSRM data are downloaded/built by scripts/vroom-osrm-setup.sh, never committed.
+*.osm.pbf
+*.osm.pbf.part
+*.osrm*
+southern-zone.date

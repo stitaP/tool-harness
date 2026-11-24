@@ -1,0 +1,57 @@
+# US0155: Bridge service configuration for Oat & Ember Bakes.
+# Four bridge services, configured from this single file.
+# Flint configures these services; it does not write them.
+
+bridge_services:
+  - name: order_to_sales_order
+    source: shop
+    source_event: order.paid
+    target: erpnext
+    target_event: sales_order.create
+    enabled: true
+    endpoints:
+      source_url: "TODO_OWNER: Medusa store base URL (e.g. http://localhost:8050)"
+      target_url: "TODO_OWNER: ERPNext site base URL (e.g. http://localhost:8000)"
+    mapping:
+      customer: "TODO_OWNER: customer identifier mapping"
+      items: "TODO_OWNER: item mapping (Medusa product slug -> ERPNext item)"
+
+  - name: purchase_order_to_pickup_job
+    source: erpnext
+    source_event: purchase_order.created
+    target: route_plan
+    target_event: pickup_job.create
+    enabled: true
+    endpoints:
+      source_url: "TODO_OWNER: ERPNext site base URL (e.g. http://localhost:8000)"
+      target_url: "TODO_OWNER: VROOM/OSRM route planner base URL (e.g. http://localhost:3000)"
+    mapping:
+      vendor: "TODO_OWNER: vendor identifier mapping"
+      items: "TODO_OWNER: item mapping (ERPNext item -> pickup job items)"
+
+  - name: delivery_trip_to_route
+    source: erpnext
+    source_event: delivery_trip.created
+    target: route_plan
+    target_event: route.optimize
+    enabled: true
+    endpoints:
+      source_url: "TODO_OWNER: ERPNext site base URL (e.g. http://localhost:8000)"
+      target_url: "TODO_OWNER: VROOM/OSRM route planner base URL (e.g. http://localhost:3000)"
+    mapping:
+      vehicle: "TODO_OWNER: vehicle identifier mapping"
+      stops: "TODO_OWNER: delivery stop mapping"
+
+  - name: vehicle_position_to_delivery_status
+    source: traccar
+    source_event: device.position.update
+    target: erpnext
+    target_event: delivery_status.update
+    enabled: true
+    endpoints:
+      source_url: "TODO_OWNER: Traccar server base URL (e.g. http://localhost:8080)"
+      target_url: "TODO_OWNER: ERPNext site base URL (e.g. http://localhost:8000)"
+    mapping:
+      vehicle: "TODO_OWNER: vehicle identifier mapping"
+      position: "TODO_OWNER: GPS position mapping"
+      delivery: "TODO_OWNER: delivery order mapping"
