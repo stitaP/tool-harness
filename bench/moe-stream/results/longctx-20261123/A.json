@@ -1,0 +1,40 @@
+{
+ "name": "A",
+ "load_s": 32,
+ "cmd": "python3 /Users/prasu/Documents/GitHub/tool-harness/bench/moe-stream/predict/../domain/memguard.py --log /Users/prasu/Documents/GitHub/tool-harness/bench/moe-stream/predict/../results/longctx-20261123/memguard.log -- /Users/prasu/Documents/AgenticAI/tokenwing/upstream/build-cpu/bin/llama-server -m /Users/prasu/Documents/AgenticAI/GGUF/flint-UD-Q4_K_XL.tokenwing.gguf -fit off -c 16384 -fa on -np 1 --cache-ram 0 -ngl 0 --moe-stream model --moe-stream-slots 112 --moe-stream-io-threads 2 --moe-stream-gpu-layers 0 --moe-stream-policy decay --moe-stream-plan 1 --moe-stream-drop-stale 1 --moe-stream-lookahead 2 --moe-stream-overlap 1 --moe-stream-promote 1 --moe-stream-pred-shared 1 --moe-stream-correction /Users/prasu/Documents/GitHub/tool-harness/bench/moe-stream/predict/../results/predict-flint-20261116/flint.correction --moe-stream-timing 1 --jinja -t 5 --port 8097 --host 127.0.0.1",
+ "replies": [
+  {
+   "ctx": 10309,
+   "prompt_n": 1,
+   "prompt_tps": 8.79,
+   "decode_n": 128,
+   "decode_tps": 7.9,
+   "text": " The dashboard render function is the `VIEWS.dashboard.html()` function. It renders a dashboard with four KPI cards, quick actions, cookie demand bars, and activity feed. The first row of KPI cards shows orders, paid sales, awaiting payment, and refunds to act on. The second row shows last production day, live auctions, lab reports to review, and vans. The quick actions row has buttons for new shop order, chat order, bank statement, production, auction, and routes. The cookie demand section shows bars for each cookie based on packs ordered, and the activity feed shows recent log entries. The function also conditionally shows a"
+  },
+  {
+   "ctx": 10308,
+   "prompt_n": 15,
+   "prompt_tps": 8.33,
+   "decode_n": 128,
+   "decode_tps": 7.89,
+   "text": " The API routes called in this file are:\n\n1. `POST /api/state` \u2014 Fetches the current state of the application.\n2.  **`POST /api/auth/login`** \u2014 Handles user sign-in functionality.\n3.  **`POST /api/chat`** \u2014 Manages chat interactions and orders.\n4.  **`POST /api/chat/reset`** \u2014 Resets the chat session.\n5.  **`POST /api/shop/order`** \u2014 Creates a new shop order.\n6.  **`POST /api/payments/manual`** \u2014 Marks a payment as manually paid.\n7.  **`POST /api/refunds/request`** \u2014 Requests a refund.\n8"
+  },
+  {
+   "ctx": 10309,
+   "prompt_n": 16,
+   "prompt_tps": 6.4,
+   "decode_n": 128,
+   "decode_tps": 8.07,
+   "text": " The sign-in process is triggered when the API returns an auth error, which calls the signIn function. The signIn function hides the navigation bar, changes the title to \"Sign in\", and replaces the page content with a sign-in form. The user can then enter their mobile number or email and password, and upon submission, the function sends a request to the /api/auth/login endpoint with the credentials. If the server responds with an error, it displays the error message. If successful, it hides the navigation bar again and calls the load function to refresh the state. \n\nThe user wants me to explain step by step how sign-in"
+  }
+ ],
+ "prefill": {
+  "ctx": 10309,
+  "prompt_n": 10309,
+  "prompt_tps": 18.07,
+  "decode_n": 8,
+  "decode_tps": 6.32,
+  "text": " The dashboard render function is the `V"
+ },
+ "decode_mean": 7.95
+}

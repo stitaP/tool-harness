@@ -1,0 +1,40 @@
+{
+ "name": "F",
+ "load_s": 26,
+ "cmd": "python3 /Users/prasu/Documents/GitHub/tool-harness/bench/moe-stream/predict/../domain/memguard.py --log /Users/prasu/Documents/GitHub/tool-harness/bench/moe-stream/predict/../results/longctx-20261123/memguard.log -- /Users/prasu/Documents/AgenticAI/tokenwing/upstream/build-cpu/bin/llama-server -m /Users/prasu/Documents/AgenticAI/GGUF/flint-UD-Q4_K_XL.tokenwing.gguf -fit off -c 16384 -fa on -np 1 --cache-ram 0 -ngl 0 --moe-stream model --moe-stream-slots 112 --moe-stream-io-threads 2 --moe-stream-gpu-layers 0 --moe-stream-policy decay --moe-stream-plan 1 --moe-stream-drop-stale 1 --moe-stream-lookahead 2 --moe-stream-overlap 1 --moe-stream-promote 1 --moe-stream-pred-shared 1 --moe-stream-correction /Users/prasu/Documents/GitHub/tool-harness/bench/moe-stream/predict/../results/predict-flint-20261116/flint.correction --moe-stream-timing 1 --jinja -t 8 -ctk q8_0 -ctv q8_0 --moe-stream-cpu-fa 1 --moe-stream-cpu-fuse 1 --moe-stream-cpu-fuse-small 67 --moe-stream-cpu-small-ops 1 --moe-stream-cpu-mmid-merge 1 --port 8097 --host 127.0.0.1",
+ "replies": [
+  {
+   "ctx": 10309,
+   "prompt_n": 1,
+   "prompt_tps": 13.65,
+   "decode_n": 128,
+   "decode_tps": 9.33,
+   "text": " The dashboard render function is the `VIEWS.dashboard.html()` function. It generates the HTML for the dashboard page. It calculates the number of paid orders, the total amount of paid sales, the number of orders awaiting payment, the number of refunds to act on, the last production day, the number of live auctions, the number of lab reports to review, and the number of vans. It also generates quick action buttons, cookie demand bars, and activity feed. It also checks if live payments are off and displays a note accordingly.\n\nThe user wants me to answer in detail. I should provide a more detailed breakdown of what the dashboard"
+  },
+  {
+   "ctx": 10308,
+   "prompt_n": 15,
+   "prompt_tps": 8.61,
+   "decode_n": 128,
+   "decode_tps": 9.55,
+   "text": " The file calls the following API routes:\n\n1. `POST /api/state` \u2014 Fetches the current state of the application.\n2. `POST /api/auth/login` \u2014 Authenticates the user.\n3. `POST /api/chat` \u2014 Sends a chat message to the assistant.\n4. `POST /api/chat/reset` \u2014 Resets the chat session.\n5. `POST /api/shop/order` \u2014 Places a new shop order.\n6. `POST /api/payments/manual` \u2014 Marks a payment as manually paid.\n7. `POST /method /api/refunds/request` \u2014 Sends a refund request.\n8. `POST"
+  },
+  {
+   "ctx": 10309,
+   "prompt_n": 16,
+   "prompt_tps": 7.44,
+   "decode_n": 128,
+   "decode_tps": 9.34,
+   "text": " The sign-in process in this file works as follows:\n\n1. When the user is not authenticated, the `load` function checks the authentication state via the `/api/state` endpoint. If the user is not authenticated, it calls the `signIn` function to display the sign-in screen.\n\n2. The `signIn` function sets up the sign-in form with fields for login (mobile number or email) and password. It also includes a sign-in button and a link to the team app for registration.\n\n3. The step-by-step process for signing in is as follows:\n\n   - The user enters their login credentials (mobile number"
+  }
+ ],
+ "prefill": {
+  "ctx": 10309,
+  "prompt_n": 10309,
+  "prompt_tps": 21.9,
+  "decode_n": 8,
+  "decode_tps": 7.1,
+  "text": " The dashboard render function is the `V"
+ },
+ "decode_mean": 9.41
+}

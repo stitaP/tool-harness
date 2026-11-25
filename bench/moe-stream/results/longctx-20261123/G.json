@@ -1,0 +1,40 @@
+{
+ "name": "G",
+ "load_s": 26,
+ "cmd": "python3 /Users/prasu/Documents/GitHub/tool-harness/bench/moe-stream/predict/../domain/memguard.py --log /Users/prasu/Documents/GitHub/tool-harness/bench/moe-stream/predict/../results/longctx-20261123/memguard.log -- /Users/prasu/Documents/AgenticAI/tokenwing/upstream/build-cpu/bin/llama-server -m /Users/prasu/Documents/AgenticAI/GGUF/flint-UD-Q4_K_XL.tokenwing.gguf -fit off -c 16384 -fa on -np 1 --cache-ram 0 -ngl 0 --moe-stream model --moe-stream-slots 112 --moe-stream-io-threads 2 --moe-stream-gpu-layers 0 --moe-stream-policy decay --moe-stream-plan 1 --moe-stream-drop-stale 1 --moe-stream-lookahead 2 --moe-stream-overlap 1 --moe-stream-promote 1 --moe-stream-pred-shared 1 --moe-stream-correction /Users/prasu/Documents/GitHub/tool-harness/bench/moe-stream/predict/../results/predict-flint-20261116/flint.correction --moe-stream-timing 1 --jinja -t 10 -ctk q8_0 -ctv q8_0 --moe-stream-cpu-fa 1 --moe-stream-cpu-fuse 1 --moe-stream-cpu-fuse-small 67 --moe-stream-cpu-small-ops 1 --moe-stream-cpu-mmid-merge 1 --port 8097 --host 127.0.0.1",
+ "replies": [
+  {
+   "ctx": 10309,
+   "prompt_n": 1,
+   "prompt_tps": 13.48,
+   "decode_n": 128,
+   "decode_tps": 9.08,
+   "text": " The dashboard render function is the `VIEWS.dashboard.html()` function. It generates the HTML for the dashboard page by first calculating several variables: `paid`, `waiting`, and `prod` from the `ST.orders`, `ST.production`, and `ST.demand` arrays, as well as the `counts()` function for refunds, auctions, reports, and vans. It then uses these variables to create four KPI cards showing orders, paid sales, awaiting payment, and refunds to act on, followed by four more KPI cards showing last production day, live auctions, lab reports to review, and vans. It then creates a quick"
+  },
+  {
+   "ctx": 10308,
+   "prompt_n": 15,
+   "prompt_tps": 7.39,
+   "decode_n": 128,
+   "decode_tps": 8.26,
+   "text": " Let me analyze this JavaScript file from the Crisp & Crumb console app to identify all the API routes it calls.\n\nLooking through the code, I can see several `fetch` calls and `api` function invocations that make API calls to the backend:\n\n1. `fetch(\"/api/state\")` - In the `load` function - Gets the current state of the application\n2. `fetch(\"/api/auth/login\", { method: \"POST\", ... })` - In the `signIn` function - Authenticates the user\n3. `fetch(\"/api/\" + path, { method: \"POST\", ... })` - In"
+  },
+  {
+   "ctx": 10309,
+   "prompt_n": 16,
+   "prompt_tps": 6.92,
+   "decode_n": 128,
+   "decode_tps": 8.51,
+   "text": " The sign-in process in this file works as follows:\n\n1. When the user is not authenticated, the `signIn()` function is called, which renders a sign-in form with fields for a mobile number or email and a password.\n\n2. The user enters their credentials and clicks the \"Sign in\" button or presses Enter.\n\n3. The user submits the credentials to the /api/auth/login endpoint via a POST request.\n\n4. If the login is successful, the user is authenticated and the `load()` function is called to fetch the initial state.\n\n5. If the user is not authenticated, the user is prompted to register in the"
+  }
+ ],
+ "prefill": {
+  "ctx": 10309,
+  "prompt_n": 10309,
+  "prompt_tps": 23.4,
+  "decode_n": 8,
+  "decode_tps": 6.73,
+  "text": " The dashboard rendering function is `VIEWS"
+ },
+ "decode_mean": 8.62
+}

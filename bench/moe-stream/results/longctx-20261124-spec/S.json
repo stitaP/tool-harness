@@ -1,0 +1,40 @@
+{
+ "name": "S",
+ "load_s": 28,
+ "cmd": "python3 /Users/prasu/Documents/GitHub/tool-harness/bench/moe-stream/predict/../domain/memguard.py --log ../results/longctx-20261124-spec/memguard.log -- /Users/prasu/Documents/AgenticAI/tokenwing/upstream/build-cpu/bin/llama-server -m /Users/prasu/Documents/AgenticAI/GGUF/flint-UD-Q4_K_XL.tokenwing.gguf -fit off -c 16384 -fa on -np 1 --cache-ram 0 -ngl 0 --moe-stream model --moe-stream-slots 112 --moe-stream-io-threads 2 --moe-stream-gpu-layers 0 --moe-stream-policy decay --moe-stream-plan 1 --moe-stream-drop-stale 1 --moe-stream-lookahead 2 --moe-stream-overlap 1 --moe-stream-promote 1 --moe-stream-pred-shared 1 --moe-stream-correction /Users/prasu/Documents/GitHub/tool-harness/bench/moe-stream/predict/../results/predict-flint-20261116/flint.correction --moe-stream-timing 1 --jinja -t 8 --moe-stream-cpu-fuse 1 --moe-stream-cpu-fuse-small 67 --moe-stream-cpu-small-ops 1 --moe-stream-cpu-mmid-merge 1 --spec-type ngram-simple --spec-draft-n-max 8 --spec-draft-n-min 1 --port 8097 --host 127.0.0.1",
+ "replies": [
+  {
+   "ctx": 10245,
+   "prompt_n": 1,
+   "prompt_tps": 5.83,
+   "decode_n": 128,
+   "decode_tps": 7.33,
+   "text": " The dashboard render function is a function that returns an HTML string. It calculates the number of orders, paid sales, awaiting payment, refunds to act on, last production day, live auctions, lab reports to review, and vans. It then generates a series of cards and sections for these metrics, including quick actions, cookie demand, and activity feed. It also includes a conditional note about live payments being off.\n\nWe need to answer the user. The user asks: \"Here is a JavaScript file from our console app: ... Question: what does the function that renders the dashboard do? Answer in detail.\"\n\nWe should answer based on the"
+  },
+  {
+   "ctx": 10244,
+   "prompt_n": 15,
+   "prompt_tps": 9.78,
+   "decode_n": 128,
+   "decode_tps": 7.73,
+   "text": " The API routes called in this file are:\n\n1. `POST /api/state` \u2014 Fetches the current state of the application.\n2. `POST /api/auth/login` \u2014 Logs in a user.\n3. `POST /api/chat` \u2014 Sends a chat message to the assistant.\n4. `POST /api/chat/reset` \u2014 Resets the chat session.\n5. `POST /api/shop/order` \u2014 Places a new shop order.\n6. `POST /api/payments/manual` \u2014 Marks a payment as paid manually.\n7. `POST /api/refunds/request` \u2014 Requests a refund.\n8. `POST /api"
+  },
+  {
+   "ctx": 10245,
+   "prompt_n": 16,
+   "prompt_tps": 8.38,
+   "decode_n": 128,
+   "decode_tps": 7.46,
+   "text": " The sign-in process is triggered when the API returns an auth error, which calls the signIn() function. The signIn() function renders a sign-in form with fields for mobile number or email and password. The user enters their credentials and clicks the \"Sign in\" button or presses Enter. The sign-in function then sends a login request to the server with the credentials. If the login is successful, it calls the load() function to reload the state and render the console. If the session is not authenticated, it stays on the provided error message.\n\nWe need to answer the question based on the code. The user asks: \"how"
+  }
+ ],
+ "prefill": {
+  "ctx": 10245,
+  "prompt_n": 10245,
+  "prompt_tps": 22.62,
+  "decode_n": 8,
+  "decode_tps": 6.34,
+  "text": " The dashboard render function is a function that"
+ },
+ "decode_mean": 7.51
+}
