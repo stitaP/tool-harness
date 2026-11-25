@@ -1,0 +1,40 @@
+{
+ "name": "A",
+ "load_s": 26,
+ "cmd": "python3 /Users/prasu/Documents/GitHub/tool-harness/bench/moe-stream/predict/../domain/memguard.py --log ../results/longctx-20261123-exact/memguard.log -- /Users/prasu/Documents/AgenticAI/tokenwing/upstream/build-cpu/bin/llama-server -m /Users/prasu/Documents/AgenticAI/GGUF/flint-UD-Q4_K_XL.tokenwing.gguf -fit off -c 16384 -fa on -np 1 --cache-ram 0 -ngl 0 --moe-stream model --moe-stream-slots 112 --moe-stream-io-threads 2 --moe-stream-gpu-layers 0 --moe-stream-policy decay --moe-stream-plan 1 --moe-stream-drop-stale 1 --moe-stream-lookahead 2 --moe-stream-overlap 1 --moe-stream-promote 1 --moe-stream-pred-shared 1 --moe-stream-correction /Users/prasu/Documents/GitHub/tool-harness/bench/moe-stream/predict/../results/predict-flint-20261116/flint.correction --moe-stream-timing 1 --jinja -t 5 --port 8097 --host 127.0.0.1",
+ "replies": [
+  {
+   "ctx": 10309,
+   "prompt_n": 1,
+   "prompt_tps": 9.02,
+   "decode_n": 128,
+   "decode_tps": 7.07,
+   "text": " The dashboard render function is the `VIEWS.dashboard.html()` function. It first calculates the number of paid orders and the total revenue from them, as well as the number of orders awaiting payment and the total amount of those orders. It then calculates the number of refunds awaiting action and the number of live auctions, lab reports pending review, and vans in the fleet. It then displays these metrics on the HTML page using a grid layout with four KPI cards, followed by another grid of four KPI cards for production, auctions, lab reports, and vans. It then displays quick action buttons for the user to take actions such as creating a new"
+  },
+  {
+   "ctx": 10308,
+   "prompt_n": 15,
+   "prompt_tps": 8.28,
+   "decode_n": 128,
+   "decode_tps": 7.35,
+   "text": " The file calls the following API routes:\n\n1. `POST /api/auth/login` \u2014 for signing in.\n2. `GET /api/state` \u2014 for loading the state.\n3. `POST /api/chat` \u2014 for sending a chat message.\n4. `POST /api/chat/reset` \u2014 for resetting a chat session.\n5. `POST /api/shop/order` \u2014 for placing a shop order.\n6. `POST /api/payments/manual` \u2014 for marking a payment as paid manually.\n7. `POST /api/refunds/request` \u2014 for requesting a refund.\n8. `POST /api/payments/statement"
+  },
+  {
+   "ctx": 10309,
+   "prompt_n": 16,
+   "prompt_tps": 7.39,
+   "decode_n": 128,
+   "decode_tps": 7.05,
+   "text": " The sign-in process is handled by the `signIn()` function, which is called when the server responds with an `auth` flag. It renders a sign-in form with fields for mobile number or email and password, and a sign-in button. The sign-in button's click handler calls the `/api/auth/login` endpoint with the entered credentials. If the login is successful, it calls the `load()` function to refresh the state and render the console. If not, it shows an error toast. The user can also press Enter in the password field to trigger the sign-in. The sign-in form is displayed when the user is not"
+  }
+ ],
+ "prefill": {
+  "ctx": 10309,
+  "prompt_n": 10309,
+  "prompt_tps": 18.67,
+  "decode_n": 8,
+  "decode_tps": 5.93,
+  "text": " The dashboard render function is the `V"
+ },
+ "decode_mean": 7.16
+}

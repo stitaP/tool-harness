@@ -40,6 +40,9 @@ try:
             time.sleep(1)
     agree = total = 0
     per = []
+    DETAIL = int(os.environ.get("TF_DETAIL", "0"))
+    misses = []
+    allp = []
     t0 = time.time()
     for prompt, answer in zip(PROMPTS, ref):
         templ = post("/apply-template", {"messages": [{"role": "user", "content": prompt}]})["prompt"]
@@ -48,14 +51,21 @@ try:
         a = 0
         for i, t in enumerate(rid):
             r = post("/completion", {"prompt": pid + rid[:i], "n_predict": 1, "temperature": 0, "cache_prompt": True,
-                                     "return_tokens": True, "samplers": ["top_k"], "top_k": 1})
+                                     "return_tokens": True, "samplers": ["top_k"], "top_k": 1, **({"n_probs": 3} if DETAIL else {})})
             g = (r.get("tokens") or [None])[0]
             a += int(g == t)
+            if DETAIL == 2:   # TF_DETAIL=2: every position's top candidates (compare settings' probabilities)
+                import math
+                allp.append([(c.get("id"), math.exp(c.get("logprob", -99))) for c in (r.get("completion_probabilities") or [{}])[0].get("top_logprobs", [])])
+            if DETAIL and g != t:   # TF_DETAIL=1: each miss with the model's top candidates (a near-tie or a real change?)
+                import math
+                top = [(c.get("id"), round(math.exp(c.get("logprob", -99)), 4)) for c in (r.get("completion_probabilities") or [{}])[0].get("top_logprobs", [])]
+                misses.append({"prompt": len(per) + 1, "i": i, "ref": t, "got": g, "top": top})
         per.append(round(a / max(1, len(rid)), 4))
         agree += a; total += len(rid)
         print(f"[{name}] prompt {len(per)}: {a}/{len(rid)} ({per[-1]:.1%})", flush=True)
     row = {"kind": "tf-agreement", "name": name, "ref": ref_name, "time": time.strftime("%FT%T"), "top1_agreement": round(agree / total, 4),
-           "tokens": total, "per_prompt": per, "seconds": round(time.time() - t0), "cmd": " ".join(cmd), "log": log_path}
+           "tokens": total, "per_prompt": per, "seconds": round(time.time() - t0), "cmd": " ".join(cmd), "log": log_path, **({"misses": misses} if DETAIL else {}), **({"probs": allp} if DETAIL == 2 else {})}
     open(os.path.join(logdir, "tfagree.jsonl"), "a").write(json.dumps(row) + "\n")
     print(f"[{name}] AGREEMENT {row['top1_agreement']:.2%} over {total} tokens", flush=True)
 finally:
