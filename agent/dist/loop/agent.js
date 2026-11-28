@@ -212,6 +212,8 @@ export function outputBudget(contextWindow, promptTokens, cap, ceiling) {
         n = Math.min(n, ceiling);
     return Math.max(512, n);
 }
+/** Stall timer per session (stall_minutes): last progress signature and when it last changed. */
+const stallState = new Map();
 export async function runTurn(rt, o) {
     const sid = o.sessionId;
     const session = rt.ensureSystemPrompt(sid);
@@ -296,7 +298,11 @@ export async function runTurn(rt, o) {
     // stall watchdog (kanban): the card's check result, probed after writes and every few minutes; no change for
     // stall_minutes ends the attempt instead of letting it run to the time cap
     const stallMs = Number(rt.db.getSession(sid)?.meta?.stall_minutes ?? 0) * 60_000;
-    let lastSig, lastChangeAt = Date.now(), lastProbeAt = 0; // reading-switched-off refusals in a row (the model keeps asking to read instead of writing)
+    // kept per session, not per turn: a goal run continues in new turns, and a stall timer that restarted with each turn
+    // never reached stall_minutes (DineFlow US0451 re-listed the same folders for 80 minutes across turns)
+    const st0 = stallState.get(sid) ?? { at: Date.now() };
+    stallState.set(sid, st0);
+    let lastSig = st0.sig, lastChangeAt = st0.at, lastProbeAt = 0; // reading-switched-off refusals in a row (the model keeps asking to read instead of writing)
     let writeOnlyByClock = 0; // minutes, when the clock (not the step count) switched reading off
     const WRITE_ONLY_NOTE = (n) => `[Harness note: ${writeOnlyByClock ? `${writeOnlyByClock} minutes without writing any of this card's files` : `${n} steps in a row without writing anything, after three reminders`}. Reading is switched off now: ` +
         `only write_file, patch and kanban work until you write a file. Write the file(s) this task needs from what you already know. ` +
@@ -784,6 +790,7 @@ export async function runTurn(rt, o) {
                             if (sig !== lastSig) {
                                 lastSig = sig;
                                 lastChangeAt = Date.now();
+                                stallState.set(sid, { sig, at: lastChangeAt });
                             }
                         }
                         catch { /* a probe failure is not progress either */ }

@@ -4,8 +4,8 @@
  * `<repo>/.stitap-worktrees/<name>`, which is added to the repo's .git/info/exclude.
  */
 import { execFile } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
 
 export interface Worktree { name: string; path: string; branch: string; base: string; root: string; cwd: string }
 
@@ -91,7 +91,18 @@ export async function commitAll(path: string, message: string): Promise<boolean>
 
 /** Merge the worktree's branch into the branch checked out in the main folder. Aborts and throws on a conflict. */
 export async function mergeWorktree(w: Pick<Worktree, "root" | "branch">, message?: string): Promise<string> {
-  const r = await git(["merge", "--no-ff", "--no-edit", ...(message ? ["-m", message] : []), w.branch], w.root, 120_000);
+  let r = await git(["merge", "--no-ff", "--no-edit", ...(message ? ["-m", message] : []), w.branch], w.root, 120_000);
+  // untracked files in the main checkout that the branch adds (work left there before worktrees were in use, GridSight
+  // 2026-11-28): move them to .stitap/merge-backup/<time>/ (kept, not deleted) and merge again
+  const blocked = r.code !== 0 && /untracked working tree files would be overwritten/.test(r.out)
+    ? [...r.out.split(/would be overwritten by merge:/)[1]?.split(/Please move or remove/)[0]?.matchAll(/^\s+(\S.*)$/gm) ?? []].map((m) => m[1].trim()).filter(Boolean) : [];
+  if (blocked.length) {
+    await git(["merge", "--abort"], w.root);
+    const dir = join(w.root, ".stitap", "merge-backup", new Date().toISOString().replace(/[:.]/g, "-"));
+    for (const f of blocked) { const to = join(dir, f); mkdirSync(dirname(to), { recursive: true }); try { renameSync(join(w.root, f), to); } catch { /* left in place */ } }
+    r = await git(["merge", "--no-ff", "--no-edit", ...(message ? ["-m", message] : []), w.branch], w.root, 120_000);
+    if (r.code === 0) return `${r.out}\n(moved ${blocked.length} untracked file(s) that were in the way to ${dir})`;
+  }
   if (r.code !== 0) {
     await git(["merge", "--abort"], w.root);
     throw new Error(`merging ${w.branch} failed (the merge was aborted, nothing changed): ${r.out.slice(0, 600)}`);

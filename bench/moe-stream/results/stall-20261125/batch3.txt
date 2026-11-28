@@ -1,0 +1,12 @@
+[r1base] MEAN decode 15.32 tok/s
+peak wired 11.62 GiB, lowest reclaimable 0.79 GiB
+[r1s118] MEAN decode 9.51 tok/s
+peak wired 12.21 GiB, lowest reclaimable 0.68 GiB
+[r1la3] MEAN decode 14.75 tok/s
+peak wired 11.67 GiB, lowest reclaimable 0.78 GiB
+[r2base] MEAN decode 15.03 tok/s
+peak wired 11.60 GiB, lowest reclaimable 0.81 GiB
+[r2s118] MEAN decode 10.56 tok/s
+peak wired 12.08 GiB, lowest reclaimable 0.69 GiB
+[r2la3] MEAN decode 14.91 tok/s
+peak wired 11.58 GiB, lowest reclaimable 0.83 GiB

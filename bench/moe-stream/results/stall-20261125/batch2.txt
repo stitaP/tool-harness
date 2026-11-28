@@ -1,0 +1,85 @@
+=== pm4
+[pm4] MEAN decode 15.49 tok/s
+[pm4] hit rate 86.50%, 37.19 misses/decode token, 77.61 MiB/decode token read, stall 21.90 ms/decode token, 90.00 ms/prompt token
+[pm4] hit rate 87.38%, 34.31 misses/decode token, 86.92 MiB/decode token read, stall 24.86 ms/decode token, 60.74 ms/prompt token
+[pm4] hit rate 88.51%, 31.49 misses/decode token, 78.76 MiB/decode token read, stall 21.03 ms/decode token, 63.65 ms/prompt token
+slots: 
+2026-11-25T07:15:59 done (exit 0): peak wired 11.62 GiB, lowest reclaimable 0.82 GiB
+=== gt8
+[gt8] MEAN decode 14.32 tok/s
+[gt8] hit rate 92.78%, 18.31 misses/decode token, 99.20 MiB/decode token read, stall 24.84 ms/decode token, 107.18 ms/prompt token
+[gt8] hit rate 94.22%, 14.44 misses/decode token, 107.99 MiB/decode token read, stall 25.61 ms/decode token, 73.02 ms/prompt token
+[gt8] hit rate 94.59%, 13.40 misses/decode token, 103.77 MiB/decode token read, stall 28.79 ms/decode token, 93.49 ms/prompt token
+slots: 
+2026-11-25T07:17:31 done (exit 0): peak wired 11.72 GiB, lowest reclaimable 0.80 GiB
+=== gi2
+[gi2] MEAN decode 11.99 tok/s
+[gi2] hit rate 89.62%, 26.55 misses/decode token, 104.35 MiB/decode token read, stall 24.85 ms/decode token, 95.63 ms/prompt token
+[gi2] hit rate 92.14%, 20.44 misses/decode token, 100.09 MiB/decode token read, stall 22.06 ms/decode token, 68.72 ms/prompt token
+[gi2] hit rate 92.96%, 18.40 misses/decode token, 98.12 MiB/decode token read, stall 20.63 ms/decode token, 63.46 ms/prompt token
+slots: 
+2026-11-25T07:19:16 done (exit 0): peak wired 11.72 GiB, lowest reclaimable 0.77 GiB
+=== pi4
+[pi4] MEAN decode 15.44 tok/s
+[pi4] hit rate 90.23%, 24.98 misses/decode token, 101.42 MiB/decode token read, stall 25.97 ms/decode token, 94.20 ms/prompt token
+[pi4] hit rate 92.24%, 20.06 misses/decode token, 96.00 MiB/decode token read, stall 23.25 ms/decode token, 75.60 ms/prompt token
+[pi4] hit rate 92.91%, 18.35 misses/decode token, 97.04 MiB/decode token read, stall 21.52 ms/decode token, 70.93 ms/prompt token
+slots: 
+2026-11-25T07:20:44 done (exit 0): peak wired 11.65 GiB, lowest reclaimable 0.79 GiB
+=== la3
+[la3] MEAN decode 15.78 tok/s
+[la3] hit rate 90.91%, 23.41 misses/decode token, 108.54 MiB/decode token read, stall 20.18 ms/decode token, 83.41 ms/prompt token
+[la3] hit rate 92.67%, 18.87 misses/decode token, 105.14 MiB/decode token read, stall 21.95 ms/decode token, 67.87 ms/prompt token
+[la3] hit rate 93.33%, 17.20 misses/decode token, 105.45 MiB/decode token read, stall 22.15 ms/decode token, 67.40 ms/prompt token
+slots: 
+2026-11-25T07:22:09 done (exit 0): peak wired 11.57 GiB, lowest reclaimable 0.81 GiB
+=== la4
+[la4] MEAN decode 12.11 tok/s
+[la4] hit rate 91.17%, 22.90 misses/decode token, 114.07 MiB/decode token read, stall 20.37 ms/decode token, 89.24 ms/prompt token
+[la4] hit rate 93.11%, 18.00 misses/decode token, 115.74 MiB/decode token read, stall 20.15 ms/decode token, 71.89 ms/prompt token
+[la4] hit rate 93.42%, 17.19 misses/decode token, 121.23 MiB/decode token read, stall 19.96 ms/decode token, 65.41 ms/prompt token
+slots: 
+2026-11-25T07:23:51 done (exit 0): peak wired 11.68 GiB, lowest reclaimable 0.80 GiB
+=== ne1
+[ne1] MEAN decode 14.27 tok/s
+[ne1] hit rate 90.74%, 23.54 misses/decode token, 100.83 MiB/decode token read, stall 24.04 ms/decode token, 88.91 ms/prompt token
+[ne1] hit rate 92.93%, 18.44 misses/decode token, 95.84 MiB/decode token read, stall 17.48 ms/decode token, 69.02 ms/prompt token
+[ne1] hit rate 92.46%, 18.80 misses/decode token, 104.71 MiB/decode token read, stall 25.28 ms/decode token, 64.38 ms/prompt token
+slots: 
+2026-11-25T07:25:24 done (exit 0): peak wired 11.66 GiB, lowest reclaimable 0.80 GiB
+=== io1
+[io1] MEAN decode 13.37 tok/s
+[io1] hit rate 90.61%, 23.85 misses/decode token, 85.94 MiB/decode token read, stall 37.92 ms/decode token, 130.53 ms/prompt token
+[io1] hit rate 92.04%, 20.00 misses/decode token, 87.82 MiB/decode token read, stall 37.21 ms/decode token, 97.59 ms/prompt token
+[io1] hit rate 92.48%, 18.80 misses/decode token, 87.31 MiB/decode token read, stall 35.62 ms/decode token, 113.85 ms/prompt token
+slots: 
+2026-11-25T07:27:01 done (exit 0): peak wired 11.55 GiB, lowest reclaimable 0.81 GiB
+=== io3
+[io3] MEAN decode 15.61 tok/s
+[io3] hit rate 90.93%, 23.44 misses/decode token, 101.77 MiB/decode token read, stall 24.32 ms/decode token, 82.79 ms/prompt token
+[io3] hit rate 92.49%, 19.42 misses/decode token, 98.72 MiB/decode token read, stall 24.42 ms/decode token, 67.52 ms/prompt token
+[io3] hit rate 92.49%, 19.22 misses/decode token, 102.55 MiB/decode token read, stall 25.84 ms/decode token, 75.44 ms/prompt token
+slots: 
+2026-11-25T07:28:27 done (exit 0): peak wired 11.55 GiB, lowest reclaimable 0.84 GiB
+=== s118
+[s118] MEAN decode 16.33 tok/s
+[s118] hit rate 90.65%, 24.19 misses/decode token, 95.77 MiB/decode token read, stall 20.04 ms/decode token, 84.52 ms/prompt token
+[s118] hit rate 92.38%, 19.68 misses/decode token, 94.68 MiB/decode token read, stall 19.41 ms/decode token, 66.36 ms/prompt token
+[s118] hit rate 93.43%, 17.09 misses/decode token, 94.57 MiB/decode token read, stall 19.35 ms/decode token, 55.55 ms/prompt token
+slots: 
+2026-11-25T07:29:51 done (exit 0): peak wired 12.05 GiB, lowest reclaimable 0.74 GiB
+=== s118c16
+[s118c16] MEAN decode 14.51 tok/s
+[s118c16] hit rate 91.45%, 22.36 misses/decode token, 90.54 MiB/decode token read, stall 21.77 ms/decode token, 87.67 ms/prompt token
+[s118c16] hit rate 92.50%, 19.34 misses/decode token, 96.52 MiB/decode token read, stall 23.16 ms/decode token, 68.43 ms/prompt token
+[s118c16] hit rate 93.16%, 17.90 misses/decode token, 93.82 MiB/decode token read, stall 20.20 ms/decode token, 60.61 ms/prompt token
+slots: 
+2026-11-25T07:31:21 done (exit 0): peak wired 12.02 GiB, lowest reclaimable 0.71 GiB
+=== s120
+[s120] MEAN decode 14.21 tok/s
+[s120] hit rate 91.99%, 20.91 misses/decode token, 92.65 MiB/decode token read, stall 22.05 ms/decode token, 79.75 ms/prompt token
+[s120] hit rate 92.68%, 18.95 misses/decode token, 96.54 MiB/decode token read, stall 20.64 ms/decode token, 72.55 ms/prompt token
+[s120] hit rate 92.67%, 19.07 misses/decode token, 95.47 MiB/decode token read, stall 20.47 ms/decode token, 62.91 ms/prompt token
+slots: 
+2026-11-25T07:32:53 done (exit 0): peak wired 12.19 GiB, lowest reclaimable 0.69 GiB
+BATCH DONE

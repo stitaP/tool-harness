@@ -6,7 +6,7 @@
 # Run only when no other big model server is up (16 GB Mac). Each server runs under memguard.
 H=${0:A:h}; D=${OUT:-$H/results}; mkdir -p $D
 M=${MODEL:-$H/flint-cut3.tokenwing.gguf}
-BIN=${TWBIN:-$HOME/Documents/AgenticAI/tokenwing/build-cpu/bin}/llama-server
+BIN=${TWBIN:-$HOME/Documents/AgenticAI/tokenwing/upstream/build-cpu/bin}/llama-server
 G="python3 $H/../domain/memguard.py --log $D/memguard.log --"
 BASE=(-m $M -fit off -c 2048 -fa on -np 1 -ngl 0 -t 4 --jinja)
 STREAM=(--moe-stream model --moe-stream-slots 16 --moe-stream-io-threads 2 --moe-stream-gpu-layers 0 --moe-stream-policy decay)

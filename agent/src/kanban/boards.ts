@@ -62,7 +62,15 @@ export class Boards {
     for (const c of this.cards()) if (!c.board) { c.board = first.id; this.rt.db.putRecord("kanban", c.id, c); }
   }
 
-  activeId(): string { this.ensure(); return this.rt.db.getMeta<string>("kanban_active") as string; }
+  /**
+   * A board pinned for this process only (a swarm working its own board): this process lists, ticks and creates cards
+   * on it, while the profile's active board (the web UI, other swarms, `kanban run`) stays as it is. Several swarms can
+   * then share one profile, each on its own board.
+   */
+  private pinned?: string;
+  pin(ref: string | null): BoardInfo | null { if (ref === null) { this.pinned = undefined; return null; } const b = this.need(ref); this.pinned = b.id; return b; }
+  pinnedId(): string | undefined { return this.pinned; }
+  activeId(): string { this.ensure(); return this.pinned ?? (this.rt.db.getMeta<string>("kanban_active") as string); }
   active(): BoardInfo { return this.get(this.activeId())!; }
 
   get(ref: string): BoardInfo | null {
@@ -160,6 +168,7 @@ export class Boards {
   use(ref: string): BoardInfo {
     const b = this.need(ref);
     if (b.archived) throw new Error(`"${b.name}" is archived: unarchive it first`);
+    if (this.pinned) { this.pinned = b.id; return b; }   // a pinned process moves its own pin, not the profile's active board
     this.rt.db.setMeta("kanban_active", b.id);
     this.rt.emitEvent("*", { type: "kanban_board", board: b });
     return b;

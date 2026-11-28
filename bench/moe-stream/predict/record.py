@@ -9,7 +9,7 @@ needs for its per-kind quality gate), run under memguard. Per recording DIR:
 A recording is complete when DIR/meta.json exists; complete ones are skipped.
 
 usage: python3 record.py --prompts prompts.json --out RECDIR --model GGUF [--only a01,b03] [--tokens 256] [-- extra server flags]
-env TWBIN = directory of llama-server (default ~/Documents/AgenticAI/tokenwing/build-cpu/bin)
+env TWBIN = directory of llama-server (default ~/Documents/AgenticAI/tokenwing/upstream/build-cpu/bin)
 """
 import argparse, json, os, signal, subprocess, sys, time, urllib.request
 
@@ -25,7 +25,7 @@ ap.add_argument("--only", default="")
 ap.add_argument("--tokens", type=int, default=256)
 ap.add_argument("--port", type=int, default=8098)
 a = ap.parse_args(argv)
-twbin = os.environ.get("TWBIN", os.path.expanduser("~/Documents/AgenticAI/tokenwing/build-cpu/bin"))
+twbin = os.environ.get("TWBIN", os.path.expanduser("~/Documents/AgenticAI/tokenwing/upstream/build-cpu/bin"))
 memguard = os.path.join(HERE, "..", "domain", "memguard.py")
 os.makedirs(a.out, exist_ok=True)
 prompts = json.load(open(a.prompts))

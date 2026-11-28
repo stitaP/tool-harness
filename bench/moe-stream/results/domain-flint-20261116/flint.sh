@@ -1,6 +1,6 @@
 #!/bin/zsh
 # usage: flint.sh NAME RECDIR|- [domain_bench options] [-- extra server flags]
-TWB=${TWBIN:-$HOME/Documents/AgenticAI/tokenwing/build-cpu/bin}
+TWB=${TWBIN:-$HOME/Documents/AgenticAI/tokenwing/upstream/build-cpu/bin}
 R=${0:A:h}
 NAME=$1; REC=$2; shift 2
 BOPTS=(); while [[ $# -gt 0 && $1 != "--" ]]; do BOPTS+=$1; shift; done; [[ $1 == "--" ]] && shift

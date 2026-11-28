@@ -1,0 +1,40 @@
+We need answer user. Need parse. They ask: "Return this file unchanged except: add a one-line // comment above each exported function. Output only the code."
+
+We need modify provided code. Must output only code. Need be careful. We need add one-line // comment above each exported function. Exported functions: isDownloadedData, cardDoctor. Also exported interface DoctorCard? They said each exported function, not interface. So only functions. Add one-line // comment above each exported function. Probably immediately above function line, not JSDoc? "one-line // comment above each exported function" means add a comment line like // Handles downloaded data files. Above function. Should not alter rest. Return file unchanged except that. Output only code.
+
+Need ensure no extra text. We can copy code. Need maybe preserve comments. Add one-line // comment above each exported function.
+
+For isDownloadedData: above `export function isDownloadedData...` add `// Returns true for files a model cannot author, such as datasets and archives.`
+
+For cardDoctor: above `export function cardDoctor...` add `// Checks a card for problems that retrying cannot fix.`
+
+Should we include interface? No.
+
+Need output only code. Could include original comments. Ensure no changes except added comments.
+
+Let's craft final with code block? User says Output only the code. Usually should not include markdown code fence? "Output only the code" means just code. We'll output raw code, no fences.
+
+Need check code completeness. The provided snippet ends mid-code: `for example "${script}": "${runner}${runner === "`. It's truncated. We should return unchanged except comment. So copy exactly, including truncation? Probably yes. But final answer should be code. We can copy.
+
+Let's carefully copy. Might be long. Need not make mistakes.
+
+Original:
+
+/**
+ * Card doctor: problems in a card that no amount of retrying fixes, found by the harness itself (no model call) before
+ * the worker starts, and shown in the card and in a block comment. Seen on the cookie board: a card asking for a React
+ * .tsx file in a project without React (the file broke the project's type check), a check whose test folder did not
+ * exist, a check calling a command that was not installed.
+ *
+ * Also: the failure signature the board compares between attempts (the same failure twice means retrying will not help),
+ * and the progress signature the stall watchdog compares while a worker runs.
+ */
+import { existsSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+
+export interface DoctorCard { files?: string[]; test_cmd?: string; writes_tests?: boolean }
+
+const UI = ["react", "preact", "next", "vue", "svelte", "solid-js", "@angular/core"];
+
+/** Files a model cannot author: downloaded datasets and maps, archives, model weights
+=====

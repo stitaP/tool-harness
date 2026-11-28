@@ -1,0 +1,34 @@
+Add Server-Sent Events live update channel
+
+USER STORY
+As a restaurant operator, I want a Server-Sent Events channel from the Node server, so that installable apps receive live updates without polling.
+
+CONTEXT CAPSULE (read this first)
+- What: Add an SSE endpoint and server-side emitter used by the installable web apps for live updates.
+- Why: The fixed stack requires live updates by Server-Sent Events from the same server, so the foundation must prove the channel before feature apps depend on it.
+- Where it sits: epic E1 "Foundations and shared platform" of DineFlow Systems Plan
+- Spec: .stitap/design/dineflow-systems-plan-2026-11-25-rb00b/source.md (the design this board was made from; research notes are next to it in research.md)
+- Files: src/modules/events.ts, apps/console/server.mjs, tests/E1-S3-events.test.mjs
+
+STEPS
+1. Create an SSE emitter module with connection management.
+2. Add an SSE subscribe endpoint to the Node built-in server.
+3. Add a test-only or internal publish trigger or endpoint for emitting events.
+4. Run the Node built-in test runner command for the SSE tests.
+
+HOW TO CHECK IT WORKS
+- Command: node --test tests/E1-S3-events.test.mjs  (must exit 0)
+
+TEST CASES
+- Given a client subscribes to the SSE endpoint, when an event is published, then the client receives the event.
+
+HOW TO UNDO IT
+- Remove the SSE module and endpoint wiring added for this story.
+
+REFERENCES (from the research; read before coding)
+- https://dev.to/franklinthaker/real-time-data-with-server-sent-events-sse-in-nodejs-4hba
+
+RULES
+- Build what the spec and this card say; if they disagree or something is unclear, comment on this ticket instead of guessing.
+- Look up exact versions, commands and APIs in the references or official docs before using them.
+- Commit with the ticket key first. Size: M.

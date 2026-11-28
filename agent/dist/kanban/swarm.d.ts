@@ -33,7 +33,11 @@ export declare class SwarmManager {
     private started;
     constructor(rt: Runtime, agents: SwarmAgent[], project: string);
     event(type: string, data: Record<string, unknown>): void;
-    /** Give every ready card without a healthy agent to the best healthy agent for its kind (fewest cards in hand). */
+    /**
+     * Give each ready card to an agent. An agent keeps a waiting card only while it has room to start it; otherwise the card
+     * goes to the best agent with room. Strengths and track records are preferences, never a reason to leave an agent idle
+     * (PrakritTattva fix, 2026-11-28: every card went to the one agent with "general" strength while the other did nothing).
+     */
     assign(): number;
     /** An agent whose cards failed on model errors three times in a row is benched; its ready cards are reassigned. */
     noteResult(c: Card, ok: boolean, modelError: boolean): void;
@@ -44,6 +48,9 @@ export declare class SwarmManager {
  */
 export declare function holdTicker(rt: Runtime): () => void;
 export interface SwarmRunOpts {
+    only?: string[]; /** run this many agents: the healthiest, fastest ones with the best records */
+    count?: number; /** work this board (pinned for this process) instead of the active one */
+    board?: string;
     project?: string;
     max?: number;
     intervalS?: number;
@@ -93,4 +100,19 @@ export declare function buildApps(rt: Runtime, dirs: string[], o?: BuildAppsOpts
  *   wiki/agents/records.json  the same numbers the Manager reads when it assigns cards
  * Written from the timeline and the board, never by a model: these pages are facts.
  */
+/** How well the swarm ran cards at the same time, from its timeline and the board. */
+export declare function concurrency(evs: any[], cards: {
+    key?: string;
+    comments?: {
+        text: string;
+    }[];
+}[]): {
+    peak: number;
+    parallelMin: number;
+    busyMin: number;
+    agentsAtOnce: number;
+    merged: number;
+    conflicts: number;
+    finished: number;
+};
 export declare function writeSwarmWiki(rt: Runtime, project: string, mgr: SwarmManager): string[];

@@ -1,0 +1,47 @@
+Rider app Traccar GPS connection status screen
+
+USER STORY
+As a delivery rider, I want to see live GPS connection status and send location updates through Traccar, so that customer delivery tracking stays live.
+
+CONTEXT CAPSULE (read this first)
+- What: Build rider mobile screen for Traccar Client connection status, location enablement, and delivery tracking event emission.
+- Why: The delivery tracking epic needs rider-side GPS connectivity but does not have a dedicated rider app screen story for Traccar connection status.
+- Where it sits: epic E5 "Customer, feedback, and delivery flows" of DineFlow Systems Plan
+- Spec: .stitap/design/dineflow-systems-plan-2026-11-25-rb00b/source.md (the design this board was made from; research notes are next to it in research.md)
+- Files: src/apps/rider/gps-status.ts, src/services/traccarLocation.ts, tests/E5-G3-rider-gps-status.test.mjs
+
+INPUTS NEEDED FROM THE OWNER (never make these up; if this card and the spec do not give one, ask on this ticket and use a TODO_OWNER placeholder meanwhile)
+- Traccar server URL
+- Rider device ID
+- Delivery order ID
+
+REUSE FIRST (tested code from the owner's earlier project; copy into this project and adapt names, roles, prices and data paths — do not rewrite it)
+- /Users/prasu/Documents/GitHub/tool-harness/examples/oat-and-ember-bakes/src/modules/tracking.ts (Traccar positions into the fleet)
+- /Users/prasu/Documents/GitHub/tool-harness/examples/oat-and-ember-bakes/docker-compose.traccar.yml
+- /Users/prasu/Documents/GitHub/tool-harness/examples/oat-and-ember-bakes/apps/console/public/m/m.js (driver app screens)
+
+STEPS
+1. Show Traccar server connection state.
+2. Enable GPS location permission state.
+3. Send rider location to Traccar during active delivery.
+4. Emit delivery tracking event on location update.
+
+HOW TO CHECK IT WORKS
+- Command: node --test tests/E5-G3-rider-gps-status.test.mjs  (must exit 0)
+
+TEST CASES
+- Rider GPS status screen shows connected state.
+- Location event emitted during active delivery.
+
+HOW TO UNDO IT
+- Disable rider GPS event emission and restore previous tracking state.
+
+REFERENCES (from the research; read before coding)
+- https://traccar.org/
+
+RULES
+- Reuse first (owner's rule for every project): this owner's earlier projects are the base. Before writing any module, read the REUSE FIRST sources on this card and run use_tool("capability", {action: "search", query: …}); copy and adapt tested code instead of rewriting it. The check fails when a strong earlier match is ignored.
+- Stack (fixed): plain Node.js ES modules on node:http, TypeScript in src/modules/ (Node runs .ts directly), JSON/JSONL under data/, app screens as plain HTML/JS under apps/console/public/<app>/, live updates over the SSE channel, tests with `node --test`. No React, .tsx, Prisma, ORM or npx tools.
+- Build what the spec and this card say; if they disagree or something is unclear, comment on this ticket instead of guessing.
+- Look up exact versions, commands and APIs in the references or official docs before using them.
+- Commit with the ticket key first. Size: M.

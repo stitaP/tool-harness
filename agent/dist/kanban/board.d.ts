@@ -356,6 +356,19 @@ export declare class KanbanBoard {
      */
     private failStatus;
     /**
+     * A card whose own check passes but which keeps breaking earlier cards' checks (a rewrite that dropped what they relied
+     * on) gets one follow-up card per broken card: "make <its check> pass again without breaking <this card's check>". The
+     * follow-ups run one after another (they edit the same files), the card waits on them (depends_on) and gets fresh
+     * attempts to close. DineFlow US0451 used all five attempts on four regressions at once; one at a time is a card a
+     * small model can finish.
+     */
+    splitRegressions(c: Card, detail: string): Card[];
+    /**
+     * Add the test files of a card's check to the project's .stitap-protected (file tools never write there), with a note
+     * naming the card. Returns the files newly locked. Shared helpers are not locked: only files named in the check.
+     */
+    lockTests(c: Card): string[];
+    /**
      * Strong copy-from matches (modules from example projects or other projects) that the card's files do not build on.
      * Used = a changed file imports it, or shares at least a fifth of its meaningful lines; `NO REUSE: <reason>` in a card
      * file opts out (logged on the card).
@@ -406,7 +419,8 @@ export declare class KanbanBoard {
     /** Hybrid mode: the keys of open cards assigned to an external worker, which the commit hook also accepts. */
     writeExternalKeys(gitDir: string): void;
     /** Put cards that were left running by a crash or power cut back on the queue. */
-    recover(): Card[];
+    /** `board`: only that board's cards (a swarm restarting must not re-queue the cards another swarm on the profile is running). */
+    recover(board?: string): Card[];
     /** Remove the commit-key lock when it holds this card's key. */
     releaseLock(c: Card): void;
     /** "Stop" pressed by the user: no card is started until Resume/Dispatch. Survives a restart. */

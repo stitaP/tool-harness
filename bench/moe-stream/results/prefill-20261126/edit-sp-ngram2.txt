@@ -1,0 +1,32 @@
+We need answer user. Need parse. They ask: "Return this file unchanged except: add a one-line // comment above each exported function. Output only the code."
+
+We need modify provided code. Must output only code. Need be careful. We need add one-line // comment above each exported function. Exported functions: isDownloadedData, cardDoctor. Also exported interface DoctorCard? They said each exported function, not interface. So only functions. Add one-line // comment above each exported function. Probably above function declaration, not interface. Need unchanged except that. Output only code.
+
+We need likely preserve code exactly, add comments. Need maybe not add extra text. We must ensure no modifications other than comments. The code is long. We can copy and insert comments.
+
+Let's inspect code. It starts:
+/**
+ * Card doctor...
+ */
+import ...
+import ...
+
+export interface DoctorCard { ... }
+
+const UI = ...
+
+/** Files a model cannot author... */
+export function isDownloadedData(f: string): boolean {
+...
+}
+
+/** Card problems... */
+export function cardDoctor(...): string[] {
+...
+
+So isDownloadedData already has a JSDoc comment above it. User wants add a one-line // comment above each exported function. Does that mean add a // comment in addition? Or maybe ensure there is one-line // comment above each exported function. The existing isDownloadedData has JSDoc, not // comment. cardDoctor has JSDoc. We need add one-line // comment above each exported function. Could add e.g. `// Check whether a filename points at data a model cannot author.` above isDownloadedData, and `// Find card problems that retrying cannot fix.` above cardDoctor. But "unchanged except: add a one-line // comment above each exported function" means we should not alter existing comments. Add new line above function. For isDownloadedData, above JSDoc? "above each exported function" likely directly above function declaration, but JSDoc is above. Adding // comment above JSDoc might be odd. Maybe add above the JSDoc? The instruction: add a one-line // comment above each exported function. If there's existing JSDoc, maybe add // comment above function? To satisfy, maybe place // comment immediately above function declaration, after existing JSDoc? But "above function" could mean before JSDoc? Hmm.
+
+We should probably add a one-line // comment directly above the exported function declaration, perhaps after existing JSDoc? But that would be above function but below JSDoc, not conventional. Or above JSDoc? The JSDoc is documentation, not the function. To add a // comment above each exported function, maybe put it before the JSDoc? That would be above function. But might look weird.
+
+Maybe the expected transformation: for each exported function, add a comment line like `// TODO: ...`? No, just one-line // comment. Could be any comment.
+=====
