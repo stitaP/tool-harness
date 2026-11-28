@@ -25,6 +25,9 @@ export interface ChatRequest {
   /** Cap a reasoning model's thinking for this call (tokens), e.g. a JSON verdict needs little. Sent to local llama.cpp servers
    * (`thinking_budget_tokens`, which ends the thinking and forces the answer); other servers ignore the field's absence. */
   thinkingBudget?: number;
+  /** The agent session this call belongs to: sent as X-Conversation-Id to local servers, so TokenWing's --cache-disk
+   * restores that chat's prompt state when the harness switches between sessions instead of reading it all again. */
+  conversation?: string;
 }
 
 export interface ChatResponse {

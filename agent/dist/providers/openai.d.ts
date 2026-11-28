@@ -38,6 +38,11 @@ export declare class OpenAIProvider implements Provider {
      */
     chat(req: ChatRequest): Promise<ChatResponse>;
     private chatOnce;
+    /**
+     * `idle` gets a re-armable timer: the request timeout covers the wait for the answer to start, and while it streams
+     * each piece re-arms it, so a long but steady answer is not cut off. With one fixed timeout over the whole stream, a
+     * remote model writing a long file was cut at 600 s and retried from scratch three times (DineFlow US0414, 2026-11-26).
+     */
     private post;
     private readJson;
     private readStream;

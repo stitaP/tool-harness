@@ -195,3 +195,49 @@ test("agent.write_nudge_after: a run of steps that write nothing gets a 'write n
     assert.deepEqual(nudged, [false, true, false, false, false, false]);
   } finally { await t.close(); }
 });
+
+test("openai provider: a steady stream may outlast the request timeout; a stalled one is cut", async () => {
+  const { OpenAIProvider } = await import(new URL("../dist/providers/openai.js", import.meta.url).href);
+  const http = await import("node:http");
+  const srv = http.createServer((req, res) => {
+    let body = ""; req.on("data", (d) => body += d); req.on("end", () => {
+      if (!req.url.endsWith("/chat/completions")) { res.writeHead(404); return res.end(); }
+      const stall = JSON.parse(body).messages.at(-1).content === "stall";
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      let i = 0;
+      const send = () => {
+        if (i === 6) { res.write("data: [DONE]\n\n"); return res.end(); }
+        res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: `p${i}` } }] })}\n\n`); i++;
+        setTimeout(send, stall && i === 3 ? 1500 : 300);
+      };
+      send();
+    });
+  });
+  await new Promise((r) => srv.listen(0, "127.0.0.1", r));
+  const p = new OpenAIProvider({ baseUrl: `http://127.0.0.1:${srv.address().port}/v1`, model: "m", timeoutMs: 1000 });
+  try {
+    const ok = await p.chat({ messages: [{ role: "user", content: "steady" }] });
+    assert.equal(ok.content, "p0p1p2p3p4p5");
+    await assert.rejects(p.chat({ messages: [{ role: "user", content: "stall" }] }), /stopped sending|did not answer/);
+  } finally { srv.close(); }
+});
+
+test("openai provider: the session id goes to a local server as X-Conversation-Id (for --cache-disk)", async () => {
+  const { OpenAIProvider } = await import(new URL("../dist/providers/openai.js", import.meta.url).href);
+  const http = await import("node:http");
+  let seen = null;
+  const srv = http.createServer((req, res) => {
+    req.resume(); req.on("end", () => {
+      if (!req.url.endsWith("/chat/completions")) { res.writeHead(404); return res.end(); }
+      seen = req.headers["x-conversation-id"] ?? null;
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ choices: [{ message: { content: "ok" }, finish_reason: "stop" }] }));
+    });
+  });
+  await new Promise((r) => srv.listen(0, "127.0.0.1", r));
+  const p = new OpenAIProvider({ baseUrl: `http://127.0.0.1:${srv.address().port}/v1`, model: "m" });
+  try {
+    await p.chat({ messages: [{ role: "user", content: "hi" }], conversation: "s_abc", stream: false });
+    assert.equal(seen, "s_abc");
+  } finally { srv.close(); }
+});

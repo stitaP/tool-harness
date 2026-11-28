@@ -484,7 +484,7 @@ export async function runTurn(rt, o) {
             let resp;
             try {
                 resp = await provider.chat({
-                    messages, tools: callSchemas.length ? callSchemas : undefined, signal: o.signal, maxTokens, effort: effortOf(rt, sid), tier: rt.db.getSession(sid)?.meta?.router_tier, prefer: rt.db.getSession(sid)?.meta?.router_prefer,
+                    messages, tools: callSchemas.length ? callSchemas : undefined, signal: o.signal, maxTokens, effort: effortOf(rt, sid), conversation: sid, tier: rt.db.getSession(sid)?.meta?.router_tier, prefer: rt.db.getSession(sid)?.meta?.router_prefer,
                     onToken: (t) => emit({ type: "token", text: t }),
                     onReasoning: (t) => emit({ type: "reasoning", text: t }),
                     stream: rt.cfg.data.agent.stream,
@@ -538,8 +538,14 @@ export async function runTurn(rt, o) {
             rt.db.addUsage({ session_id: sid, model: resp.model, input_tokens: resp.usage.input, output_tokens: resp.usage.output, cached_tokens: resp.timings?.cacheTokens, kind: o.depth ? "subagent" : "main" });
             emit({ type: "model_call", model: resp.model, usage: resp.usage, timings: resp.timings, context: { used: resp.usage.input + resp.usage.output, window: provider.contextWindow, compact_at: rt.cfg.data.compression.enabled ? rt.cfg.data.compression.threshold : null } });
             if (!resp.toolCalls.length && !resp.content.trim()) {
+                // an empty answer, often after long thinking (NVIDIA mistral-large-4 on DineFlow US0417 did this for hours): retrying
+                // the same messages gives the same empty answer, so tell the model what happened and carry its own plan forward
                 if (emptyRetries++ < 2) {
-                    emit({ type: "status", text: "Empty model response — retrying" });
+                    emit({ type: "status", text: "Empty model response — retrying with a nudge" });
+                    const plan = (resp.reasoning ?? "").trim().slice(-1200);
+                    rt.db.addMessage(sid, { role: "user", content: `[Your last reply was empty: no answer and no tool call.${plan ? ` Your own thinking ended with:\n"""${plan}"""\nDo that now.` : ""} Make the next tool call now (write_file, patch or terminal) for the very next step; keep thinking short.]`, meta: { empty_nudge: true } });
+                    result.iterations--;
+                    budget.remaining++;
                     continue;
                 }
                 result.final = "(The model returned an empty response. Try rephrasing, or switch models with /model.)";

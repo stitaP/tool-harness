@@ -1,0 +1,3 @@
+[submodule "vendor/elephant-goldfish-model"]
+	path = vendor/elephant-goldfish-model
+	url = https://github.com/google/elephant-goldfish-model.git

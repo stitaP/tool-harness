@@ -91,3 +91,31 @@ capabilities:
   use_examples: true
   licenses: [MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC]   # optional: narrow the adopt allow-list
 ```
+
+## Reuse is required (2026-11-26)
+
+The owner's rule: every project builds on what earlier projects built.
+
+- **Design:** `kanban design` gives each epic the tested modules from the shared index and the example projects that match it ("OWN EARLIER PROJECTS"). Stories then start by copying and adapting them.
+- **Cards:** a card whose READY TOOLS hold a strong copy-from module (from an example project or another project, score ≥ `kanban.reuse_min_score`, default 18, with 4 or more matched words) gets a REUSE REQUIRED line in its prompt.
+- **Check:** the card's check fails with REUSE MISSING while none of its changed files imports that module or shares at least a fifth of its meaningful lines.
+  - `kanban.reuse_required: warn` only comments; `off` disables the check.
+  - A card file that starts with `NO REUSE: <reason>` (at least 6 words) opts out, and the reason is logged on the card.
+- **Shared index:** set `capabilities.global_path: ~/.stitap/capabilities.json` in every profile, so all profiles and projects share one index.
+
+## Capability wiki (2026-11-27)
+
+Each reusable module gets one short page written by the model from its code, its test and the card that built it.
+- **Sections:** WHAT, USE (exact signatures and one example call), ADAPT (what to change for a new project), CHECK, and GOTCHAS (lessons from the card's failures).
+- **Where pages live:** next to the shared index, in `~/.stitap/wiki/`.
+- **Page checks:**
+  - every function a page's USE section names must exist in the source, or the page is rewritten once and then dropped;
+  - a page whose source file changed (sha1 in its header) is not shown until it is rebuilt.
+- **In card prompts:** pages for the top three matched modules follow READY TOOLS, so the worker reads about 300 tokens instead of the whole file.
+- **In matching:** a module with a page matches on the page's words, not only its file name and top comment.
+- **When pages are written:** after every finished card (harvest), in the background.
+- **Commands:**
+  - backfill: `harness kanban wiki build [--only part,of,id] [--max N] [--force]`
+  - read a page: `kanban wiki show <module>`
+  - list missing or stale pages: `kanban wiki check`
+- **Turning it off:** `kanban.wiki: false`.

@@ -171,10 +171,35 @@ export declare function missingCheckPaths(cwd: string, testCmd: string): string[
 export declare function importClosure(cwd: string, files: string[]): string[];
 /** The folders and files a check command runs, existing or not (pytest legal → legal; python scripts/x.py → scripts/x.py). */
 export declare function checkPathsOf(cwd: string, testCmd: string): string[];
+/**
+ * A fingerprint of the work in the folder (tracked changes and untracked files), so the no-progress stop counts real
+ * edits as progress: US0412 was stopped after 46 min of edits to orders.ts and server.mjs because its check kept
+ * saying the same last file was missing.
+ */
+export declare function workFingerprint(cwd: string): Promise<string>;
+/** Files named in a card's "REUSE FIRST" section (absolute paths; a folder counts by its code files). */
+export declare function reuseFirstSources(body: string): {
+    path: string;
+}[];
+/** Every name the test files import from the module node complained about, that the module does not export. */
+export declare function missingExportsHint(cwd: string, paths: string[], out: string): string;
+/** What to tell a worker whose check was killed for running too long. */
+export declare function checkTimeoutHint(cmd: string, seconds: number): string;
 /** sh -n on a command: the parse error's first line, or null when the shell accepts it. */
 export declare function badShell(cmd: string): string | null;
 export declare class KanbanBoard {
     private rt;
+    /** background work started by a finished card (capability wiki pages); shutdown waits for it */
+    private pending;
+    /** wiki pages of worktree cards, written once their work is merged into the main checkout */
+    private afterMerge;
+    private pendingAbort;
+    private working;
+    /** Card sessions still finishing (after their runners were interrupted at shutdown), waited for at most `ms`. */
+    settleWork(ms?: number): Promise<void>;
+    drain(): Promise<void>;
+    /** cancel background work still running (its open model request would keep the process alive after shutdown) */
+    abortPending(): void;
     private active;
     /** named boards, the active board, saving/restoring, and links between tickets on any board */
     readonly boards: Boards;
@@ -330,6 +355,16 @@ export declare class KanbanBoard {
      * row (default 2) blocks the card with the doctor's diagnosis instead of spending the remaining attempts on it.
      */
     private failStatus;
+    /**
+     * Strong copy-from matches (modules from example projects or other projects) that the card's files do not build on.
+     * Used = a changed file imports it, or shares at least a fifth of its meaningful lines; `NO REUSE: <reason>` in a card
+     * file opts out (logged on the card).
+     */
+    reuseMissing(c: Card, cwd: string): Promise<{
+        id: string;
+        summary: string;
+        path: string;
+    }[]>;
     /** The card doctor for this card (see doctor.ts). */
     doctor(c: Card): string[];
     /** Every capability source for a card's project: Tool Store, service packs, project modules, project and shared index. */
@@ -364,6 +399,10 @@ export declare class KanbanBoard {
     /** Re-run tests for done cards; a failure reopens the card and files a linked bug. */
     regression(ref?: string): Promise<string>;
     ready(): Card[];
+    /** a card assigned to a swarm agent (config agents.<name>.swarm) is worked here, as that agent */
+    isSwarmAgent(name?: string): boolean;
+    /** cards each agent is working now */
+    activeByAgent(): Record<string, number>;
     /** Hybrid mode: the keys of open cards assigned to an external worker, which the commit hook also accepts. */
     writeExternalKeys(gitDir: string): void;
     /** Put cards that were left running by a crash or power cut back on the queue. */
