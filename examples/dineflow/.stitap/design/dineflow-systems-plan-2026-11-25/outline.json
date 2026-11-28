@@ -1,0 +1,309 @@
+{
+ "overview": {
+  "title": "DineFlow Systems Build Plan",
+  "summary": "Build the DineFlow restaurant operations platform: a billing and tables POS for dine-in, takeaway, delivery, and online orders; kitchen cook allocation and timing; GST invoicing and payments; customer-facing ordering and feedback; delivery tracking; and operational reports/dashboard for the demo restaurant in Visakhapatnam. The build is for the DineFlow owner/stakeholder team and demo restaurant users, using placeholder legal and owner data until supplied.",
+  "stack": [
+   "JavaScript/TypeScript",
+   "Node.js",
+   "React",
+   "React Native or Flutter for POS/customer/rider apps",
+   "PostgreSQL",
+   "Prisma or similar ORM",
+   "REST/GraphQL API",
+   "WebSocket or Server-Sent Events for live updates",
+   "Traccar Client for rider tracking",
+   "Expo/Capacitor for installable web apps",
+   "Payment gateway SDKs with test mode"
+  ],
+  "test_strategy": "Use automated tests with a test runner such as Jest/Vitest for unit and integration tests; end-to-end harness tests for payment flows, order lifecycle, kitchen allocation, delivery tracking, invoicing, and day close; simulate payments in test mode; use test cards and UPI test flows; keep GSTIN/FSSAI as placeholders; run commands such as npm test, npm run test:e2e, and simulator-based payment tests. No real payment keys in repository; keys only via environment variables.",
+  "epics": [
+   {
+    "id": "E1",
+    "title": "Foundations and reusable integration",
+    "goal": "Establish project foundation, authentication, ordering, payments, updates, refunds, tracking, dashboards, chatbot, vendor quotes, feature guardrails, and end-to-end harness from the first example project reuse, with test-mode payment rules and placeholder legal data.",
+    "sections": [
+     2
+    ]
+   },
+   {
+    "id": "E2",
+    "title": "Billing, tables, POS, and stakeholder apps",
+    "goal": "Deliver core restaurant billing and table operations including order types, table states, KOTs, splits, merges, moves, discounts, GST invoices, payments, and day close across POS, waiter, kitchen, customer, and rider surfaces.",
+    "sections": [
+     0
+    ]
+   },
+   {
+    "id": "E3",
+    "title": "Kitchen cook allocation and live queue",
+    "goal": "Implement individual cook assignment, station skills, shifts, KOT arrival, dish assignment, start/done timing, queue simulation, break handling, and head chef drag assignment.",
+    "sections": [
+     1
+    ]
+   },
+   {
+    "id": "E4",
+    "title": "Customer, delivery, feedback, and reporting",
+    "goal": "Implement customer app wait-time estimates, online/delivery ordering, delivery tracking, feedback, and operational reports including sales, GST, cook performance, table turn time, wait-time accuracy, and stock usage/wastage.",
+    "sections": [
+     1
+    ]
+   }
+  ]
+ },
+ "notes": [
+  {
+   "index": 0,
+   "heading": "DineFlow Systems Plan … DineFlow Systems Plan › What it covers › 1. Billing and tables (POS)",
+   "summary": "The part covers DineFlow's billing and tables point-of-sale scope, including order types, table states, KOTs, splits, merges, moves, discounts, GST invoices, payments, and day close. It also frames the demo restaurant and stakeholder apps relevant to this section.",
+   "goals": [
+    "Accurate billing for dine-in, takeaway, delivery, and online orders.",
+    "Effective table management and state tracking.",
+    "Manager-approval workflow for discounts and complimentary items.",
+    "GST invoice and payment reconciliation.",
+    "Day close and cash/UPI reconciliation."
+   ],
+   "requirements": [
+    "The POS must support dine-in, takeaway, delivery, and online order types.",
+    "The table map must have states: free, seated, ordered, food served, bill asked, paid.",
+    "One outlet, a multi-cuisine family restaurant in Visakhapatnam: 24 tables (indoor, rooftop), takeaway counter, own delivery within 6 km.",
+    "Kitchen stations: tandoor, curry, Chinese wok, grill, dosa/tiffin, beverages and desserts.",
+    "Kitchen staff: 1 head chef, 8 cooks with different station skills and shifts (lunch 11:00-16:00, dinner 18:00-23:30).",
+    "Menu of about 80 items with variants (half/full), add-ons and recipes; prices in INR with GST at 5% (restaurant service).",
+    "3 delivery riders with phones (Traccar Client app), 1 store keeper, 2 cashiers, 6 waiters (captains).",
+    "Every name, number, GSTIN and FSSAI number in the demo is a placeholder; real ones come only from the owner."
+   ],
+   "constraints": [
+    "Hardware limits from demo: one outlet, 24 tables, takeaway counter, delivery within 6 km, kitchen stations, staff shifts.",
+    "Budget limits not specified in this part.",
+    "Law compliance may include GST and FSSAI requirements, though real numbers come from owner.",
+    "Platform limits: web dashboard and separate installable web apps from one server with one login and roles."
+   ],
+   "technologies": [
+    "Traccar Client app.",
+    "UPI QR, card, cash, mixed payments.",
+    "GST invoice with HSN/SAC, CGST/SGST split.",
+    "Payment-screenshot UTR check.",
+    "Web dashboard and installable web apps."
+   ],
+   "unknowns": [
+    "Exact manager PIN workflow.",
+    "Exact UPI status check implementation.",
+    "Exact payment-screenshot UTR check implementation.",
+    "Exact financial-year invoice numbering logic."
+   ],
+   "components": [
+    {
+     "name": "Billing and tables (POS)",
+     "purpose": "Covers order types, table map, KOT, splits, merges, moves, discounts, GST invoice, payments, and day close."
+    },
+    {
+     "name": "Web dashboard (desktop)",
+     "purpose": "Owner/manager live sales, table status, reports, day close, settings, accounts, and roles."
+    },
+    {
+     "name": "POS app (tablet/desktop)",
+     "purpose": "Cashier bills for dine-in, takeaway, delivery; split/merge; discounts with manager approval; UPI QR, card, cash; GST invoice; refunds request; shift close."
+    },
+    {
+     "name": "Waiter app (phone)",
+     "purpose": "Waiter captain table map, take orders, send KOTs, see live ready time, mark served, call for bill."
+    },
+    {
+     "name": "Kitchen allotment board (tablet)",
+     "purpose": "Split tickets into dishes, assign to cooks, drag reassign, see cook queue/load, pause station, mark out of stock."
+    },
+    {
+     "name": "Cook app (kitchen display per cook, tablet or phone)",
+     "purpose": "Only my queue, in order; start/done per dish; prep timer; bump when reassigned."
+    },
+    {
+     "name": "Customer app (web app, table QR and online)",
+     "purpose": "Scan table QR, see menu, order, see live wait time, call waiter, pay by UPI; online orders for pickup/delivery with live tracking."
+    },
+    {
+     "name": "Rider app (phone) + Traccar Client",
+     "purpose": "Assigned orders, pickup ready time, route, mark picked up/delivered, cash collected."
+    },
+    {
+     "name": "Stock app (phone)",
+     "purpose": "Receive purchases, daily stock count, wastage, low-stock list, purchase requests."
+    }
+   ]
+  },
+  {
+   "index": 1,
+   "heading": "DineFlow Systems Plan › What it covers › 2. Kitchen: work allotment to individual cooks (new) … DineFlow Systems Plan › What it covers › 6. Customers, feedback and reports",
+   "summary": "This part of the DineFlow Systems Plan covers kitchen work allotment to individual cooks, live wait time estimation, menu/recipes/stock, online orders and delivery, and customer feedback/reports. The build team needs to implement cook assignment, timing, wait-time estimates, stock and ordering work, delivery tracking, feedback, and reports using the named DineFlow concepts and tools.",
+   "goals": [
+    "Assign each menu item to a kitchen station with standard prep time and required skills.",
+    "Assign each incoming KOT dish automatically to the cook who can finish it earliest.",
+    "Show the head chef a kitchen plan that can be manually adjusted by dragging a dish to another cook.",
+    "Estimate live wait time for every customer and delivery order.",
+    "Track kitchen start and done events and batch dishes such as two butter naans together.",
+    "Move open kitchen queue when a cook goes on break or shift ends.",
+    "Manage menu, recipes, stock, online orders, delivery, feedback, and reports in the DineFlow system."
+   ],
+   "requirements": [
+    "Reports should include sales by hour, item, category, order type and payment method; GST summary; cook performance; table turn time; wait-time accuracy; stock usage and wastage.",
+    "Prep time per item per cook, learned from recorded start / done times (median and spread of the last 30 times; the standard time until there is data).",
+    "A queue simulation over every cook's queue gives each dish's start and ready time; it is recalculated on every change (new order, start, done, reassignment, a cook on break).",
+    "The customer app shows a range (\"ready in 12-16 min\"), never a single exact minute; the waiter app shows the same per dish; a delivery order adds the route time from the route planner and the rider's live position.",
+    "When an order will be late by more than 5 minutes against what was shown, the waiter and the head chef get an alert and the customer's screen updates with a reason.",
+    "The dashboard reports estimate accuracy (shown range against the real ready time) per item, cook and hour, so the estimates can be judged."
+   ],
+   "constraints": [],
+   "technologies": [],
+   "unknowns": [],
+   "components": [
+    {
+     "name": "Kitchen work allotment",
+     "purpose": "Assigns menu items to individual cooks by station skills, queue, batching, fairness, and head chef overrides."
+    },
+    {
+     "name": "KOT arrival and dish assignment",
+     "purpose": "Automatically assigns every dish from a KOT to the cook who can finish it earliest."
+    },
+    {
+     "name": "Cook station skills",
+     "purpose": "Tracks each cook's station skills with a level."
+    },
+    {
+     "name": "Cook shift and live queue",
+     "purpose": "Tracks each cook's shift and live queue of dishes."
+    },
+    {
+     "name": "Head chef plan and drag assignment",
+     "purpose": "Lets the head chef see the plan and drag a dish to another cook."
+    },
+    {
+     "name": "Table timing",
+     "purpose": "Times items of one table to finish together, firing starter first and holding mains for togetherness."
+    },
+    {
+     "name": "Break and shift queue transfer",
+     "purpose": "Moves queue to other cooks when a cook goes on break or shift ends."
+    },
+    {
+     "name": "Start and done recording",
+     "purpose": "Records every start and done event for kitchen timing and estimates."
+    },
+    {
+     "name": "Live wait time estimation",
+     "purpose": "Estimates when each dish will be ready and when an order will be ready or out for delivery."
+    },
+    {
+     "name": "Prep time learning",
+     "purpose": "Learns prep time per item per cook from recorded start/done times using median and spread of last 30 times."
+    },
+    {
+     "name": "Queue simulation",
+     "purpose": "Simulates every cook's queue to give dish start and ready times, recalculated on changes."
+    },
+    {
+     "name": "Customer wait time display",
+     "purpose": "Shows customer app a range such as ready in 12-16 min, never a single exact minute."
+    },
+    {
+     "name": "Waiter wait time display",
+     "purpose": "Shows waiter app the same per dish wait time. Delivery adds route time and rider live position."
+    },
+    {
+     "name": "Late order alert",
+     "purpose": "Alerts waiter and head chef when an order will be late by more than 5 minutes against shown time, and updates customer screen with reason."
+    },
+    {
+     "name": "Wait time accuracy dashboard",
+     "purpose": "Reports estimate accuracy per item, cook, and hour."
+    }
+   ]
+  },
+  {
+   "index": 2,
+   "heading": "DineFlow Systems Plan › Reuse from the first example project … DineFlow Systems Plan › Owner inputs (later, not needed to start)",
+   "summary": "The build team needs to reuse the first example project for authentication, ordering, payments, updates, refunds, tracking, routing, dashboards, chatbot, vendor quotes, and feature guardrails, then add only restaurant-specific functionality. The document also defines an end-to-end harness test flow and mandatory rules for test payments, legal placeholders, and test coverage.",
+   "goals": [
+    "Reuse the first example project components where they match DineFlow needs.",
+    "Deliver new code only for restaurant needs missing from the example.",
+    "Run an end-to-end browser test through the full order flow.",
+    "Confirm every feature card has a passing harness test.",
+    "Keep payments in test mode with no real keys in the repository."
+   ],
+   "requirements": [
+    "Do not need owner inputs to start.",
+    "Test mode for every payment; no real keys in the repository (keys only through environment variables).",
+    "No invented legal numbers: GSTIN and FSSAI stay placeholders until the owner gives them.",
+    "Every card has a test that the harness runs; a card is done only when its test and the earlier cards' tests pass.",
+    "Reuse first: a card that needs something listed under Reuse copies it from the example project.",
+    "Real restaurant name, address, GSTIN, FSSAI licence number.",
+    "Real menu with prices, recipes and prep times; real staff list with skills and shifts.",
+    "UPI ID / merchant account for payments; aggregator partner API access if wanted."
+   ],
+   "constraints": [],
+   "technologies": [],
+   "unknowns": [],
+   "components": [
+    {
+     "name": "apps/console",
+     "purpose": "Server, auth, accounts and roles, and team apps under /m/."
+    },
+    {
+     "name": "apps/console shop app",
+     "purpose": "Customer ordering, cart, and order timeline under /shop/."
+    },
+    {
+     "name": "customer.mjs",
+     "purpose": "Customer ordering behavior."
+    },
+    {
+     "name": "src/modules/upi.ts",
+     "purpose": "UPI QR to own account, status checks, and bank statement match."
+    },
+    {
+     "name": "src/modules/statement.ts",
+     "purpose": "Bank statement matching."
+    },
+    {
+     "name": "src/modules/payments.ts",
+     "purpose": "Payments in test mode and Paytm QR status."
+    },
+    {
+     "name": "services/utr-ocr",
+     "purpose": "Payment-screenshot UTR check."
+    },
+    {
+     "name": "the console's order-update notifier",
+     "purpose": "Free order updates via Telegram, WhatsApp, and email."
+    },
+    {
+     "name": "services/orders/src/refund-intake.ts",
+     "purpose": "Refunds wait for a person's approval."
+    },
+    {
+     "name": "harness/packs/fleet-traccar",
+     "purpose": "Rider GPS tracking and geofences."
+    },
+    {
+     "name": "src/modules/tracking.ts",
+     "purpose": "Rider tracking."
+    },
+    {
+     "name": "geofences.ts",
+     "purpose": "Geofences for restaurant and delivery zone."
+    },
+    {
+     "name": "maps.ts",
+     "purpose": "Maps support."
+    },
+    {
+     "name": "harness/packs/routing-vroom-osrm",
+     "purpose": "Delivery routes and ETAs."
+    },
+    {
+     "name": "src/modules/routes.ts",
+     "purpose": "Delivery routes."
+    }
+   ]
+  }
+ ]
+}

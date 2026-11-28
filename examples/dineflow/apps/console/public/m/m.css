@@ -1,0 +1,26 @@
+/* DineFlow Team app shell styles (adapted from the oat-and-ember-bakes /m/m.css pattern). */
+:root { --bg: #fbf7f1; --card: #fff; --ink: #1f2937; --muted: #6b7280; --pri: #1f3a2d; --line: #e5e0d8; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+#phone { max-width: 520px; margin: 0 auto; padding: 16px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 12px; }
+.login h1 { margin: 8px 0 2px; font-size: 22px; }
+.muted { color: var(--muted); }
+.small { font-size: 12.5px; }
+.form label { display: block; margin: 10px 0; font-size: 13px; color: var(--muted); }
+.form input, .form select { display: block; width: 100%; margin-top: 4px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; font: inherit; color: var(--ink); }
+.btn { padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font: inherit; cursor: pointer; }
+.btn.pri { background: var(--pri); color: #fff; border-color: var(--pri); }
+.btn.wide { width: 100%; margin-top: 12px; }
+.seg { display: flex; gap: 8px; margin: 12px 0; }
+.seg button { flex: 1; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font: inherit; cursor: pointer; }
+.seg button.on { background: var(--pri); color: #fff; border-color: var(--pri); }
+.note { padding: 10px; border-radius: 10px; background: #eef6f0; margin: 10px 0; font-size: 13.5px; }
+.row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--line); }
+.sp { flex: 1; }
+.badge { padding: 2px 8px; border-radius: 999px; background: #eee; font-size: 12px; }
+.badge.ok { background: #dcf5e3; }
+.badge.warn { background: #fdeecb; }
+#toast { position: fixed; left: 0; right: 0; bottom: 16px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.toast { background: #111827; color: #fff; padding: 8px 14px; border-radius: 999px; font-size: 13.5px; }
+.toast.err { background: #b91c1c; }

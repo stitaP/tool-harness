@@ -1,0 +1,16 @@
+{
+  "TODO_OWNER-item-1": {
+    "base": [
+      { "ingredientId": "TODO_OWNER-ing-rice", "qty": 2, "unit": "pc" },
+      { "ingredientId": "TODO_OWNER-ing-chicken", "qty": 1, "unit": "pc" }
+    ],
+    "TODO_OWNER-variant-half": [
+      { "ingredientId": "TODO_OWNER-ing-rice", "qty": 1, "unit": "pc" },
+      { "ingredientId": "TODO_OWNER-ing-chicken", "qty": 1, "unit": "pc" }
+    ],
+    "TODO_OWNER-variant-full": [
+      { "ingredientId": "TODO_OWNER-ing-rice", "qty": 2, "unit": "pc" },
+      { "ingredientId": "TODO_OWNER-ing-chicken", "qty": 1, "unit": "pc" }
+    ]
+  }
+}

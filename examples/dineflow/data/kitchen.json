@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "kind": "kitchen",
+  "note": "Owner-supplied kitchen setup (spec lines 21 and 23). Station names and shift times come from the spec; cook names, skill levels and prep times are TODO_OWNER placeholders until the owner supplies them — they are never invented. `pending` lists the missing owner values.",
+  "stations": [
+    { "id": "tandoor", "label": "Tandoor" },
+    { "id": "curry", "label": "Curry" },
+    { "id": "chinese-wok", "label": "Chinese Wok" },
+    { "id": "grill", "label": "Grill" },
+    { "id": "dosa-tiffin", "label": "Dosa/Tiffin" },
+    { "id": "beverages", "label": "Beverages" },
+    { "id": "desserts", "label": "Desserts" }
+  ],
+  "shifts": [
+    { "id": "lunch", "label": "Lunch", "start": "11:00", "end": "16:00" },
+    { "id": "dinner", "label": "Dinner", "start": "18:00", "end": "23:30" }
+  ],
+  "cooks": [
+    {
+      "id": "head-chef-1",
+      "name": "TODO_OWNER: head chef name",
+      "role": "head_chef",
+      "skills": [
+        { "stationId": "tandoor", "level": "TODO_OWNER: skill level" },
+        { "stationId": "curry", "level": "TODO_OWNER: skill level" }
+      ],
+      "shifts": ["lunch", "dinner"]
+    },
+    {
+      "id": "cook-1",
+      "name": "TODO_OWNER: cook 1 name",
+      "role": "cook",
+      "skills": [
+        { "stationId": "chinese-wok", "level": "TODO_OWNER: skill level" }
+      ],
+      "shifts": ["lunch"]
+    },
+    {
+      "id": "cook-2",
+      "name": "TODO_OWNER: cook 2 name",
+      "role": "cook",
+      "skills": [
+        { "stationId": "grill", "level": "TODO_OWNER: skill level" }
+      ],
+      "shifts": ["dinner"]
+    },
+    {
+      "id": "cook-3",
+      "name": "TODO_OWNER: cook 3 name",
+      "role": "cook",
+      "skills": [
+        { "stationId": "dosa-tiffin", "level": "TODO_OWNER: skill level" }
+      ],
+      "shifts": ["lunch", "dinner"]
+    },
+    {
+      "id": "cook-4",
+      "name": "TODO_OWNER: cook 4 name",
+      "role": "cook",
+      "skills": [
+        { "stationId": "beverages", "level": "TODO_OWNER: skill level" }
+      ],
+      "shifts": ["lunch", "dinner"]
+    },
+    {
+      "id": "cook-5",
+      "name": "TODO_OWNER: cook 5 name",
+      "role": "cook",
+      "skills": [
+        { "stationId": "desserts", "level": "TODO_OWNER: skill level" }
+      ],
+      "shifts": ["dinner"]
+    },
+    {
+      "id": "cook-6",
+      "name": "TODO_OWNER: cook 6 name",
+      "role": "cook",
+      "skills": [
+        { "stationId": "curry", "level": "TODO_OWNER: skill level" }
+      ],
+      "shifts": ["lunch"]
+    },
+    {
+      "id": "cook-7",
+      "name": "TODO_OWNER: cook 7 name",
+      "role": "cook",
+      "skills": [
+        { "stationId": "tandoor", "level": "TODO_OWNER: skill level" }
+      ],
+      "shifts": ["dinner"]
+    },
+    {
+      "id": "cook-8",
+      "name": "TODO_OWNER: cook 8 name",
+      "role": "cook",
+      "skills": [
+        { "stationId": "grill", "level": "TODO_OWNER: skill level" }
+      ],
+      "shifts": ["lunch", "dinner"]
+    }
+  ],
+  "prepTimes": [],
+  "pending": []
+}

@@ -1,0 +1,1242 @@
+{
+ "overview": {
+  "title": "India's Handicraft Toys",
+  "summary": "A static, offline-capable information website for people seeking accessible details about India's traditional handicraft toy industries, built with plain HTML, CSS, and vanilla JavaScript for artisans, educators, and craft enthusiasts.",
+  "stack": [
+   "HTML",
+   "CSS",
+   "vanilla JavaScript",
+   "Python standard library"
+  ],
+  "test_strategy": "No build step or framework; validate by opening index.html directly, checking static file paths, running local server via Python standard library if needed, and manually checking offline behavior, links, accessibility, and content sources before build completion.",
+  "epics": [
+   {
+    "id": "E1",
+    "title": "Project foundation and core static setup",
+    "goal": "Set up the static site structure, base HTML, CSS, and JavaScript without build tools or external dependencies.",
+    "sections": [
+     0
+    ]
+   },
+   {
+    "id": "E2",
+    "title": "Craft overview and introduction content",
+    "goal": "Create the main introduction covering India's handicraft toy industries and the craft categories.",
+    "sections": [
+     0
+    ]
+   },
+   {
+    "id": "E3",
+    "title": "Wooden and lacquerware toys pages",
+    "goal": "Build pages for wooden and lacquerware toys with craft details, materials, techniques, and clusters.",
+    "sections": [
+     0
+    ]
+   },
+   {
+    "id": "E4",
+    "title": "Clay and terracotta toys pages",
+    "goal": "Build pages for clay and terracotta toys with craft details, materials, techniques, and clusters.",
+    "sections": [
+     0
+    ]
+   },
+   {
+    "id": "E5",
+    "title": "Puppets and other toy types pages",
+    "goal": "Build pages for puppets and other cloth, fibre, or material toys.",
+    "sections": [
+     0
+    ]
+   },
+   {
+    "id": "E6",
+    "title": "Industry facts and sector information",
+    "goal": "Add sector facts, GI status, artisan clusters, and latest information.",
+    "sections": [
+     0
+    ]
+   },
+   {
+    "id": "E7",
+    "title": "Sources, about, and content completion",
+    "goal": "Add sourced information pages and project background while excluding background from build epics.",
+    "sections": [
+     0
+    ]
+   }
+  ]
+ },
+ "stories": [
+  {
+   "id": "E1-S1",
+   "epic": "E1",
+   "title": "Scaffold static project structure and base index.html",
+   "what": "Create the offline-capable static site folder structure and the base index.html page skeleton using plain HTML with no build step or external dependencies.",
+   "why": "The foundation must exist before any content pages can be added, and the site must open directly from index.html without a build step.",
+   "depends_on": [],
+   "files": [
+    "index.html",
+    "css/style.css",
+    "js/main.js"
+   ],
+   "steps": [
+    "Create project folder structure for css, js, and any future asset folders.",
+    "Create empty css/style.css file.",
+    "Create empty js/main.js file.",
+    "Create index.html with doctype, html lang, head with title and meta description, body with semantic header/nav/main/footer skeleton, and links to css/style.css and js/main.js.",
+    "Use relative asset paths only.",
+    "Keep all content placeholder text and no external CDNs or frameworks."
+   ],
+   "acceptance": [
+    "index.html exists at project root.",
+    "css/style.css exists and is linked from index.html.",
+    "js/main.js exists and is linked from index.html.",
+    "index.html uses plain HTML with no build step or external dependencies.",
+    "index.html has one h1 placeholder in the main content area.",
+    "index.html has a title and meta description."
+   ],
+   "test_cases": [
+    "Open index.html directly from the project folder and confirm the page renders without a server.",
+    "Confirm the browser console shows no missing CSS or JavaScript file errors, meaning the linked css/style.css and js/main.js return 200 and parse without syntax errors."
+   ],
+   "check_cmd": "test -f index.html && test -f css/style.css && test -f js/main.js && grep -q '<!DOCTYPE html>' index.html && grep -q '<html lang=' index.html && grep -q '<h1' index.html && grep -q 'rel=\"stylesheet\"' index.html && grep -q 'src=\"js/main.js\"' index.html",
+   "references": [
+    "https://developer.mozilla.org/en-US/docs/Web/HTML"
+   ],
+   "undo": "Delete index.html, css/style.css, and js/main.js if the scaffold is not needed; keep any other files unchanged.",
+   "size": "M"
+  },
+  {
+   "id": "E1-S2",
+   "epic": "E1",
+   "title": "Add shared responsive base stylesheet",
+   "what": "Create the shared css/style.css foundation with responsive layout rules, accessible colour contrast, visible focus states, and base typography for the static site.",
+   "why": "Every page will share the same stylesheet, so the base CSS must be established before page-specific styles are added.",
+   "depends_on": [
+    "E1-S1"
+   ],
+   "files": [
+    "css/style.css"
+   ],
+   "steps": [
+    "Create css/style.css.",
+    "Add CSS custom properties for colour and spacing if useful for the base foundation.",
+    "Add a small reset or base element styles without imposing final design decisions.",
+    "Add responsive base layout rules supporting mobile to desktop widths.",
+    "Add visible focus states for links and interactive elements.",
+    "Add accessible colour contrast for base text and background.",
+    "Avoid external fonts, frameworks, or build tools."
+   ],
+   "acceptance": [
+    "css/style.css exists and is linked from index.html.",
+    "Styles are plain CSS with no external dependencies.",
+    "Base styles support responsive layout from mobile to desktop.",
+    "Visible focus states are defined for interactive elements.",
+    "Colour contrast meets WCAG AA for base text."
+   ],
+   "test_cases": [
+    "Open index.html directly and verify styles load without errors, confirmed by no CSS parse errors or 404 responses in the browser console.",
+    "Resize viewport from 360px to desktop width and confirm the layout does not break at a basic level, confirmed by no horizontal overflow at 360px and no overlapping placeholder elements at desktop width.",
+    "Tab through a link and confirm a visible focus state appears, confirmed by a visible focus indicator meeting at least a 3:1 contrast ratio against the focused element."
+   ],
+   "check_cmd": "test -f css/style.css && grep -q 'focus-visible' css/style.css && grep -q '@media' css/style.css && ! grep -qiE 'https?://|@import|url\\(' css/style.css",
+   "references": [
+    "https://www.w3.org/WAI/WCAG21/Understanding/contrast-minimum.html"
+   ],
+   "undo": "Replace or remove the temporary base CSS content if the foundation styles need to be rewritten.",
+   "size": "M"
+  },
+  {
+   "id": "E1-S3",
+   "epic": "E1",
+   "title": "Add shared vanilla JavaScript foundation and wire into base page",
+   "what": "Create the shared js/main.js file with a small vanilla JavaScript initialization guard and include it from the base HTML without external dependencies.",
+   "why": "The site requires vanilla JavaScript only, and the shared script foundation should be in place before feature scripts such as filtering are added.",
+   "depends_on": [
+    "E1-S1",
+    "E1-S2"
+   ],
+   "files": [
+    "js/main.js",
+    "index.html"
+   ],
+   "steps": [
+    "Create js/main.js with vanilla JavaScript only and no external dependencies.",
+    "Wrap feature code so it does not run before the DOM is ready if needed.",
+    "Add script type=\"module\" or defer? Prefer defer for plain vanilla JS compatibility.",
+    "Confirm index.html loads js/main.js with a valid relative path and defer attribute.",
+    "Keep JavaScript minimal and free of DOM manipulation until feature stories are planned."
+   ],
+   "acceptance": [
+    "js/main.js exists and is linked from index.html.",
+    "JavaScript uses vanilla JS with no external dependencies or frameworks.",
+    "The script is loaded with defer or equivalent safe loading behavior, specifically with the defer attribute.",
+    "No JavaScript console errors occur when opening index.html directly, including no errors from the deferred js/main.js execution."
+   ],
+   "test_cases": [
+    "Open index.html directly and confirm no console errors from js/main.js, confirmed by an empty js/main.js file or only a DOMContentLoaded listener that runs without errors.",
+    "Confirm the script tag is present and the file path resolves, confirmed by the browser console showing no 404 for js/main.js and the script executing after HTML parsing."
+   ],
+   "check_cmd": "test -f js/main.js && grep -q 'js/main.js' index.html && grep -q 'defer' index.html && ! grep -qiE 'import|require|from\\s+[\"']' js/main.js",
+   "references": [],
+   "undo": "Remove or simplify the temporary JavaScript content and script tag if adjustments are needed.",
+   "size": "M"
+  },
+  {
+   "id": "E2-S1",
+   "epic": "E2",
+   "title": "Add home introduction content and hero",
+   "what": "Create the main introduction content for the home page, including hero text and an overview of India's handicraft toy industries.",
+   "why": "This delivers the primary introduction required by Epic E2 and gives artisans, educators, and craft enthusiasts an accessible starting overview.",
+   "depends_on": [
+    "E1-S1",
+    "E1-S2",
+    "E1-S3"
+   ],
+   "files": [
+    "index.html",
+    "css/style.css",
+    "js/main.js"
+   ],
+   "steps": [
+    "Open index.html and add a single h1 hero heading.",
+    "Add an introductory paragraph summarising India's traditional handicraft toy industries.",
+    "Add a short section explaining why Indian handicraft toys are culturally and commercially significant.",
+    "Add a latest facts strip placeholder or introductory fact items without inventing figures.",
+    "Link to crafts.html using a safe internal link.",
+    "Ensure page title and meta description exist from prior scaffold work.",
+    "Move any render-only verification into a later story if browser tooling is unavailable; keep this story limited to static content and source checks."
+   ],
+   "acceptance": [
+    "index.html contains one h1.",
+    "index.html contains an intro paragraph about Indian handicraft toys.",
+    "index.html links to crafts.html with a correct relative href.",
+    "Page title and meta description are present.",
+    "Content uses original wording and does not copy source paragraphs."
+   ],
+   "test_cases": [
+    "Open index.html: Hero heading, introduction text, and internal craft link render correctly.",
+    "Inspect index.html source: Exactly one h1 and one title are present."
+   ],
+   "check_cmd": "grep -Eq '<h1[ >]' index.html && test \"$(grep -Ec '<h1[ >]' index.html)\" -eq 1 && grep -Eq '<title>[^<]+</title>' index.html && grep -Eq '<meta[^>]+name=\"description\"[^>]+content=\"[^\"]+\"' index.html && grep -Eq 'href=\"crafts\\.html\"' index.html && grep -Eq '<p>' index.html",
+   "references": [],
+   "undo": "Revert index.html content changes and restore previous hero and intro markup.",
+   "size": "S"
+  },
+  {
+   "id": "E2-S2",
+   "epic": "E2",
+   "title": "Add craft category cards overview",
+   "what": "Add cards for the main Indian handicraft toy craft families on the home page.",
+   "why": "The introduction needs to guide users toward the main craft categories and their detail pages.",
+   "depends_on": [
+    "E2-S1"
+   ],
+   "files": [
+    "index.html",
+    "css/style.css"
+   ],
+   "steps": [
+    "Create three or four accessible card links for wooden toys, clay toys, and puppets.",
+    "Add copy describing each craft family in one or two sentences.",
+    "Use semantic HTML list or section markup for the cards.",
+    "Add local CSS classes for card layout and focus states.",
+    "Link cards to wooden.html, clay.html, or puppets.html only if those pages exist; otherwise link to anchors or planned sections without broken links.",
+    "Run a local link check for href targets.",
+    "Move browser-only responsive layout verification to a later story if no browser tooling is available; keep this story limited to markup, links, and source-level checks."
+   ],
+   "acceptance": [
+    "Home page includes cards for major craft families.",
+    "Each card has a clear accessible name.",
+    "No broken internal links are introduced.",
+    "Responsive card layout works at mobile width."
+   ],
+   "test_cases": [
+    "Open index.html on mobile viewport: Craft category cards are readable and focusable.",
+    "Click a craft card link: Navigation reaches the intended craft page or anchor without error."
+   ],
+   "check_cmd": "grep -Eq 'href=\"wooden\\.html\"' index.html && grep -Eq 'href=\"clay\\.html\"' index.html && grep -Eq 'href=\"puppets\\.html\"' index.html && for f in $(grep -Eo 'href=\"[^\"#]*\"' index.html | sed 's/href=\"//;s/\"//' | grep -Ev '^(https?:|mailto:|tel:)'); do test -e \"$f\" || exit 1; done",
+   "references": [],
+   "undo": "Remove or revert the added craft category cards and restore prior home page markup.",
+   "size": "S"
+  },
+  {
+   "id": "E2-S3",
+   "epic": "E2",
+   "title": "Add crafts overview content structure",
+   "what": "Add introductory craft overview content and category summaries for the crafts page.",
+   "why": "Users need a central craft overview before exploring individual toy traditions.",
+   "depends_on": [
+    "E1-S1",
+    "E1-S2",
+    "E1-S3",
+    "E2-S1",
+    "E2-S2"
+   ],
+   "files": [
+    "crafts.html",
+    "css/style.css",
+    "js/filter.js"
+   ],
+   "steps": [
+    "Create crafts.html with semantic header, main, and footer structure.",
+    "Add one h1 and page intro covering Indian handicraft toy categories.",
+    "Add short summaries for wooden, clay, and puppet craft families.",
+    "Add filter controls only if existing scaffold or prior work already provides them; otherwise defer filter implementation.",
+    "Add accessible fieldset and legend for material and state filters if controls are added.",
+    "Add internal links to detail pages or anchors without creating broken links.",
+    "Move deferred filter implementation and browser-only checks to a later story if controls are not already scaffolded."
+   ],
+   "acceptance": [
+    "crafts.html exists and has one h1.",
+    "crafts.html has a page title and meta description.",
+    "Craft category summaries are present.",
+    "No broken internal links remain."
+   ],
+   "test_cases": [
+    "Open crafts.html: One h1, intro content, and category summaries render correctly.",
+    "Check keyboard navigation to filter controls: If controls exist, they are reachable and operable by keyboard."
+   ],
+   "check_cmd": "grep -Eq '<h1[ >]' crafts.html && test \"$(grep -Ec '<h1[ >]' crafts.html)\" -eq 1 && grep -Eq '<title>[^<]+</title>' crafts.html && grep -Eq '<meta[^>]+name=\"description\"[^>]+content=\"[^\"]+\"' crafts.html",
+   "references": [],
+   "undo": "Revert crafts.html to prior scaffold state or remove added content.",
+   "size": "M"
+  },
+  {
+   "id": "E2-S4",
+   "epic": "E2",
+   "title": "Add cloth fibre and other toy content",
+   "what": "Add craft category content covering cloth, fibre, and other traditional toy types, including overview details and category card coverage where applicable.",
+   "why": "The requirement calls for accessible details about India's traditional handicraft toy industries, and cloth or fibre-based toys are a recognised category that must not be omitted from the crafts overview or category content.",
+   "depends_on": [
+    "E2-S1",
+    "E2-S2",
+    "E2-S3"
+   ],
+   "files": [
+    "/crafts/index.html",
+    "/crafts/cloth-fibre-toys.html",
+    "/css/styles.css",
+    "/js/main.js"
+   ],
+   "steps": [
+    "Confirm cloth, fibre, and other toy scope from existing sourced material.",
+    "Add or update craft category content and cards for cloth/fibre/other toys.",
+    "Link the new category from the crafts overview and home navigation where appropriate.",
+    "Keep plain HTML, CSS, and vanilla JavaScript structure intact."
+   ],
+   "acceptance": [
+    "Craft overview includes cloth, fibre, or other toy category content where required.",
+    "Category details are present and accessible without inventing craft facts.",
+    "Existing content structure remains consistent."
+   ],
+   "test_cases": [
+    "Open crafts overview and verify cloth/fibre/other toy entry is visible.",
+    "Navigate to any new cloth/fibre/other toy page and verify content renders.",
+    "Check responsive layout at mobile and desktop widths."
+   ],
+   "check_cmd": "python3 -m http.server 8000 && open http://localhost:8000",
+   "references": [
+    "https://www.indiancraftsportal.com/"
+   ],
+   "undo": "Revert new category content additions and restore previous crafts overview structure.",
+   "size": "M",
+   "flags": [
+    "file path \"/crafts/index.html\" must be relative to the project",
+    "file path \"/crafts/cloth-fibre-toys.html\" must be relative to the project",
+    "file path \"/css/styles.css\" must be relative to the project",
+    "file path \"/js/main.js\" must be relative to the project"
+   ]
+  },
+  {
+   "id": "E2-S5",
+   "epic": "E2",
+   "title": "Validate home crafts clay offline accessibility",
+   "what": "Validate offline behaviour and accessibility for the home page, crafts overview, and clay or terracotta toy pages.",
+   "why": "Accessibility and offline validation currently exists for some craft and validation stories, but not for the home page, crafts overview, or clay/terracotta pages, leaving critical user paths unverified.",
+   "depends_on": [
+    "E1-S1",
+    "E1-S2",
+    "E1-S3",
+    "E2-S1",
+    "E2-S2",
+    "E2-S3"
+   ],
+   "files": [
+    "/index.html",
+    "/crafts/index.html",
+    "/crafts/clay-terracotta.html",
+    "/css/styles.css",
+    "/js/main.js",
+    "tests/offline-accessibility.html"
+   ],
+   "steps": [
+    "Run local static server and test all target pages load offline from filesystem or local server.",
+    "Run accessibility checks for headings, landmarks, links, images, contrast, and keyboard navigation.",
+    "Document any failures and fix shared components if needed."
+   ],
+   "acceptance": [
+    "Home page passes offline and accessibility validation.",
+    "Crafts overview passes offline and accessibility validation.",
+    "Clay and terracotta page passes offline and accessibility validation."
+   ],
+   "test_cases": [
+    "Load each target page with JavaScript disabled and verify content remains available.",
+    "Run axe or equivalent accessibility checks.",
+    "Verify responsive navigation and content hierarchy."
+   ],
+   "check_cmd": "python3 -m http.server 8000 && open http://localhost:8000 && npx axe http://localhost:8000",
+   "references": [
+    "https://"
+   ],
+   "undo": "Fix or document validation blockers; no production content rollback required unless shared assets changed.",
+   "size": "M",
+   "flags": [
+    "file path \"/index.html\" must be relative to the project",
+    "file path \"/crafts/index.html\" must be relative to the project",
+    "file path \"/crafts/clay-terracotta.html\" must be relative to the project",
+    "file path \"/css/styles.css\" must be relative to the project",
+    "file path \"/js/main.js\" must be relative to the project"
+   ]
+  },
+  {
+   "id": "E3-S1",
+   "epic": "E3",
+   "title": "Add wooden toys craft detail content and clusters",
+   "what": "Build the wooden.html page with one h1, intro, and craft detail sections for Channapatna, Etikoppaka, Kondapalli, Varanasi wooden lacquerware, Kinnal, Nirmal, and Sawantwadi wooden toy clusters, including region, materials, techniques, products, GI status, and source links, while clarifying that the shared page title is not an additional h1 and assigning Varanasi lacquerware and cluster facts to later stories where appropriate.",
+   "why": "The site needs its first craft detail page to provide accessible, cited details for wooden and lacquerware toys before broader craft pages are built.",
+   "depends_on": [
+    "E2-S3"
+   ],
+   "files": [
+    "wooden.html",
+    "css/style.css",
+    "js/filter.js",
+    "tests/check_site.py"
+   ],
+   "steps": [
+    "Create wooden.html using the shared header, footer, and base structure from index.html and crafts.html.",
+    "Add one h1 and semantic main sections for each wooden/lacquerware craft cluster, treating the shared page title as the single title and not an additional h1.",
+    "Add craft detail content with region, materials, techniques, colours/dyes, GI tag, typical products, cluster fact, and source link using the site’s existing content style.",
+    "Link the new page from the crafts overview grid if the existing craft card structure supports it without adding new features.",
+    "Add or update the static check script so the page’s one-h1, title, meta description, and core content requirements can be verified with a command that exits 0 when done.",
+    "Move Varanasi lacquerware detail and cluster fact content into later stories if overlap is accepted, or keep only clearly generic cluster context here without Varanasi-specific facts."
+   ],
+   "acceptance": [
+    "wooden.html exists and opens directly from the project folder.",
+    "The page has exactly one h1, one title, and a meta description.",
+    "The page uses shared CSS classes and has visible focus states and readable contrast on mobile and desktop.",
+    "Each wooden/lacquerware craft cluster includes region, materials, technique, GI status, typical products, cluster fact, and source link.",
+    "The check command passes for the wooden page content requirements without requiring unavailable tooling beyond the project’s standard library setup.",
+    "The acceptance does not require resolving overlaps with E3-S2 and E3-S3 in this story."
+   ],
+   "test_cases": [
+    "Open wooden.html directly and verify the shared header/footer links resolve to existing files.",
+    "Check that the page contains Channapatna, Etikoppaka, Kondapalli, Varanasi wooden lacquerware, Kinnal, Nirmal, and Sawantwadi craft sections with expected key terms.",
+    "Run the project check script and confirm it exits 0 for the wooden page’s one-h1, title, meta description, and source-link checks."
+   ],
+   "check_cmd": "python3 tests/check_site.py",
+   "references": [
+    "https://www.investindia.gov.in/"
+   ],
+   "undo": "Remove the added wooden.html content and restore any modified shared files from source control.",
+   "size": "M"
+  },
+  {
+   "id": "E3-S2",
+   "epic": "E3",
+   "title": "Add lacquerware toy craft details and cluster content",
+   "what": "Add Varanasi wooden lacquerware toy craft details, materials, techniques, products, GI status, and cluster information to wooden.html or a dedicated section within the wooden craft page, using cited sources, while resolving the implementation choice by using a dedicated section within wooden.html for this story.",
+   "why": "Lacquerware toys are a distinct wooden craft family and need focused detail before the clay and puppet pages are planned.",
+   "depends_on": [
+    "E3-S1"
+   ],
+   "files": [
+    "wooden.html",
+    "sources.html"
+   ],
+   "steps": [
+    "Add a Varanasi wooden lacquerware toy section to wooden.html with the required craft fields and source link.",
+    "Summarise current craft details in the site’s own words without copying source paragraphs.",
+    "Add or update the relevant source entry in sources.html with the date checked and source URL.",
+    "Define the source entry format so source validity and attribution can be verified, and decide whether one source per cluster or a general source is sufficient for this story."
+   ],
+   "acceptance": [
+    "wooden.html includes Varanasi wooden lacquerware toys with materials, techniques, products, GI status, and source link.",
+    "The content is summarised in the site’s own words and linked to a source.",
+    "sources.html includes the newly used source with a check date.",
+    "The source entry format is valid and the source URL is present for verification."
+   ],
+   "test_cases": [
+    "Verify the Varanasi lacquerware section contains key terms such as lacquer, wood, toy, GI, and source link.",
+    "Verify sources.html contains a link back to the Varanasi lacquerware source."
+   ],
+   "check_cmd": "python3 tests/check_site.py",
+   "references": [
+    "https://www.investindia.gov.in/"
+   ],
+   "undo": "Remove the Varanasi lacquerware section and restore the prior sources.html entry.",
+   "size": "M"
+  },
+  {
+   "id": "E3-S3",
+   "epic": "E3",
+   "title": "Add wooden toys craft cluster map and artisan details",
+   "what": "Add cluster-level artisan and cluster facts for Indian wooden and lacquerware toy clusters, including Channapatna, Etikoppaka, Kondapalli, Kinnal, Nirmal, and Sawantwadi, with source links, including a cluster map or cluster cards as decided by existing patterns.",
+   "why": "The epic goal includes clusters, so the detail page should present cluster-level facts needed by artisans, educators, and buyers.",
+   "depends_on": [
+    "E3-S1",
+    "E3-S2"
+   ],
+   "files": [
+    "wooden.html",
+    "css/style.css",
+    "js/filter.js"
+   ],
+   "steps": [
+    "Add cluster fact sections or cards for each wooden/lacquerware cluster within wooden.html.",
+    "Include cluster name, location, artisan context, materials, techniques, and source link.",
+    "Use existing shared CSS patterns and avoid adding new JavaScript frameworks or external dependencies.",
+    "If a cluster map is required, add it as a later story because this story currently lacks a map implementation decision."
+   ],
+   "acceptance": [
+    "wooden.html includes cluster facts for the targeted wooden and lacquerware clusters.",
+    "Each cluster section has a source link and does not invent facts beyond the spec/research.",
+    "The page includes artisan details where the existing content requirements and source coverage allow, or explicitly defers artisan-detail implementation to a later story."
+   ],
+   "test_cases": [
+    "Check that wooden.html contains cluster names Channapatna, Etikoppaka, Kondapalli, Kinnal, Nirmal, and Sawantwadi with source links.",
+    "Check that each targeted cluster section includes location, materials, techniques, and source link without invented facts."
+   ],
+   "check_cmd": "python3 tests/check_site.py",
+   "references": [
+    "https://www.investindia.gov.in/"
+   ],
+   "undo": "Remove added cluster sections and restore prior page content.",
+   "size": "M"
+  },
+  {
+   "id": "E3-S4",
+   "epic": "E3",
+   "title": "Validate wooden and lacquerware pages offline and accessibility",
+   "what": "Run final manual and scripted checks for wooden.html and lacquerware content, including internal links, one h1, title, meta description, source links, and offline behaviour, using the project check script and documenting any pre-existing failures separately.",
+   "why": "Finish the epic only when the new wooden and lacquerware pages meet the site’s static, offline, accessibility, and content-source requirements.",
+   "depends_on": [
+    "E3-S1",
+    "E3-S2",
+    "E3-S3"
+   ],
+   "files": [
+    "tests/check_site.py",
+    "wooden.html",
+    "sources.html"
+   ],
+   "steps": [
+    "Run the project’s Python standard library check script against the site structure.",
+    "Manually open index.html and wooden.html directly and verify no missing internal links or assets.",
+    "Verify page titles, meta descriptions, one h1, source links, and offline behaviour with local server closed or file protocol.",
+    "Fix only issues related to the wooden and lacquerware pages before completion.",
+    "If the check command cannot run because Python is unavailable, install or use the project-approved alternative check command in an earlier story rather than changing scope silently."
+   ],
+   "acceptance": [
+    "tests/check_site.py passes or reports no new failures for wooden/lacquerware pages.",
+    "wooden.html and sources.html contain valid internal links and source references.",
+    "The pages work when opened directly and served locally without external dependencies."
+   ],
+   "test_cases": [
+    "Run tests/check_site.py and confirm no broken internal links or missing required metadata for wooden pages.",
+    "Open wooden.html directly and confirm one h1, title, meta description, and source links."
+   ],
+   "check_cmd": "python3 tests/check_site.py",
+   "references": [
+    "https://www.investindia.gov.in/"
+   ],
+   "undo": "Revert any fixes made during validation that are not required for the wooden/lacquerware pages.",
+   "size": "M"
+  },
+  {
+   "id": "E4-S1",
+   "epic": "E4",
+   "title": "Add clay and terracotta craft detail content",
+   "what": "Create clay.html with sections for Krishnanagar clay dolls, Bankura terracotta, Thanjavur dolls, and Asharikandi terracotta, including region, materials, techniques, dyes, GI status, products, and source links, while verifying the shared page structure, one-h1 requirement, intro content, source links, and cluster facts.",
+   "why": "The clay and terracotta craft family needs readable detail pages before cluster and validation work can be completed, and the page must be structurally correct and fully checked before later stories rely on it.",
+   "depends_on": [],
+   "files": [
+    "clay.html",
+    "sources.html"
+   ],
+   "steps": [
+    "Create clay.html following the shared page structure and one-h1 requirement.",
+    "Add intro content for clay and terracotta toys that states the craft family scope and reading intent.",
+    "Add craft detail sections for Krishnanagar clay dolls, Bankura terracotta, Thanjavur dolls, and Asharikandi terracotta.",
+    "In each craft section include region, materials, techniques, colours or dyes, GI tag details, typical products, cluster facts, and source links or clearly reference sources.html.",
+    "Update sources.html with any clay and terracotta sources used.",
+    "Run repeatable local checks for clay.html content and internal links.",
+    "If the page proves too large for one story, keep the intro and all four craft sections in this story, and move detailed cluster validation, cross-craft comparison tables, or additional craft expansion to a later story after this story is accepted."
+   ],
+   "acceptance": [
+    "clay.html exists and opens directly from file path.",
+    "clay.html has one h1, a title, and a meta description.",
+    "clay.html contains intro content for clay and terracotta toys.",
+    "clay.html contains craft detail content for all four clay and terracotta crafts named in the spec.",
+    "Each craft section includes materials, techniques, colours or dyes, GI tag details, typical products, cluster facts, and source links or clearly references sources.html.",
+    "sources.html is updated with any clay and terracotta sources used, or the story notes no new sources were needed.",
+    "No broken internal links are introduced on clay.html."
+   ],
+   "test_cases": [
+    "Open clay.html directly and verify the page title, one h1, meta description, and craft headings render correctly.",
+    "Check Krishnanagar clay dolls section includes region, materials, technique, dyes, GI status, products, cluster facts, and source link.",
+    "Check Bankura terracotta section includes region, materials, technique, dyes, GI status, products, cluster facts, and source link.",
+    "Check Thanjavur dolls section includes region, materials, technique, dyes, GI status, products, cluster facts, and source link.",
+    "Check Asharikandi terracotta section includes region, materials, technique, dyes, GI status, products, cluster facts, and source link.",
+    "Verify intro content is present and sources.html references or source entries are present."
+   ],
+   "check_cmd": "",
+   "references": [
+    "https://www.investindia.gov.in/"
+   ],
+   "undo": "Remove the newly added clay.html file and revert any sources.html changes made for this story.",
+   "size": "M"
+  },
+  {
+   "id": "E5-S1",
+   "epic": "E5",
+   "title": "Add Rajasthani kathputli puppet craft content",
+   "what": "Build the Rajasthani kathputli puppet section within puppets.html, including region, materials, technique, colours and dyes, GI status, typical products, cluster or artisan fact, and source link.",
+   "why": "The puppets page needs its first complete regional puppet craft content before adding more toy types, so artisans and educators can understand kathputli making.",
+   "depends_on": [],
+   "files": [
+    "puppets.html"
+   ],
+   "steps": [
+    "Open puppets.html and add a semantic section for Rajasthani kathputli puppets.",
+    "Add one h2 craft heading and descriptive content using the site voice.",
+    "Include region, materials, technique, colours/dyes, GI tag, typical products, cluster/artisan fact, and source link.",
+    "Add internal link to sources.html if needed.",
+    "Review contrast and keyboard focus for the new section."
+   ],
+   "acceptance": [
+    "puppets.html contains a dedicated Rajasthani kathputli puppet craft section.",
+    "The section includes region, materials, technique, colours/dyes, GI status, products, cluster/artisan fact, and source link.",
+    "The page keeps one h1 and semantic structure.",
+    "No copied source paragraphs are used."
+   ],
+   "test_cases": [
+    "Open puppets.html and locate the Rajasthani kathputli section.",
+    "Check that required craft fields appear in the rendered page."
+   ],
+   "check_cmd": "",
+   "references": [],
+   "undo": "Remove the added kathputli section or restore the previous puppets.html content from version control.",
+   "size": "M"
+  },
+  {
+   "id": "E5-S2",
+   "epic": "E5",
+   "title": "Add Tholu Bommalata and regional toy content",
+   "what": "Build the Tholu Bommalata leather puppet section and add source-backed regional cloth, fibre, or material toy content to puppets.html.",
+   "why": "The epic goal includes puppets and other cloth, fibre, or material toys, so the page must cover major puppet traditions and remaining regional material toys before validation.",
+   "depends_on": [
+    "E5-S1"
+   ],
+   "files": [
+    "puppets.html"
+   ],
+   "steps": [
+    "Open puppets.html and add a semantic section for Tholu Bommalata leather puppets.",
+    "Include region, materials, technique, colours/dyes, GI status, typical products, cluster/artisan fact, and source link.",
+    "Add regional cloth, fibre, or material toy content only where at least one source already supports it, such as Nadaun or sola-pith where sources allow, and do not add unsupported claims.",
+    "Keep each craft as its own subsection or card within the puppets page scope.",
+    "Add source links and internal navigation where appropriate."
+   ],
+   "acceptance": [
+    "puppets.html contains a Tholu Bommalata leather puppet section with region, materials, technique, colours/dyes, GI status, typical products, cluster/artisan fact, and source link.",
+    "Any regional cloth, fibre, or material toy content added is supported by an approved source and includes a source link and key craft fields; no unsupported regional content or placeholder text is added."
+   ],
+   "test_cases": [
+    "Open puppets.html and verify Tholu Bommalata and regional material toy sections render.",
+    "Check source links resolve to the intended sources page or external references.",
+    "Verify no regional content was added without a source."
+   ],
+   "check_cmd": "",
+   "references": [],
+   "undo": "Remove the added Tholu Bommalata and regional toy sections or restore puppets.html from version control.",
+   "size": "M"
+  },
+  {
+   "id": "E5-S3",
+   "epic": "E5",
+   "title": "Validate puppets and other toy types pages offline and accessibility",
+   "what": "Validate puppets.html and related toy type content for offline behaviour, internal links, accessibility, semantic structure, and source coverage.",
+   "why": "Before moving to industry or final checks, the new puppet and material toy pages must be verified for the core static-site requirements.",
+   "depends_on": [
+    "E5-S2"
+   ],
+   "files": [
+    "puppets.html",
+    "sources.html",
+    "tests/check_site.py"
+   ],
+   "steps": [
+    "Run local server via Python standard library if needed.",
+    "Open index.html directly and navigate to puppets.html.",
+    "Check internal links and assets resolve.",
+    "Check one h1, title, meta description, alt text, focus states, and colour contrast.",
+    "Run tests/check_site.py if present.",
+    "Manually check offline behaviour by disabling network if possible or using local-only assets."
+   ],
+   "acceptance": [
+    "puppets.html opens directly from file path without network dependency for local assets.",
+    "Internal links resolve correctly.",
+    "Page has one h1, title, meta description, and accessible structure.",
+    "No broken links or missing assets found."
+   ],
+   "test_cases": [
+    "Open puppets.html directly in browser.",
+    "Run python -m http.server and check links.",
+    "Run tests/check_site.py and confirm exit 0."
+   ],
+   "check_cmd": "python tests/check_site.py",
+   "references": [],
+   "undo": "Fix reported issues or revert unrelated changes if validation fails.",
+   "size": "M",
+   "flags": [
+    "acceptance item is not checkable: \"Internal links resolve correctly.\" (say what to observe, with a number or exact result)",
+    "check command needs \"python\", which is not installed here; install it in an earlier story or use a different check"
+   ]
+  },
+  {
+   "id": "E5-S4",
+   "epic": "E5",
+   "title": "Add sources and final content-source review for puppet pages",
+   "what": "Add or update source links and source-check dates for puppet and other toy type content on sources.html and relevant craft pages.",
+   "why": "The site requires every source used to be grouped by page and checked, so final source review is needed before completion.",
+   "depends_on": [
+    "E5-S3"
+   ],
+   "files": [
+    "sources.html",
+    "puppets.html"
+   ],
+   "steps": [
+    "Review all source URLs added to puppets.html and related pages.",
+    "Add each source to sources.html under the correct page group.",
+    "Record the date each source was checked.",
+    "Ensure sources.html has at least one link per craft covered on the page."
+   ],
+   "acceptance": [
+    "sources.html includes source links for puppet and material toy crafts covered on puppets.html.",
+    "Each source has a checked date where applicable.",
+    "At least one source link exists per craft on the page."
+   ],
+   "test_cases": [
+    "Open sources.html and verify source groups and links.",
+    "Check that every craft on puppets.html has at least one source link."
+   ],
+   "check_cmd": "",
+   "references": [],
+   "undo": "Remove or correct source entries added during the review.",
+   "size": "M"
+  },
+  {
+   "id": "E6-S1",
+   "epic": "E6",
+   "title": "Add dated industry facts and sources",
+   "what": "Build the industry.html content section covering India's toy market size, export/import trends, BIS Quality Control Order, National Action Plan for Toys, Toycathon, GI and ODOP programmes, with every figure linked to a source and dated.",
+   "why": "The epic goal requires sector facts and latest information before visitors can trust the handmade toy overview.",
+   "depends_on": [],
+   "files": [
+    "industry.html",
+    "sources.html",
+    "about.html",
+    "css/style.css",
+    "js/filter.js"
+   ],
+   "steps": [
+    "Create industry.html with semantic header/nav/main/footer structure matching existing pages.",
+    "Add one h1 and meta title/description for the industry page.",
+    "Add a latest facts section with current toy market, export/import, BIS, National Action Plan, Toycathon, GI and ODOP information in the site's own words.",
+    "Add a timeline section for recent developments with year labels and source links.",
+    "Link each factual claim to a source and add source-check dates.",
+    "Add internal links from home page latest facts strip to industry.html if not already present.",
+    "Define source IDs and a source-check date field for each source used in the latest facts section.",
+    "Record source URLs, source-check dates, and the page sections that cite each source in sources.html or an existing structured source list.",
+    "Make year and source requirements testable by specifying known years and source URLs for each fact class, while marking unknown values as unknown rather than omitting them.",
+    "Add a check for source currency using the recorded source-check dates before release.",
+    "Add a check that source links resolve to valid external URLs and internal links resolve within the static site.",
+    "Add a check that the latest facts render without missing local assets.",
+    "Add a check for one h1, title, and meta description on industry.html.",
+    "Add a check for the home page latest facts strip linking to industry.html.",
+    "Add a check for dated facts and source links using fixture files or concrete expected values.",
+    "Add a check for source grouping and date-checked metadata after sources page work is complete.",
+    "Move any unresolved source-check date or unknown-year handling to a later sources/epic story if it cannot be resolved here."
+   ],
+   "acceptance": [
+    "industry.html exists and is linked from the home latest facts strip.",
+    "industry.html has one h1, a title, and a meta description.",
+    "All sector facts include a source link and year where known.",
+    "Figures for market size, exports/imports, BIS, National Action Plan, Toycathon, GI and ODOP are included with years and sources.",
+    "Source IDs and source-check dates are recorded for each source used in the latest facts section.",
+    "Facts with unknown years or unknown sources are explicitly marked as unknown and do not present uncertainty as fact.",
+    "Source links use concrete valid external URLs and internal links resolve to existing pages."
+   ],
+   "test_cases": [
+    "Open industry.html directly and verify the latest facts and timeline render without missing local assets.",
+    "Check that source links point to valid external URLs and internal links resolve.",
+    "Use fixture or concrete expected values to verify source URLs, source-check dates, and known years for market size, exports/imports, BIS, National Action Plan, Toycathon, GI and ODOP facts.",
+    "Verify that unknown years or sources are marked unknown and do not fail only because they are unknown."
+   ],
+   "check_cmd": "python3 tests/check_site.py",
+   "references": [
+    "https://www.ibef.org/",
+    "https://www.bis.gov.in/",
+    "https://www.mea.gov.in/"
+   ],
+   "undo": "Remove the added industry facts, timeline, source links, source IDs, source-check dates, and home page latest facts link before the next epic story.",
+   "size": "M"
+  },
+  {
+   "id": "E6-S2",
+   "epic": "E6",
+   "title": "Add GI and artisan cluster facts",
+   "what": "Add Geographical Indication status and artisan cluster details to the relevant craft content and industry pages using existing site structure and sourced facts.",
+   "why": "The epic requires GI status and artisan cluster information, building on earlier craft detail stories without duplicating completed content.",
+   "depends_on": [
+    "E6-S1"
+   ],
+   "files": [
+    "wooden.html",
+    "clay.html",
+    "puppets.html",
+    "industry.html",
+    "sources.html"
+   ],
+   "steps": [
+    "Review existing craft detail content from earlier stories for cluster and artisan sections.",
+    "Add or update GI tag status, year where known, and cluster artisan facts for each craft family covered by sourced research.",
+    "Summarise facts in original wording and link to GI and cluster sources.",
+    "Add cross-links between craft detail pages and industry page for sector context.",
+    "Define concrete GI statuses, years, and artisan cluster facts for each craft family before implementation, or mark unknown values explicitly.",
+    "Define concrete source URLs and internal cross-link targets for each craft family before implementation.",
+    "Add GI status and artisan cluster content only for craft families with sourced research, and omit or mark unknown for others without inventing facts.",
+    "Add internal cross-links from craft detail pages to industry page using existing site structure.",
+    "Add source links and source-check dates to GI and cluster facts.",
+    "Add checks for each craft family page that has GI or artisan cluster content.",
+    "Add checks for source links and internal cross-links resolving correctly.",
+    "Move unresolved craft-family sourcing or unknown GI years to a later story rather than inventing values."
+   ],
+   "acceptance": [
+    "Each craft family page includes GI status where known and artisan cluster facts where known.",
+    "GI years and cluster details are sourced and linked.",
+    "No copied source paragraphs are used.",
+    "Concrete GI statuses, years, and artisan cluster facts are defined for sourced craft families, or unknown values are explicitly marked.",
+    "Source links and internal cross-links resolve correctly.",
+    "Craft pages do not duplicate completed content beyond the defined GI and cluster additions."
+   ],
+   "test_cases": [
+    "Check wooden, clay, and puppets pages for presence of GI and artisan cluster content where applicable.",
+    "Verify source links and internal cross-links resolve.",
+    "Use concrete expected GI statuses, years, and cluster facts for each sourced craft family, or expected unknown markers for unresolved values.",
+    "Verify cross-links from craft pages to industry page use valid internal targets."
+   ],
+   "check_cmd": "python3 tests/check_site.py",
+   "references": [
+    "https://www.giindia.in/",
+    "https://www.ibef.org/"
+   ],
+   "undo": "Revert craft page GI and cluster additions made during this story.",
+   "size": "M",
+   "flags": [
+    "acceptance item is not checkable: \"Source links and internal cross-links resolve correctly.\" (say what to observe, with a number or exact result)"
+   ]
+  },
+  {
+   "id": "E6-S3",
+   "epic": "E6",
+   "title": "Add sources page and content-source review",
+   "what": "Create sources.html with all sources grouped by page and checked dates, then run final content-source review for industry facts.",
+   "why": "The site requires every source used to be listed and every fact to be reviewed before completion.",
+   "depends_on": [
+    "E6-S1",
+    "E6-S2"
+   ],
+   "files": [
+    "sources.html",
+    "about.html",
+    "industry.html"
+   ],
+   "steps": [
+    "Create sources.html with semantic layout and grouped source links by page.",
+    "Add source groups for home, crafts, industry, and about pages.",
+    "Add date-checked metadata for each source.",
+    "Update about.html with how facts were gathered and source review process.",
+    "Define source grouping schema and source IDs before implementing sources page.",
+    "Define source-check date process and metadata fields before implementing sources page.",
+    "Add source groups for home, crafts, industry, and about pages using the defined schema.",
+    "Add date-checked metadata for each source using recorded source-check dates.",
+    "Update about.html with fact gathering and source review process using existing site structure.",
+    "Add at least two specific test cases with concrete inputs and expected results for sources page.",
+    "Add a check command that does not depend on unavailable Python installation or that uses an available runtime.",
+    "Add source grouping and date-checked metadata checks to tests/check_site.py or an existing equivalent test.",
+    "Move unresolved source grouping or date-check process decisions to a later story if not defined here."
+   ],
+   "acceptance": [
+    "sources.html exists and has at least one source link per craft family page group as required by tests/check_site.py.",
+    "about.html explains fact gathering and source review.",
+    "sources.html groups sources by page and includes date-checked metadata for each source.",
+    "about.html explains the fact gathering and source review process clearly.",
+    "The source grouping and date-check metadata satisfy the existing tests/check_site.py expectations or the exact expectations are documented for the test update."
+   ],
+   "test_cases": [
+    "Run tests/check_site.py and verify sources page requirements pass.",
+    "Check sources.html contains source groups for home, crafts, industry, and about pages.",
+    "Check sources.html includes date-checked metadata for each source.",
+    "Check about.html explains fact gathering and source review process.",
+    "Use concrete source IDs, URLs, and date-checked values to verify source grouping and metadata."
+   ],
+   "check_cmd": "python3 tests/check_site.py",
+   "references": [
+    "https://www.giindia.in/",
+    "https://www.bis.gov.in/"
+   ],
+   "undo": "Remove sources page additions and revert about page source-review updates.",
+   "size": "M"
+  },
+  {
+   "id": "E6-S4",
+   "epic": "E6",
+   "title": "Validate industry, sources, and craft pages offline and accessibility",
+   "what": "Validate industry.html, sources.html, and affected craft pages for offline behaviour, accessibility, links, and content completeness before build completion.",
+   "why": "The final epic story must ensure new sector and source content does not break the static site requirements.",
+   "depends_on": [
+    "E6-S1",
+    "E6-S2",
+    "E6-S3"
+   ],
+   "files": [],
+   "steps": [
+    "Validate industry.html, sources.html, and affected craft pages for offline behaviour, accessibility, links, and content completeness before build completion.",
+    "Add concrete offline validation steps for local static serving and asset loading.",
+    "Add concrete accessibility validation steps for headings, landmarks, links, and text contrast.",
+    "Add concrete link validation steps for internal and external links.",
+    "Add concrete content completeness validation steps for required facts, sources, and dates.",
+    "Add at least two specific test cases with concrete inputs and expected results for offline behaviour, accessibility, links, or content completeness.",
+    "Add a check command that validates offline behaviour, accessibility, links, and content completeness without unavailable tooling.",
+    "Add automated or manual validation steps that can be shown working before build completion.",
+    "Move any validation tooling or accessibility standards not yet decided to a later story if they cannot be completed here."
+   ],
+   "acceptance": [
+    "Validate industry.html, sources.html, and affected craft pages for offline behaviour, accessibility, links, and content completeness before build completion. is done and shown working"
+   ],
+   "test_cases": [
+    "Open the static site locally and verify industry.html, sources.html, and affected craft pages load without missing local assets.",
+    "Run accessibility checks on industry.html, sources.html, and affected craft pages and verify headings, landmarks, links, and text contrast pass.",
+    "Verify internal and external links on industry.html, sources.html, and affected craft pages resolve correctly.",
+    "Verify required industry facts, source links, and source-check dates are present before build completion.",
+    "Run the site check command and verify it passes after validation."
+   ],
+   "check_cmd": "python3 tests/check_site.py",
+   "references": [],
+   "undo": "",
+   "size": "M"
+  },
+  {
+   "id": "E6-S5",
+   "epic": "E6",
+   "title": "Add latest sourced sector facts",
+   "what": "Add latest sourced industry sector facts covering the full site after content completion, including updated craft sector information beyond dated facts in E6-S1.",
+   "why": "The plan review found that E6-S1 only mentions dated industry facts, while the site needs current sourced sector information for a complete offline information resource.",
+   "depends_on": [
+    "E6-S1",
+    "E6-S2",
+    "E6-S3"
+   ],
+   "files": [
+    "/industry/index.html",
+    "/industry/facts.html",
+    "/sources/index.html",
+    "/css/styles.css",
+    "/js/main.js"
+   ],
+   "steps": [
+    "Review latest sourced industry facts from approved references.",
+    "Add or update full-site sector facts content.",
+    "Integrate facts into industry and sources pages where appropriate.",
+    "Avoid introducing unsourced claims."
+   ],
+   "acceptance": [
+    "Latest sourced sector facts are added for the full site.",
+    "Dated facts from E6-S1 remain clearly separated or updated as needed.",
+    "Sources are linked and content remains offline-capable."
+   ],
+   "test_cases": [
+    "Verify industry facts page contains latest sourced content.",
+    "Check sources page links resolve to intended references.",
+    "Validate no broken internal links."
+   ],
+   "check_cmd": "python3 -m http.server 8000 && open http://localhost:8000",
+   "references": [
+    "https://"
+   ],
+   "undo": "Restore previous industry facts content and sources structure.",
+   "size": "M",
+   "flags": [
+    "file path \"/industry/index.html\" must be relative to the project",
+    "file path \"/industry/facts.html\" must be relative to the project",
+    "file path \"/sources/index.html\" must be relative to the project",
+    "file path \"/css/styles.css\" must be relative to the project",
+    "file path \"/js/main.js\" must be relative to the project"
+   ]
+  },
+  {
+   "id": "E7-S1",
+   "epic": "E7",
+   "title": "Add sourced information pages",
+   "what": "Create the sources page that groups source links by page and records the check date for all content used on the site.",
+   "why": "The site must provide reliable sourcing for handicraft facts while keeping source review tied to content completion.",
+   "depends_on": [],
+   "files": [
+    "sources.html",
+    "tests/check_site.py"
+   ],
+   "steps": [
+    "Create sources.html with semantic header, main, and footer structure.",
+    "Add source links grouped by page, using a defined page identifier such as sources.html, wooden.html, clay.html, or puppets.html, for each craft family covered by the site.",
+    "Add a source-check date field or section using the current check date and make it machine-checkable or clearly formatted.",
+    "Run the site consistency checker with a check command that does not depend on an unavailable interpreter, such as python3 tests/check_site.py or an executable checker fallback.",
+    "Manually verify source links resolve and the page has one h1, title, and meta description as concrete pass/fail checks."
+   ],
+   "acceptance": [
+    "sources.html exists with the shared header and footer.",
+    "The page has one h1, a title, and a meta description.",
+    "Source links are grouped by page used on the site.",
+    "At least one source link is present for each craft family: wooden/lacquerware, clay/terracotta, and puppets/other toys.",
+    "Every source entry includes a date checked or source context as implemented in this story."
+   ],
+   "test_cases": [
+    "Open sources.html and verify source groups for wooden, clay, and puppet content are present.",
+    "Check that all internal links on sources.html resolve to existing files.",
+    "Check that sources.html contains one h1, one title tag, and one meta description.",
+    "Check that the source-check date field or section is present and populated."
+   ],
+   "check_cmd": "python3 tests/check_site.py",
+   "references": [],
+   "undo": "Remove sources.html and revert any shared navigation or footer changes made only for this story.",
+   "size": "M"
+  },
+  {
+   "id": "E7-S2",
+   "epic": "E7",
+   "title": "Add about page and content background",
+   "what": "Create the about page explaining the project purpose, audience, and how handicraft information was gathered without adding background to build epics.",
+   "why": "Users need to understand the site mission and content methodology before trusting the sourced details.",
+   "depends_on": [
+    "E7-S1"
+   ],
+   "files": [
+    "about.html",
+    "tests/check_site.py"
+   ],
+   "steps": [
+    "Create about.html with semantic header, main, and footer structure.",
+    "Add sections for project purpose, audience, and content gathering approach with defined scope boundaries.",
+    "Add a short explanation that facts are summarised in the site's own words and linked to sources.",
+    "Add page title and meta description.",
+    "Run the site consistency checker with a check command that does not depend on an unavailable interpreter, such as python3 tests/check_site.py or an executable checker fallback.",
+    "Manually verify one h1, title, meta description, and internal links as concrete pass/fail checks."
+   ],
+   "acceptance": [
+    "about.html exists with the shared header and footer.",
+    "The page has one h1, a title, and a meta description.",
+    "The page explains the project purpose and content gathering approach.",
+    "The page does not add unverified craft background beyond the site's content scope."
+   ],
+   "test_cases": [
+    "Open about.html and verify it has one h1, one title, and one meta description.",
+    "Check that internal links on about.html resolve correctly.",
+    "Check that the page contains no broken assets.",
+    "Check that the page does not add unverified craft background beyond content scope."
+   ],
+   "check_cmd": "python3 tests/check_site.py",
+   "references": [
+    "https://www.w3.org/"
+   ],
+   "undo": "Remove about.html and revert any shared navigation or footer changes made only for this story.",
+   "size": "M"
+  },
+  {
+   "id": "E7-S3",
+   "epic": "E7",
+   "title": "Complete sourced content and final source review",
+   "what": "Complete missing sourced content fields and run final source review across craft, industry, sources, and about pages before build completion.",
+   "why": "The epic goal requires sourced information pages and content completion while excluding background from build epics.",
+   "depends_on": [
+    "E7-S1",
+    "E7-S2"
+   ],
+   "files": [
+    "crafts.html",
+    "wooden.html",
+    "clay.html",
+    "puppets.html",
+    "industry.html",
+    "sources.html",
+    "about.html",
+    "tests/check_site.py"
+   ],
+   "steps": [
+    "Review craft detail pages for required sourced fields: region, materials, technique, colours/dyes, GI status, typical products, cluster/artisan fact, and source link, using a checklist with pass/fail states.",
+    "Review industry page for sector facts with year and source where applicable.",
+    "Review sources page for complete source grouping and check dates.",
+    "Run final content-source review and record unresolved items if any, moving final sign-off criteria to a later story if not fully defined here.",
+    "Run the site consistency checker with a check command that does not depend on an unavailable interpreter, such as python3 tests/check_site.py or an executable checker fallback.",
+    "Manually verify offline behaviour, links, accessibility, and content sources before marking complete, with concrete pass/fail checks for each area."
+   ],
+   "acceptance": [
+    "Each craft detail page includes sourced facts where available and source links where required by the spec.",
+    "Industry facts include year and source context where applicable.",
+    "sources.html links to sources used by the content.",
+    "about.html explains content gathering without adding background to build epics.",
+    "No copied paragraphs from sources are present; facts are summarised in the site's own words with links."
+   ],
+   "test_cases": [
+    "Check that sources.html has at least one link per craft family present on the site.",
+    "Check that craft detail pages contain source references or source link sections.",
+    "Check that industry facts include year and source information where applicable.",
+    "Check that no copied paragraphs from sources are present."
+   ],
+   "check_cmd": "python3 tests/check_site.py",
+   "references": [
+    "https://www.gnu.org/"
+   ],
+   "undo": "Revert content additions made during the final source review and restore any prior content state.",
+   "size": "M"
+  },
+  {
+   "id": "E7-S4",
+   "epic": "E7",
+   "title": "Validate sources, about, and content pages offline and accessibility",
+   "what": "Run final offline and accessibility validation for the sources, about, and completed content pages before build completion.",
+   "why": "The final epic deliverable must be usable offline and accessible before completion.",
+   "depends_on": [
+    "E7-S3"
+   ],
+   "files": [
+    "tests/check_site.py",
+    "sources.html",
+    "about.html",
+    "crafts.html",
+    "wooden.html",
+    "clay.html",
+    "puppets.html",
+    "industry.html"
+   ],
+   "steps": [
+    "Run the Python standard library site checker with a check command that does not depend on an unavailable interpreter, such as python3 tests/check_site.py or an executable checker fallback.",
+    "Start a local Python standard library server and verify pages load without network dependency.",
+    "Manually check keyboard navigation, focus states, colour contrast, headings, alt text, titles, and meta descriptions with concrete pass/fail checks.",
+    "Confirm no broken internal links or missing assets.",
+    "Confirm sources page has source links for each craft and about page has required background content."
+   ],
+   "acceptance": [
+    "tests/check_site.py passes for all pages including sources, about, and content pages.",
+    "All internal links and assets resolve.",
+    "Each page has one h1, a title, and a meta description.",
+    "sources.html has at least one source link per craft family.",
+    "Offline local server serves all required pages without errors."
+   ],
+   "test_cases": [
+    "Run python3 tests/check_site.py and expect exit code 0.",
+    "Serve the site with python3 -m http.server and check pages return 200 locally.",
+    "Manually verify accessibility basics for sources, about, and content pages."
+   ],
+   "check_cmd": "python3 tests/check_site.py",
+   "references": [
+    "https://www.python.org/"
+   ],
+   "undo": "No code rollback required; validation fixes should be applied directly and re-run.",
+   "size": "M"
+  },
+  {
+   "id": "E7-S5",
+   "epic": "E7",
+   "title": "Final complete site offline accessibility validation",
+   "what": "Run final offline and accessibility validation across the complete India Handicraft Toys website after all content is added.",
+   "why": "The final complete site must be verified for offline capability and accessibility before content completion sign-off.",
+   "depends_on": [
+    "E1-S1",
+    "E1-S2",
+    "E1-S3",
+    "E2-S1",
+    "E2-S2",
+    "E2-S3",
+    "E3-S1",
+    "E3-S2",
+    "E3-S3",
+    "E3-S4"
+   ],
+   "files": [
+    "/index.html",
+    "/crafts/index.html",
+    "/crafts/wooden-toys.html",
+    "/crafts/lacquerware.html",
+    "/crafts/clay-terracotta.html",
+    "/puppets/index.html",
+    "/industry/index.html",
+    "/sources/index.html",
+    "/about/index.html",
+    "/css/styles.css",
+    "/js/main.js",
+    "tests/final-validation.html"
+   ],
+   "steps": [
+    "Serve complete static site locally.",
+    "Validate all internal links, assets, and navigation paths.",
+    "Run offline checks for all pages.",
+    "Run final accessibility audit across all pages.",
+    "Document results and open remediation stories if failures remain."
+   ],
+   "acceptance": [
+    "Complete site passes final offline validation.",
+    "Complete site passes final accessibility validation.",
+    "All content-added pages are included in validation."
+   ],
+   "test_cases": [
+    "Crawl all internal links and verify no broken paths.",
+    "Load every page with local assets only.",
+    "Run accessibility audit on every page.",
+    "Confirm final validation covers all epics content."
+   ],
+   "check_cmd": "python3 -m http.server 8000 && open http://localhost:8000 && npx axe http://localhost:8000",
+   "references": [
+    "https://"
+   ],
+   "undo": "Fix validation issues or update validation scope; no content rollback required.",
+   "size": "M",
+   "flags": [
+    "file path \"/index.html\" must be relative to the project",
+    "file path \"/crafts/index.html\" must be relative to the project",
+    "file path \"/crafts/wooden-toys.html\" must be relative to the project",
+    "file path \"/crafts/lacquerware.html\" must be relative to the project",
+    "file path \"/crafts/clay-terracotta.html\" must be relative to the project",
+    "file path \"/puppets/index.html\" must be relative to the project",
+    "file path \"/industry/index.html\" must be relative to the project",
+    "file path \"/sources/index.html\" must be relative to the project",
+    "file path \"/about/index.html\" must be relative to the project",
+    "file path \"/css/styles.css\" must be relative to the project",
+    "file path \"/js/main.js\" must be relative to the project"
+   ]
+  }
+ ],
+ "gaps": [
+  "No story explicitly covers GI status for all craft categories, especially clay, cloth/fibre/other, and sector-wide GI facts.",
+  "No story explicitly covers materials and techniques for cloth/fibre/other toys beyond basic content.",
+  "No story explicitly covers artisan clusters and GI status for clay and terracotta crafts.",
+  "No story explicitly covers latest sector facts with sourced information before final content review.",
+  "No story explicitly validates absence of external CDNs or build tools in final validation.",
+  "Ordering: E5 puppet content appears before E6 industry/GI facts, but final sourced content review should likely follow all latest sector facts."
+ ],
+ "priorArt": []
+}

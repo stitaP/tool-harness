@@ -1,0 +1,3 @@
+design-run*.log
+.stitap/design/stopped-run-*/
+.DS_Store

@@ -1,0 +1,4 @@
+{
+  "TODO_OWNER-ing-rice": { "name": "TODO_OWNER rice", "unit": "pc", "onHand": 100, "lowAt": 10 },
+  "TODO_OWNER-ing-chicken": { "name": "TODO_OWNER chicken", "unit": "pc", "onHand": 50, "lowAt": 5 }
+}

@@ -1,0 +1,38 @@
+/* India's Handicraft Toys — base styles */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.125rem;
+  line-height: 1.6;
+  color: #2b2118;
+  background-color: #faf6f0;
+}
+
+h1,
+h2,
+h3 {
+  font-family: "Trebuchet MS", Verdana, sans-serif;
+  line-height: 1.2;
+}
+
+a {
+  color: #8a3b12;
+}
+
+:focus-visible {
+  outline: 3px solid #b3541e;
+  outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+  body {
+    font-size: 1rem;
+  }
+}

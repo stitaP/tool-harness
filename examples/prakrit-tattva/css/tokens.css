@@ -1,0 +1,57 @@
+/* CSS variables for PrakritTattva design system */
+
+/* Colors */
+--color-forest-900: #133A22;
+--color-forest-800: #2A5D3C;
+--color-forest-700: #427C52;
+--color-forest-600: #5A9B68;
+--color-forest-500: #73B97E;
+--color-forest-400: #89C891;
+--color-forest-300: #A0D7A4;
+--color-forest-200: #B7E6B7;
+--color-forest-100: #CFF5CA;
+--color-leaf-300: #89C891;
+--color-leaf-100: #CFF5CA;
+--color-white: #FFFFFF;
+--color-black: #000000;
+--color-ink-600: #444444;
+--color-ink-400: #777777;
+--color-ink-200: #CCCCCC;
+--color-error: #DC2626;
+--color-border: #E5E5E5;
+
+/* Typography */
+/* Font sizes using clamp() for responsive sizing */
+--fs-xs: clamp(0.75rem, 0.65rem + 0.33vw, 0.875rem);
+--fs-sm: clamp(0.875rem, 0.75rem + 0.5vw, 1rem);
+--fs-base: clamp(1rem, 0.875rem + 0.67vw, 1.125rem);
+--fs-lg: clamp(1.125rem, 1rem + 0.67vw, 1.5rem);
+--fs-xl: clamp(1.5rem, 1.25rem + 1.33vw, 2rem);
+--fs-2xl: clamp(2rem, 1.5rem + 2.67vw, 3rem);
+--fs-3xl: clamp(3rem, 2.5rem + 4vw, 4rem);
+
+/* Spacing */
+--space-1: 0.25rem;
+--space-2: 0.5rem;
+--space-3: 0.75rem;
+--space-4: 1rem;
+--space-5: 1.25rem;
+--space-6: 1.5rem;
+--space-7: 1.75rem;
+--space-8: 2rem;
+--space-9: 2.25rem;
+--space-10: 2.5rem;
+--space-12: 3rem;
+--space-16: 4rem;
+
+/* Border radius */
+--radius-sm: 0.25rem;
+--radius-md: 0.5rem;
+--radius-lg: 0.75rem;
+--radius-xl: 1rem;
+--radius-full: 9999px;
+
+/* Shadows */
+--shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
+--shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+--shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1);

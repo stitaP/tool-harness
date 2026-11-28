@@ -1,0 +1,5 @@
+.stitap/
+.stitap-worktrees/
+*.log
+node_modules/
+STOP

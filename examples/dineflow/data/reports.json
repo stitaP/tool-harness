@@ -1,0 +1,16 @@
+{
+  "periods": [],
+  "categoryMappings": {},
+  "dailyClose": {
+    "startHour": 0,
+    "endHour": 24
+  },
+  "stations": [],
+  "cooks": [],
+  "_todo_owner": [
+    "Real sales and reporting periods",
+    "Menu category mappings",
+    "Station and cook identifiers",
+    "Reporting date ranges for daily close"
+  ]
+}

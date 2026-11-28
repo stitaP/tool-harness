@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DineFlow — Stock (Store Keeper)</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; padding: 12px; background: #f6f7f9; color: #1c2430; }
+    h1 { font-size: 1.2rem; margin: 0 0 8px; }
+    h2 { font-size: 1rem; margin: 16px 0 6px; }
+    section { background: #fff; border: 1px solid #e2e6ea; border-radius: 8px; padding: 10px; margin-bottom: 10px; }
+    label { display: block; font-size: 0.8rem; margin: 6px 0 2px; color: #55606c; }
+    input, select { width: 100%; box-sizing: border-box; padding: 6px; border: 1px solid #c9d1d9; border-radius: 6px; }
+    button { margin-top: 8px; padding: 8px 12px; border: 0; border-radius: 6px; background: #1f6feb; color: #fff; }
+    button.secondary { background: #e2e6ea; color: #1c2430; }
+    ul { margin: 6px 0; padding-left: 18px; }
+    .low { color: #b42318; font-weight: 600; }
+    #msg { font-size: 0.85rem; min-height: 1.1em; }
+    .ok { color: #1a7f37; } .err { color: #b42318; }
+  </style>
+</head>
+<body>
+  <h1>Stock — Store Keeper</h1>
+  <p id="msg"></p>
+
+  <section id="purchase">
+    <h2>Receive purchase</h2>
+    <form id="form-receive">
+      <label for="p-item">Ingredient</label>
+      <input id="p-item" placeholder="ingredient id" />
+      <label for="p-qty">Received quantity</label>
+      <input id="p-qty" type="number" min="0" step="any" />
+      <button type="submit">Record receipt</button>
+    </form>
+  </section>
+
+  <section id="count">
+    <h2>Daily stock count</h2>
+    <form id="form-count">
+      <label for="c-item">Ingredient</label>
+      <input id="c-item" placeholder="ingredient id" />
+      <label for="c-qty">Counted quantity</label>
+      <input id="c-qty" type="number" min="0" step="any" />
+      <button type="submit">Save count</button>
+    </form>
+  </section>
+
+  <section id="wastage">
+    <h2>Log wastage</h2>
+    <form id="form-waste">
+      <label for="w-item">Ingredient</label>
+      <input id="w-item" placeholder="ingredient id" />
+      <label for="w-qty">Wasted quantity</label>
+      <input id="w-qty" type="number" min="0" step="any" />
+      <label for="w-reason">Reason</label>
+      <select id="w-reason">
+        <option value="spoiled">spoiled</option>
+        <option value="expired">expired</option>
+        <option value="spilled">spilled</option>
+        <option value="other">other</option>
+      </select>
+      <button type="submit">Log wastage</button>
+    </form>
+  </section>
+
+  <section id="low-stock">
+    <h2>Low-stock list</h2>
+    <ul id="low-list"></ul>
+    <button id="low-refresh" class="secondary">Refresh</button>
+  </section>
+
+  <section id="request">
+    <h2>Purchase request</h2>
+    <form id="form-pr">
+      <label for="r-item">Ingredient</label>
+      <input id="r-item" placeholder="ingredient id" />
+      <label for="r-qty">Quantity to order</label>
+      <input id="r-qty" type="number" min="0" step="any" />
+      <button type="submit">Create request</button>
+    </form>
+  </section>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

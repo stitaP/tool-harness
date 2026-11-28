@@ -1,0 +1,8 @@
+node_modules/
+dist/
+*.log
+logs/
+data/runtime/
+media/out/
+# third-party repos cloned for design research (large; re-fetched by the design step)
+.stitap/design/*/prior-art/

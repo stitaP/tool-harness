@@ -1,0 +1,2742 @@
+{
+ "overview": {
+  "title": "PrakritTattva Design System and Backend Foundation",
+  "summary": "A comprehensive build plan for the PrakritTattva platform focusing on the design system foundation and backend infrastructure. This includes implementing CSS design tokens, base styles, and components for a consistent UI system, alongside the core backend services for user management, authentication, and staff console functionality.",
+  "stack": [
+   "CSS3",
+   "vanilla JavaScript",
+   "Node.js",
+   "JWT",
+   "SQLite",
+   "Express.js",
+   "HTML5",
+   "CSS Variables",
+   "BEM Methodology",
+   "DOM API",
+   "ES6 Modules",
+   "ESLint",
+   "jsdom",
+   "Node.js built-in test runner"
+  ],
+  "test_strategy": "Use Node.js built-in test runner for backend functionality, jsdom for DOM manipulation testing, and ESLint for code quality checks. Frontend components will be tested through DOM rendering verification.",
+  "epics": [
+   {
+    "id": "E1",
+    "title": "Design System Foundation",
+    "goal": "Implement the complete CSS design system with tokens, base styles, and reusable components",
+    "sections": [
+     0,
+     1
+    ]
+   },
+   {
+    "id": "E2",
+    "title": "Home Page and Layout Components",
+    "goal": "Build the main page structure with header, footer, and key content sections",
+    "sections": [
+     2,
+     3
+    ]
+   },
+   {
+    "id": "E3",
+    "title": "Backend Authentication and User Management",
+    "goal": "Establish secure authentication system with JWT-based stateless auth and role-based access control",
+    "sections": [
+     4,
+     5
+    ]
+   },
+   {
+    "id": "E4",
+    "title": "Staff Console Infrastructure",
+    "goal": "Create the foundation for staff console with session management, API client, and role-aware navigation",
+    "sections": [
+     6
+    ]
+   },
+   {
+    "id": "E5",
+    "title": "Customer Account and Support System",
+    "goal": "Implement customer authentication, account management, and help desk functionality",
+    "sections": [
+     7
+    ]
+   }
+  ]
+ },
+ "stories": [
+  {
+   "id": "E1-S1",
+   "epic": "E1",
+   "title": "Implement CSS design tokens",
+   "what": "Create CSS custom properties for all design tokens in :root",
+   "why": "Establishes consistent visual language across all components and pages",
+   "depends_on": [],
+   "files": [
+    "css/tokens.css"
+   ],
+   "steps": [
+    "Create css/tokens.css file with :root block",
+    "Add all color tokens with exact values from spec",
+    "Add typography tokens including font families and clamp() sizes",
+    "Add spacing tokens from --space-1 to --space-16",
+    "Add radius and shadow tokens",
+    "Add layout tokens like container max width and header height",
+    "Add transition token"
+   ],
+   "acceptance": [
+    "css/tokens.css contains all 30+ design tokens",
+    "All color values are exact hex codes from spec",
+    "Font sizes use clamp() syntax as specified",
+    "Tokens are grouped with comments",
+    "No hex colors appear elsewhere in CSS"
+   ],
+   "test_cases": [
+    "CSS variables in :root match spec values exactly",
+    "Font-size tokens use clamp() syntax",
+    "All tokens are properly namespaced with descriptive prefixes"
+   ],
+   "check_cmd": "node --test tests/phase-01.test.js && grep -q 'color-forest-900.*#133A22' css/tokens.css && grep -q 'fs-xs.*0.75rem' css/tokens.css",
+   "references": [
+    "https://backlight.dev/docs/design-tokens-using-css-custom-properties",
+    "https://stackpractices.com/recipes/css-custom-properties-design-tokens/"
+   ],
+   "undo": "Remove css/tokens.css file or revert to previous version",
+   "size": "S"
+  },
+  {
+   "id": "E1-S2",
+   "epic": "E1",
+   "title": "Create base CSS styles",
+   "what": "Implement CSS reset, typography, links, focus styles",
+   "why": "Provides consistent baseline styling across browsers",
+   "depends_on": [
+    "E1-S1"
+   ],
+   "files": [
+    "css/base.css"
+   ],
+   "steps": [
+    "Create css/base.css file with header comment",
+    "Add CSS reset rules for margins, padding, box-sizing",
+    "Implement typography rules with font-family declarations",
+    "Add link styles with hover/focus states",
+    "Add focus-visible styles with outline",
+    "Add reduced motion support"
+   ],
+   "acceptance": [
+    "css/base.css contains reset, typography, links, focus rules",
+    "No ID selectors in CSS",
+    "Focus styles use outline with color-leaf-300",
+    "Reduced motion support implemented"
+   ],
+   "test_cases": [
+    "CSS reset removes default margins/padding",
+    "Typography uses font-family tokens",
+    "Focus styles show outline on interactive elements",
+    "Reduced motion media query correctly applies"
+   ],
+   "check_cmd": "node --test tests/phase-01.test.js && grep -q 'base.css.*reset' css/base.css && grep -q 'font-family.*DM Sans' css/base.css",
+   "references": [
+    "https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_Box_Model/Introduction_to_the_CSS_box_model",
+    "https://www.w3.org/WAI/WCAG21/Techniques/general/G115.html"
+   ],
+   "undo": "Remove css/base.css file or revert to previous version",
+   "size": "S"
+  },
+  {
+   "id": "E1-S3",
+   "epic": "E1",
+   "title": "Build button component styles",
+   "what": "Create primary, secondary, ghost button variants with BEM naming",
+   "why": "Provides consistent button styling across all UI interactions",
+   "depends_on": [
+    "E1-S1",
+    "E1-S2"
+   ],
+   "files": [
+    "css/components/buttons.css"
+   ],
+   "steps": [
+    "Create css/components/buttons.css file with header comment",
+    "Add base button styles with BEM naming convention",
+    "Implement primary button variant",
+    "Implement secondary button variant",
+    "Implement ghost button variant",
+    "Add button sizes (small, medium, large)",
+    "Add hover/focus states",
+    "Add disabled state"
+   ],
+   "acceptance": [
+    "css/components/buttons.css contains all button variants",
+    "Uses BEM naming: .btn, .btn--primary, .btn--large",
+    "All button styles use CSS variables from tokens.css",
+    "Hover/focus states are implemented",
+    "Disabled state prevents interaction"
+   ],
+   "test_cases": [
+    "Button classes follow BEM naming convention",
+    "Button variants use correct color tokens",
+    "Button sizes scale appropriately",
+    "Hover/focus states are visible and accessible",
+    "Disabled state prevents interaction and shows visual indication"
+   ],
+   "check_cmd": "node --test tests/phase-01.test.js && grep -q 'btn--primary' css/components/buttons.css && grep -q 'btn--large' css/components/buttons.css",
+   "references": [
+    "https://bem.info/en/methodology/css/",
+    "https://www.geeksforgeeks.org/css/understanding-the-css-bem-convention/"
+   ],
+   "undo": "Remove css/components/buttons.css file or revert to previous version",
+   "size": "S"
+  },
+  {
+   "id": "E1-S4",
+   "epic": "E1",
+   "title": "Implement badge component",
+   "what": "Create badge styles with color modifiers and BEM naming",
+   "why": "Provides consistent status indicators and tags",
+   "depends_on": [
+    "E1-S1"
+   ],
+   "files": [
+    "css/components/badges.css"
+   ],
+   "steps": [
+    "Create css/components/badges.css file with header comment",
+    "Add base badge styles with BEM naming",
+    "Implement primary badge variant",
+    "Implement secondary badge variant",
+    "Add badge sizes",
+    "Add background and text color styles"
+   ],
+   "acceptance": [
+    "css/components/badges.css contains badge styles",
+    "Uses BEM naming: .badge, .badge--primary",
+    "Badge variants use correct color tokens",
+    "Badge sizes are responsive"
+   ],
+   "test_cases": [
+    "Badge classes follow BEM naming convention",
+    "Badge variants use correct color tokens",
+    "Badge sizes scale appropriately",
+    "Badge sizes respond to different screen sizes"
+   ],
+   "check_cmd": "node --test tests/phase-01.test.js && grep -q 'badge--primary' css/components/badges.css && grep -q 'badge--secondary' css/components/badges.css",
+   "references": [
+    "https://bem.info/en/methodology/css/",
+    "https://www.geeksforgeeks.org/css/understanding-the-css-bem-convention/"
+   ],
+   "undo": "Remove css/components/badges.css file or revert to previous version",
+   "size": "S"
+  },
+  {
+   "id": "E1-S5",
+   "epic": "E1",
+   "title": "Create form component styles",
+   "what": "Implement form field patterns with error handling",
+   "why": "Provides consistent form styling with validation states",
+   "depends_on": [
+    "E1-S1"
+   ],
+   "files": [
+    "css/components/forms.css"
+   ],
+   "steps": [
+    "Create css/components/forms.css file with header comment",
+    "Add base form field styles",
+    "Implement input field patterns",
+    "Add textarea styles",
+    "Add select field styles",
+    "Add form group layouts",
+    "Add error state styles",
+    "Add focus states"
+   ],
+   "acceptance": [
+    "css/components/forms.css contains form field styles",
+    "Form fields use CSS variables from tokens.css",
+    "Error states are properly styled",
+    "Focus states are implemented"
+   ],
+   "test_cases": [
+    "Form fields use correct color tokens",
+    "Error states show appropriate styling",
+    "Focus states are visible",
+    "Error states distinguish invalid from valid states",
+    "Focus states comply with accessibility standards"
+   ],
+   "check_cmd": "node --test tests/phase-01.test.js && grep -q 'form-field' css/components/forms.css && grep -q 'is-invalid' css/components/forms.css",
+   "references": [
+    "https://developer.mozilla.org/en-US/docs/Web/HTML/Element/input",
+    "https://www.w3.org/WAI/WCAG21/Techniques/general/G115.html"
+   ],
+   "undo": "Remove css/components/forms.css file or revert to previous version",
+   "size": "S",
+   "flags": [
+    "acceptance item is not checkable: \"Error states are properly styled\" (say what to observe, with a number or exact result)"
+   ]
+  },
+  {
+   "id": "E1-S6",
+   "epic": "E1",
+   "title": "Build rating component",
+   "what": "Create star rating display with count",
+   "why": "Provides consistent product rating display",
+   "depends_on": [
+    "E1-S1"
+   ],
+   "files": [
+    "css/components/rating.css"
+   ],
+   "steps": [
+    "Create css/components/rating.css file with header comment",
+    "Add base rating styles with BEM naming",
+    "Implement star display with gold color",
+    "Add rating count display",
+    "Add hover/focus states",
+    "Add disabled state"
+   ],
+   "acceptance": [
+    "css/components/rating.css contains rating styles",
+    "Uses BEM naming: .rating, .rating__star",
+    "Stars use color-gold token",
+    "Rating count display is implemented"
+   ],
+   "test_cases": [
+    "Rating stars use correct color token",
+    "Rating count display is visible",
+    "Rating component is responsive",
+    "Hover/focus states are visible",
+    "Disabled state prevents interaction"
+   ],
+   "check_cmd": "node --test tests/phase-01.test.js && grep -q 'rating__star' css/components/rating.css && grep -q 'color-gold' css/components/rating.css",
+   "references": [
+    "https://design-system.w3.org/styles/svg-icons.html",
+    "https://proicons.com/guides/svg-icons-in-html/"
+   ],
+   "undo": "Remove css/components/rating.css file or revert to previous version",
+   "size": "S"
+  },
+  {
+   "id": "E1-S7",
+   "epic": "E1",
+   "title": "Create utilities CSS",
+   "what": "Implement utility classes with !important declarations",
+   "why": "Provides consistent utility classes for layout and display",
+   "depends_on": [
+    "E1-S1"
+   ],
+   "files": [
+    "css/utilities.css"
+   ],
+   "steps": [
+    "Create css/utilities.css file with header comment",
+    "Add display utilities (block, inline, flex)",
+    "Add text alignment utilities",
+    "Add margin/padding utilities",
+    "Add color utilities",
+    "Add background utilities",
+    "Add border utilities",
+    "Add sizing utilities"
+   ],
+   "acceptance": [
+    "css/utilities.css contains utility classes",
+    "All utility classes use !important declarations",
+    "Utilities use CSS variables from tokens.css",
+    "Utility classes are properly namespaced"
+   ],
+   "test_cases": [
+    "Utility classes use !important declarations",
+    "Utility classes reference CSS variables",
+    "Utility classes are properly namespaced",
+    "No specificity conflicts with downstream stylesheets",
+    "All utility classes reference correct tokens"
+   ],
+   "check_cmd": "node --test tests/phase-01.test.js && grep -q 'u-display-block' css/utilities.css && grep -q '!important' css/utilities.css",
+   "references": [
+    "https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_Syntax",
+    "https://www.w3.org/WAI/WCAG21/Techniques/general/G115.html"
+   ],
+   "undo": "Remove css/utilities.css file or revert to previous version",
+   "size": "S",
+   "flags": [
+    "acceptance item is not checkable: \"Utility classes are properly namespaced\" (say what to observe, with a number or exact result)"
+   ]
+  },
+  {
+   "id": "E1-S8",
+   "epic": "E1",
+   "title": "Build styleguide page",
+   "what": "Create styleguide.html with all components",
+   "why": "Provides visual reference for all design system elements",
+   "depends_on": [
+    "E1-S1",
+    "E1-S2",
+    "E1-S3",
+    "E1-S4",
+    "E1-S5",
+    "E1-S6"
+   ],
+   "files": [
+    "styleguide.html"
+   ],
+   "steps": [
+    "Create styleguide.html file",
+    "Add HTML structure with header, main, footer",
+    "Include CSS imports in correct order",
+    "Add sections for tokens, base, components",
+    "Add examples for buttons, badges, forms, rating",
+    "Add swatch display for all color tokens",
+    "Add responsive breakpoints display"
+   ],
+   "acceptance": [
+    "styleguide.html contains all design system elements",
+    "All CSS files are imported in correct order",
+    "Color swatches display all tokens",
+    "Responsive breakpoints are visible",
+    "All components render correctly without rendering issues"
+   ],
+   "test_cases": [
+    "Styleguide displays all design tokens",
+    "Components are properly styled",
+    "Responsive breakpoints work correctly",
+    "All CSS imports are in correct order",
+    "No rendering issues or overrides"
+   ],
+   "check_cmd": "node --test tests/phase-01.test.js && grep -q 'styleguide.html' styleguide.html && grep -q 'color-forest-900' styleguide.html",
+   "references": [
+    "https://developer.mozilla.org/en-US/docs/Web/HTML/Element/header",
+    "https://www.w3.org/WAI/WCAG21/Techniques/general/G115.html"
+   ],
+   "undo": "Remove styleguide.html file or revert to previous version",
+   "size": "M",
+   "flags": [
+    "acceptance item is not checkable: \"All components render correctly without rendering issues\" (say what to observe, with a number or exact result)"
+   ]
+  },
+  {
+   "id": "E1-G1",
+   "epic": "E1",
+   "title": "Implement CSS font size variables with clamp()",
+   "what": "CSS variables for font sizes using clamp() functions",
+   "why": "Enables fluid typography that scales responsively across device sizes",
+   "depends_on": [
+    "E1-S1"
+   ],
+   "files": [
+    "src/css/variables.css"
+   ],
+   "steps": [
+    "Define CSS variables for font sizes using clamp() function",
+    "Set min, preferred, and max values for responsive scaling",
+    "Apply variables to base typography elements in base.css"
+   ],
+   "acceptance": [
+    "Font sizes scale fluidly across screen sizes",
+    "Variables are defined in root scope with proper clamp syntax",
+    "Typography maintains readability at all breakpoints"
+   ],
+   "test_cases": [
+    "Verify clamp() function syntax in CSS",
+    "Check responsive scaling behavior",
+    "Confirm font size consistency across components"
+   ],
+   "check_cmd": "npm run test:css",
+   "references": [
+    "https://developer.mozilla.org/en-US/docs/Web/CSS/clamp"
+   ],
+   "undo": "Remove CSS variables from variables.css and revert base.css typography usage",
+   "size": "S"
+  },
+  {
+   "id": "E1-G2",
+   "epic": "E1",
+   "title": "Define spacing variables from --space-1 to --space-16",
+   "what": "CSS spacing variables for consistent layout system",
+   "why": "Provides a consistent spacing scale for all UI components",
+   "depends_on": [
+    "E1-S1"
+   ],
+   "files": [
+    "src/css/variables.css"
+   ],
+   "steps": [
+    "Create CSS variables for spacing from --space-1 to --space-16",
+    "Define values using rem units for scalability",
+    "Apply spacing variables to layout components"
+   ],
+   "acceptance": [
+    "All 16 spacing variables are defined in CSS",
+    "Variables follow consistent naming convention",
+    "Spacing scales properly across breakpoints"
+   ],
+   "test_cases": [
+    "Verify all 16 variables exist",
+    "Check rem unit consistency",
+    "Confirm spacing usage in components"
+   ],
+   "check_cmd": "npm run test:css",
+   "references": [
+    "https://css-tricks.com/snippets/css/variable-font-size/"
+   ],
+   "undo": "Remove spacing variables from variables.css",
+   "size": "S",
+   "flags": [
+    "acceptance item is not checkable: \"Spacing scales properly across breakpoints\" (say what to observe, with a number or exact result)"
+   ]
+  },
+  {
+   "id": "E1-G3",
+   "epic": "E1",
+   "title": "Create radius variables for border styling",
+   "what": "CSS variables for border radius values",
+   "why": "Ensures consistent rounded corners across components",
+   "depends_on": [
+    "E1-S1"
+   ],
+   "files": [
+    "src/css/variables.css"
+   ],
+   "steps": [
+    "Define CSS variables for radius values",
+    "Create --radius-sm, --radius-md, --radius-lg, --radius-pill",
+    "Apply to component styles"
+   ],
+   "acceptance": [
+    "All four radius variables defined",
+    "Values are consistent with design system",
+    "Radius variables applied to components"
+   ],
+   "test_cases": [
+    "Verify all radius variables exist",
+    "Check values match design specs",
+    "Confirm component styling"
+   ],
+   "check_cmd": "npm run test:css",
+   "references": [
+    "https://css-tricks.com/box-border-radius/"
+   ],
+   "undo": "Remove radius variables from variables.css",
+   "size": "S"
+  },
+  {
+   "id": "E1-G4",
+   "epic": "E1",
+   "title": "Implement shadow variables for depth effects",
+   "what": "CSS variables for shadow values",
+   "why": "Provides consistent depth effects for UI components",
+   "depends_on": [
+    "E1-S1"
+   ],
+   "files": [
+    "src/css/variables.css"
+   ],
+   "steps": [
+    "Define CSS variables for shadow values",
+    "Create --shadow-sm, --shadow-md",
+    "Apply to components with depth effects"
+   ],
+   "acceptance": [
+    "Shadow variables defined in CSS",
+    "Values provide appropriate depth",
+    "Shadows applied to components"
+   ],
+   "test_cases": [
+    "Verify shadow variables exist",
+    "Check visual consistency",
+    "Confirm component depth effects"
+   ],
+   "check_cmd": "npm run test:css",
+   "references": [
+    "https://css-tricks.com/css-box-shadow-examples/"
+   ],
+   "undo": "Remove shadow variables from variables.css",
+   "size": "S",
+   "flags": [
+    "acceptance item is not checkable: \"Values provide appropriate depth\" (say what to observe, with a number or exact result)"
+   ]
+  },
+  {
+   "id": "E1-G5",
+   "epic": "E1",
+   "title": "Set up layout variables for responsive design",
+   "what": "CSS variables for layout dimensions",
+   "why": "Provides consistent layout dimensions across components",
+   "depends_on": [
+    "E1-S1"
+   ],
+   "files": [
+    "src/css/variables.css"
+   ],
+   "steps": [
+    "Define CSS variables for layout dimensions",
+    "Create --container-max, --header-height, --transition",
+    "Apply to layout components"
+   ],
+   "acceptance": [
+    "Layout variables defined in CSS",
+    "Values support responsive design",
+    "Variables applied to layout components"
+   ],
+   "test_cases": [
+    "Verify layout variables exist",
+    "Check responsive behavior",
+    "Confirm component layout"
+   ],
+   "check_cmd": "npm run test:css",
+   "references": [
+    "https://css-tricks.com/snippets/css/variable-font-size/"
+   ],
+   "undo": "Remove layout variables from variables.css",
+   "size": "S"
+  },
+  {
+   "id": "E1-G6",
+   "epic": "E1",
+   "title": "Create CSS rules in specified order for base.css",
+   "what": "Base CSS rules following proper cascading order",
+   "why": "Ensures consistent styling foundation",
+   "depends_on": [
+    "E1-S2"
+   ],
+   "files": [
+    "src/css/base.css"
+   ],
+   "steps": [
+    "Organize CSS rules in proper cascading order",
+    "Define base styles before component styles",
+    "Ensure consistent inheritance"
+   ],
+   "acceptance": [
+    "CSS rules follow proper cascading order",
+    "Base styles properly defined",
+    "No conflicting styles"
+   ],
+   "test_cases": [
+    "Verify CSS rule order",
+    "Check inheritance behavior",
+    "Confirm no style conflicts"
+   ],
+   "check_cmd": "npm run test:css",
+   "references": [
+    "https://developer.mozilla.org/en-US/docs/Web/CSS/Cascade"
+   ],
+   "undo": "Revert base.css to previous state",
+   "size": "S",
+   "flags": [
+    "acceptance item is not checkable: \"Base styles properly defined\" (say what to observe, with a number or exact result)"
+   ]
+  },
+  {
+   "id": "E2-S1",
+   "epic": "E2",
+   "title": "Build header component with XSS protection",
+   "what": "Create the header HTML structure with announcement bar, logo, search, and cart elements",
+   "why": "Establishes the main navigation structure for the website with all essential elements and prevents XSS vulnerabilities",
+   "depends_on": [],
+   "files": [
+    "js/components/header.js"
+   ],
+   "steps": [
+    "Create js/components/header.js file",
+    "Implement renderHeader function that returns HTML string",
+    "Add announcement bar with promotional text using escapeHtml",
+    "Add site header with logo and PrakritTattva name",
+    "Add search form with input and button with proper accessibility attributes",
+    "Add cart link with icon and item count",
+    "Implement nav toggle button with menu icons",
+    "Add main navigation with 6 links (Home, Shop, About, Contact, Blog, FAQ)",
+    "Add menu items for Shop category with sub-menu",
+    "Use escapeHtml for labels and content",
+    "Add aria-current to active link"
+   ],
+   "acceptance": [
+    "Header renders with announcement bar",
+    "Header contains logo with PrakritTattva name",
+    "Search form has proper labeling and functionality",
+    "Cart link shows icon and item count",
+    "Navigation toggle button works",
+    "Main navigation has 6 top-level links",
+    "Shop link has sub-menu with categories",
+    "Active link gets aria-current attribute",
+    "HTML content is escaped to prevent XSS vulnerabilities"
+   ],
+   "test_cases": [
+    "renderHeader({ cartCount: 3, active: 'home' }) returns HTML with announcement bar",
+    "renderHeader({ cartCount: 0, active: 'shop' }) returns HTML with cart count 0",
+    "renderHeader({ cartCount: 1, active: 'shop' }) escapes HTML in promotional text"
+   ],
+   "check_cmd": "node --test tests/phase-04.test.js",
+   "references": [
+    "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Lora:wght@500;600;700&display=swap"
+   ],
+   "undo": "Delete js/components/header.js file",
+   "size": "S"
+  },
+  {
+   "id": "E2-S2",
+   "epic": "E2",
+   "title": "Build footer component with semantic HTML",
+   "what": "Create the footer HTML structure with 5 columns and newsletter form",
+   "why": "Provides consistent footer layout across all pages with essential links and contact information and ensures accessibility compliance",
+   "depends_on": [],
+   "files": [
+    "js/components/footer.js"
+   ],
+   "steps": [
+    "Create js/components/footer.js file",
+    "Implement renderFooter function that returns HTML string",
+    "Add site footer with 5 columns",
+    "Add logo and tagline section",
+    "Add shop categories navigation with semantic HTML",
+    "Add help navigation with semantic HTML",
+    "Add cities served section",
+    "Add newsletter subscription form",
+    "Add payment methods list",
+    "Add copyright text with current year",
+    "Use escapeHtml for labels and content"
+   ],
+   "acceptance": [
+    "Footer renders with 5 columns",
+    "Footer contains logo and tagline",
+    "Footer has shop categories navigation with proper semantic structure",
+    "Footer has help navigation with proper semantic structure",
+    "Footer lists cities served",
+    "Footer has newsletter form",
+    "Footer shows payment methods",
+    "Footer has copyright with year",
+    "Semantic HTML structure follows accessibility standards"
+   ],
+   "test_cases": [
+    "renderFooter() returns HTML with all 5 columns",
+    "renderFooter() includes copyright with current year",
+    "renderFooter() uses semantic HTML for navigation sections"
+   ],
+   "check_cmd": "node --test tests/phase-04.test.js",
+   "references": [
+    "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Lora:wght@500;600;700&display=swap"
+   ],
+   "undo": "Delete js/components/footer.js file",
+   "size": "S"
+  },
+  {
+   "id": "E2-S3",
+   "epic": "E2",
+   "title": "Create page shell template with meta tags",
+   "what": "Build the base HTML page structure with header and footer mounts",
+   "why": "Provides consistent page structure for all pages with proper meta tags and asset loading",
+   "depends_on": [],
+   "files": [
+    "index.html",
+    "shop.html",
+    "product.html",
+    "cart.html",
+    "checkout.html",
+    "order-success.html",
+    "about.html",
+    "contact.html",
+    "blog.html",
+    "article.html",
+    "faq.html",
+    "policy.html",
+    "404.html"
+   ],
+   "steps": [
+    "Create index.html with title 'home' and description",
+    "Create shop.html with title 'shop' and description",
+    "Create product.html with title 'product' and description",
+    "Create cart.html with title 'cart' and description",
+    "Create checkout.html with title 'checkout' and description",
+    "Create order-success.html with title 'order-success' and description",
+    "Create about.html with title 'about' and description",
+    "Create contact.html with title 'contact' and description",
+    "Create blog.html with title 'blog' and description",
+    "Create article.html with title 'article' and description",
+    "Create faq.html with title 'faq' and description",
+    "Create policy.html with title 'policy' and description",
+    "Create 404.html with title 'not-found' and description",
+    "Add base HTML structure with meta tags",
+    "Add link to favicon",
+    "Add font preconnect and stylesheet links",
+    "Add header and footer mount points",
+    "Add skip link and body data attribute"
+   ],
+   "acceptance": [
+    "All 13 HTML files exist with correct titles",
+    "Each page has proper meta tags and description",
+    "Each page includes favicon link",
+    "Each page has font preconnect and stylesheet links",
+    "Each page has header and footer mount points",
+    "Each page includes skip link",
+    "Each page has data-page attribute"
+   ],
+   "test_cases": [
+    "index.html contains data-page='home' attribute",
+    "index.html has proper title 'home'",
+    "index.html includes font links",
+    "All 13 pages have consistent meta tags and structure"
+   ],
+   "check_cmd": "node --test tests/phase-04.test.js",
+   "references": [
+    "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Lora:wght@500;600;700&display=swap"
+   ],
+   "undo": "Delete all 13 HTML files",
+   "size": "S"
+  },
+  {
+   "id": "E2-S4",
+   "epic": "E2",
+   "title": "Implement app.js boot functionality with localStorage",
+   "what": "Create shared boot functionality for page initialization",
+   "why": "Provides consistent page initialization across all pages with header/footer rendering and event handling",
+   "depends_on": [],
+   "files": [
+    "js/pages/app.js"
+   ],
+   "steps": [
+    "Create js/pages/app.js file",
+    "Implement cart creation with localStorage",
+    "Add refreshCartCount function",
+    "Add addToCart function",
+    "Implement bootPage function",
+    "Add header mounting logic",
+    "Add footer mounting logic",
+    "Add header initialization",
+    "Add newsletter initialization",
+    "Export cart and functions"
+   ],
+   "acceptance": [
+    "app.js exports cart object",
+    "app.js exports refreshCartCount function",
+    "app.js exports addToCart function",
+    "bootPage function replaces header mount",
+    "bootPage function replaces footer mount",
+    "Header initialization works",
+    "Newsletter initialization works",
+    "Cart persists across page reloads using localStorage"
+   ],
+   "test_cases": [
+    "bootPage('home') mounts header with active='home'",
+    "bootPage('shop') mounts header with active='shop'",
+    "Cart persists across page reloads",
+    "refreshCartCount updates DOM elements without layout thrashing"
+   ],
+   "check_cmd": "node --test tests/phase-04.test.js",
+   "references": [
+    "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Lora:wght@500;600;700&display=swap"
+   ],
+   "undo": "Delete js/pages/app.js file",
+   "size": "S"
+  },
+  {
+   "id": "E2-S5",
+   "epic": "E2",
+   "title": "Build page scripts with active page tracking",
+   "what": "Create page-specific scripts that initialize the app",
+   "why": "Provides page-specific initialization with active page tracking",
+   "depends_on": [
+    "E2-S4"
+   ],
+   "files": [
+    "js/pages/home.js",
+    "js/pages/shop.js",
+    "js/pages/product.js",
+    "js/pages/cart.js",
+    "js/pages/checkout.js",
+    "js/pages/order-success.js",
+    "js/pages/about.js",
+    "js/pages/contact.js",
+    "js/pages/blog.js",
+    "js/pages/article.js",
+    "js/pages/faq.js",
+    "js/pages/policy.js",
+    "js/pages/not-found.js"
+   ],
+   "steps": [
+    "Create js/pages/home.js",
+    "Create js/pages/shop.js",
+    "Create js/pages/product.js",
+    "Create js/pages/cart.js",
+    "Create js/pages/checkout.js",
+    "Create js/pages/order-success.js",
+    "Create js/pages/about.js",
+    "Create js/pages/contact.js",
+    "Create js/pages/blog.js",
+    "Create js/pages/article.js",
+    "Create js/pages/faq.js",
+    "Create js/pages/policy.js",
+    "Create js/pages/not-found.js",
+    "Add import for bootPage from app.js",
+    "Add bootPage call with page name"
+   ],
+   "acceptance": [
+    "Each page script imports bootPage",
+    "Each page script calls bootPage with correct name",
+    "Page scripts initialize correctly",
+    "Page scripts execute without errors",
+    "Active page tracking works correctly"
+   ],
+   "test_cases": [
+    "js/pages/home.js calls bootPage('home')",
+    "js/pages/shop.js calls bootPage('shop')",
+    "Page scripts execute without runtime errors",
+    "Active page tracking matches page name"
+   ],
+   "check_cmd": "node --test tests/phase-04.test.js",
+   "references": [
+    "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Lora:wght@500;600;700&display=swap"
+   ],
+   "undo": "Delete all page scripts",
+   "size": "S",
+   "flags": [
+    "acceptance item is not checkable: \"Page scripts initialize correctly\" (say what to observe, with a number or exact result)",
+    "acceptance item is not checkable: \"Active page tracking works correctly\" (say what to observe, with a number or exact result)"
+   ]
+  },
+  {
+   "id": "E2-S6",
+   "epic": "E2",
+   "title": "Implement layout CSS patterns with responsive design",
+   "what": "Create CSS patterns for layout components",
+   "why": "Provides consistent styling for header, footer, and page containers with responsive behavior",
+   "depends_on": [],
+   "files": [
+    "css/layout.css"
+   ],
+   "steps": [
+    "Create css/layout.css file",
+    "Add container styles with max-width and padding",
+    "Add section styles with padding",
+    "Add announcement bar styles",
+    "Add site header styles",
+    "Add search form styles",
+    "Add cart count styles",
+    "Add mobile navigation styles",
+    "Add desktop navigation styles",
+    "Add footer styles",
+    "Add payment list styles",
+    "Add skip link styles",
+    "Implement responsive media queries"
+   ],
+   "acceptance": [
+    "layout.css contains container styles",
+    "layout.css contains section styles",
+    "layout.css contains announcement bar styles",
+    "layout.css contains site header styles",
+    "layout.css contains search form styles",
+    "layout.css contains cart count styles",
+    "layout.css contains mobile nav styles",
+    "layout.css contains desktop nav styles",
+    "layout.css contains footer styles",
+    "layout.css contains payment list styles",
+    "layout.css contains skip link styles",
+    "CSS responsive behavior works for mobile and desktop views"
+   ],
+   "test_cases": [
+    "container class has max-width and padding",
+    "section class has padding-block",
+    "announcement-bar has correct background and text colors",
+    "Mobile navigation styles work on small screens",
+    "Desktop navigation styles work on large screens",
+    "Responsive media queries apply correctly"
+   ],
+   "check_cmd": "node --test tests/phase-04.test.js",
+   "references": [
+    "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Lora:wght@500;600;700&display=swap"
+   ],
+   "undo": "Delete css/layout.css file",
+   "size": "S"
+  },
+  {
+   "id": "E2-S7",
+   "epic": "E2",
+   "title": "Test layout components",
+   "what": "Verify all layout components render correctly",
+   "why": "Ensures header and footer are properly integrated across all pages",
+   "depends_on": [
+    "E2-S1",
+    "E2-S2",
+    "E2-S3",
+    "E2-S4",
+    "E2-S6"
+   ],
+   "files": [],
+   "steps": [
+    "Run npm test command",
+    "Run node --test tests/phase-04.test.js",
+    "Verify header and footer render on all pages",
+    "Verify CSS styles apply correctly",
+    "Check for any console errors"
+   ],
+   "acceptance": [
+    "npm test passes",
+    "phase-04 test passes",
+    "Header renders on all pages",
+    "Footer renders on all pages",
+    "CSS styles apply correctly"
+   ],
+   "test_cases": [
+    "node --test tests/phase-04.test.js exits with code 0",
+    "npm test exits with code 0"
+   ],
+   "check_cmd": "npm test",
+   "references": [
+    "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Lora:wght@500;600;700&display=swap"
+   ],
+   "undo": "No specific undo needed, just run tests",
+   "size": "S",
+   "flags": [
+    "acceptance item is not checkable: \"CSS styles apply correctly\" (say what to observe, with a number or exact result)"
+   ]
+  },
+  {
+   "id": "E2-G1",
+   "epic": "E2",
+   "title": "Build header component with cart count",
+   "what": "Header component with cart functionality",
+   "why": "Provides consistent navigation experience with cart information",
+   "depends_on": [
+    "E2-S1"
+   ],
+   "files": [
+    "src/components/header.js",
+    "src/css/header.css"
+   ],
+   "steps": [
+    "Create header HTML structure",
+    "Implement cart count display",
+    "Add active state styling"
+   ],
+   "acceptance": [
+    "Header renders with cart count",
+    "Active state properly styled",
+    "Cart count updates correctly"
+   ],
+   "test_cases": [
+    "Verify header component renders",
+    "Check cart count display",
+    "Confirm active state styling"
+   ],
+   "check_cmd": "npm run test:components",
+   "references": [
+    "https://developer.mozilla.org/en-US/docs/Web/HTML/Element/header"
+   ],
+   "undo": "Remove header component files",
+   "size": "S",
+   "flags": [
+    "acceptance item is not checkable: \"Active state properly styled\" (say what to observe, with a number or exact result)",
+    "acceptance item is not checkable: \"Cart count updates correctly\" (say what to observe, with a number or exact result)"
+   ]
+  },
+  {
+   "id": "E2-G2",
+   "epic": "E2",
+   "title": "Update cart count in header DOM",
+   "what": "JavaScript function to update cart count",
+   "why": "Maintains accurate cart information in header",
+   "depends_on": [
+    "E2-S1"
+   ],
+   "files": [
+    "src/components/header.js"
+   ],
+   "steps": [
+    "Implement updateCartCount function",
+    "Set cart-count text content",
+    "Update cart link aria-label"
+   ],
+   "acceptance": [
+    "Cart count updates in DOM",
+    "Aria-label reflects count",
+    "Function handles edge cases"
+   ],
+   "test_cases": [
+    "Verify cart count updates",
+    "Check aria-label accuracy",
+    "Test with zero and large counts"
+   ],
+   "check_cmd": "npm run test:components",
+   "references": [
+    "https://developer.mozilla.org/en-US/docs/Web/API/Element/textContent"
+   ],
+   "undo": "Remove updateCartCount function",
+   "size": "S"
+  },
+  {
+   "id": "E2-G3",
+   "epic": "E2",
+   "title": "Initialize header with event listeners",
+   "what": "Header initialization with event handling",
+   "why": "Enables interactive header functionality",
+   "depends_on": [
+    "E2-S1"
+   ],
+   "files": [
+    "src/components/header.js"
+   ],
+   "steps": [
+    "Create initHeader function",
+    "Add event listeners for mobile nav toggle",
+    "Implement mobile nav toggle logic"
+   ],
+   "acceptance": [
+    "Header initializes correctly",
+    "Mobile nav toggle works",
+    "Event listeners attached"
+   ],
+   "test_cases": [
+    "Verify initHeader function",
+    "Check mobile nav toggle",
+    "Confirm event listener setup"
+   ],
+   "check_cmd": "npm run test:components",
+   "references": [
+    "https://developer.mozilla.org/en-US/docs/Web/API/EventTarget/addEventListener"
+   ],
+   "undo": "Remove event listeners and initHeader function",
+   "size": "S",
+   "flags": [
+    "acceptance item is not checkable: \"Header initializes correctly\" (say what to observe, with a number or exact result)"
+   ]
+  },
+  {
+   "id": "E2-G4",
+   "epic": "E2",
+   "title": "Build links from NAV_LINKS and categories",
+   "what": "Dynamic navigation links generation",
+   "why": "Enables flexible navigation structure",
+   "depends_on": [
+    "E2-S1"
+   ],
+   "files": [
+    "src/components/header.js"
+   ],
+   "steps": [
+    "Create navigation link generation function",
+    "Use .map() to build links from NAV_LINKS",
+    "Implement escapeHtml for labels"
+   ],
+   "acceptance": [
+    "Navigation links build correctly",
+    "Labels properly escaped",
+    "Links render in header"
+   ],
+   "test_cases": [
+    "Verify NAV_LINKS processing",
+    "Check escapeHtml functionality",
+    "Confirm link rendering"
+   ],
+   "check_cmd": "npm run test:components",
+   "references": [
+    "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/map"
+   ],
+   "undo": "Remove navigation link generation",
+   "size": "S",
+   "flags": [
+    "acceptance item is not checkable: \"Navigation links build correctly\" (say what to observe, with a number or exact result)",
+    "acceptance item is not checkable: \"Labels properly escaped\" (say what to observe, with a number or exact result)"
+   ]
+  },
+  {
+   "id": "E2-G5",
+   "epic": "E2",
+   "title": "Add content data for homepage sections",
+   "what": "Content data for homepage components",
+   "why": "Provides dynamic content for homepage sections",
+   "depends_on": [
+    "E2-S3"
+   ],
+   "files": [
+    "src/data/content.js"
+   ],
+   "steps": [
+    "Create content data object",
+    "Add heroSlides, whyUs, testimonials, blogPosts",
+    "Ensure data structure matches component requirements"
+   ],
+   "acceptance": [
+    "All content sections defined",
+    "Data structure matches components",
+    "Content renders correctly"
+   ],
+   "test_cases": [
+    "Verify content object structure",
+    "Check data completeness",
+    "Confirm component rendering"
+   ],
+   "check_cmd": "npm run test:content",
+   "references": [
+    "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Object"
+   ],
+   "undo": "Remove content data from content.js",
+   "size": "S",
+   "flags": [
+    "acceptance item is not checkable: \"Content renders correctly\" (say what to observe, with a number or exact result)"
+   ]
+  },
+  {
+   "id": "E2-G6",
+   "epic": "E2",
+   "title": "Implement footer structure with newsletter form",
+   "what": "Footer component with validation",
+   "why": "Provides consistent footer experience with form functionality",
+   "depends_on": [
+    "E2-S2"
+   ],
+   "files": [
+    "src/components/footer.js",
+    "src/css/footer.css"
+   ],
+   "steps": [
+    "Create footer HTML structure",
+    "Add 5 column layout",
+    "Implement newsletter form with validation"
+   ],
+   "acceptance": [
+    "Footer renders with 5 columns",
+    "Newsletter form validates",
+    "Form submission works"
+   ],
+   "test_cases": [
+    "Verify footer structure",
+    "Check form validation",
+    "Confirm submission handling"
+   ],
+   "check_cmd": "npm run test:components",
+   "references": [
+    "https://developer.mozilla.org/en-US/docs/Web/HTML/Element/footer"
+   ],
+   "undo": "Remove footer component files",
+   "size": "S"
+  },
+  {
+   "id": "E2-G7",
+   "epic": "E2",
+   "title": "Add trust strip section with certifications",
+   "what": "Trust strip with certification placeholders",
+   "why": "Builds customer confidence with trust indicators",
+   "depends_on": [
+    "E2-S3"
+   ],
+   "files": [
+    "src/components/trust-strip.js"
+   ],
+   "steps": [
+    "Create trust strip component",
+    "Add certification placeholders",
+    "Include delivery information"
+   ],
+   "acceptance": [
+    "Trust strip renders correctly",
+    "Certification placeholders visible",
+    "Delivery information displayed"
+   ],
+   "test_cases": [
+    "Verify trust strip rendering",
+    "Check placeholder visibility",
+    "Confirm delivery info display"
+   ],
+   "check_cmd": "npm run test:components",
+   "references": [
+    "https://developer.mozilla.org/en-US/docs/Web/HTML/Element/div"
+   ],
+   "undo": "Remove trust strip component",
+   "size": "S",
+   "flags": [
+    "acceptance item is not checkable: \"Trust strip renders correctly\" (say what to observe, with a number or exact result)"
+   ]
+  },
+  {
+   "id": "E2-G8",
+   "epic": "E2",
+   "title": "Implement why-us section with feature grid",
+   "what": "Feature grid for why-us section",
+   "why": "Displays key features in organized layout",
+   "depends_on": [
+    "E2-S3"
+   ],
+   "files": [
+    "src/components/why-us.js"
+   ],
+   "steps": [
+    "Create feature grid component",
+    "Use renderFeatureGrid with whyUs data",
+    "Implement responsive layout"
+   ],
+   "acceptance": [
+    "Feature grid renders correctly",
+    "WhyUs data displays properly",
+    "Responsive layout works"
+   ],
+   "test_cases": [
+    "Verify feature grid rendering",
+    "Check data display",
+    "Confirm responsive behavior"
+   ],
+   "check_cmd": "npm run test:components",
+   "references": [
+    "https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_Grid_Layout"
+   ],
+   "undo": "Remove feature grid component",
+   "size": "S",
+   "flags": [
+    "acceptance item is not checkable: \"Feature grid renders correctly\" (say what to observe, with a number or exact result)",
+    "acceptance item is not checkable: \"WhyUs data displays properly\" (say what to observe, with a number or exact result)"
+   ]
+  },
+  {
+   "id": "E2-G9",
+   "epic": "E2",
+   "title": "Add video feature section with play icon",
+   "what": "Video feature component with play icon",
+   "why": "Provides engaging video content with interactive elements",
+   "depends_on": [
+    "E2-S3"
+   ],
+   "files": [
+    "src/components/video-feature.js"
+   ],
+   "steps": [
+    "Create video feature component",
+    "Add play icon SVG",
+    "Implement video preview functionality"
+   ],
+   "acceptance": [
+    "Video feature renders correctly",
+    "Play icon displays properly",
+    "Video preview works"
+   ],
+   "test_cases": [
+    "Verify video feature rendering",
+    "Check play icon display",
+    "Confirm video preview"
+   ],
+   "check_cmd": "npm run test:components",
+   "references": [
+    "https://developer.mozilla.org/en-US/docs/Web/SVG"
+   ],
+   "undo": "Remove video feature component",
+   "size": "S",
+   "flags": [
+    "acceptance item is not checkable: \"Video feature renders correctly\" (say what to observe, with a number or exact result)",
+    "acceptance item is not checkable: \"Play icon displays properly\" (say what to observe, with a number or exact result)"
+   ]
+  },
+  {
+   "id": "E2-G10",
+   "epic": "E2",
+   "title": "Create testimonials section with review data",
+   "what": "Testimonials component using review data",
+   "why": "Displays customer feedback in organized format",
+   "depends_on": [
+    "E2-S3"
+   ],
+   "files": [
+    "src/components/testimonials.js"
+   ],
+   "steps": [
+    "Create testimonials component",
+    "Use renderTestimonials with testimonials data",
+    "Implement review display logic"
+   ],
+   "acceptance": [
+    "Testimonials render correctly",
+    "Review data displays properly",
+    "Review layout is responsive"
+   ],
+   "test_cases": [
+    "Verify testimonials rendering",
+    "Check review data display",
+    "Confirm responsive layout"
+   ],
+   "check_cmd": "npm run test:components",
+   "references": [
+    "https://developer.mozilla.org/en-US/docs/Web/HTML/Element/blockquote"
+   ],
+   "undo": "Remove testimonials component",
+   "size": "S",
+   "flags": [
+    "acceptance item is not checkable: \"Testimonials render correctly\" (say what to observe, with a number or exact result)",
+    "acceptance item is not checkable: \"Review data displays properly\" (say what to observe, with a number or exact result)"
+   ]
+  },
+  {
+   "id": "E2-G11",
+   "epic": "E2",
+   "title": "Build blog section with featured posts",
+   "what": "Blog section with featured posts",
+   "why": "Displays recent blog content to users",
+   "depends_on": [
+    "E2-S3"
+   ],
+   "files": [
+    "src/components/blog-section.js"
+   ],
+   "steps": [
+    "Create blog section component",
+    "Display first 3 blog posts",
+    "Implement blog card layout"
+   ],
+   "acceptance": [
+    "Blog section renders correctly",
+    "Featured posts display",
+    "Blog cards responsive"
+   ],
+   "test_cases": [
+    "Verify blog section rendering",
+    "Check featured posts display",
+    "Confirm card layout"
+   ],
+   "check_cmd": "npm run test:components",
+   "references": [
+    "https://developer.mozilla.org/en-US/docs/Web/HTML/Element/article"
+   ],
+   "undo": "Remove blog section component",
+   "size": "S",
+   "flags": [
+    "acceptance item is not checkable: \"Blog section renders correctly\" (say what to observe, with a number or exact result)"
+   ]
+  },
+  {
+   "id": "E2-G12",
+   "epic": "E2",
+   "title": "Add CTA band with discount code",
+   "what": "Call-to-action band with discount functionality",
+   "why": "Encourages user action with promotional incentives",
+   "depends_on": [
+    "E2-S3"
+   ],
+   "files": [
+    "src/components/cta-band.js"
+   ],
+   "steps": [
+    "Create CTA band component",
+    "Add discount code display",
+    "Implement call-to-action button"
+   ],
+   "acceptance": [
+    "CTA band renders correctly",
+    "Discount code displays",
+    "Call-to-action button functional"
+   ],
+   "test_cases": [
+    "Verify CTA band rendering",
+    "Check discount code display",
+    "Confirm button functionality"
+   ],
+   "check_cmd": "npm run test:components",
+   "references": [
+    "https://developer.mozilla.org/en-US/docs/Web/HTML/Element/section"
+   ],
+   "undo": "Remove CTA band component",
+   "size": "S",
+   "flags": [
+    "acceptance item is not checkable: \"CTA band renders correctly\" (say what to observe, with a number or exact result)"
+   ]
+  },
+  {
+   "id": "E2-G13",
+   "epic": "E2",
+   "title": "Mount components in correct order in index.html",
+   "what": "Component mounting order in HTML",
+   "why": "Ensures proper rendering sequence",
+   "depends_on": [
+    "E2-S3"
+   ],
+   "files": [
+    "src/index.html"
+   ],
+   "steps": [
+    "Define component mounting order",
+    "Place header first",
+    "Add content sections in sequence",
+    "Include footer last"
+   ],
+   "acceptance": [
+    "Components mount in correct order",
+    "HTML structure follows sequence",
+    "No rendering conflicts"
+   ],
+   "test_cases": [
+    "Verify mounting order",
+    "Check HTML structure",
+    "Confirm component rendering"
+   ],
+   "check_cmd": "npm run test:html",
+   "references": [
+    "https://developer.mozilla.org/en-US/docs/Web/HTML/Element/head"
+   ],
+   "undo": "Restore original index.html order",
+   "size": "S"
+  },
+  {
+   "id": "E3-S1",
+   "epic": "E3",
+   "title": "Setup JWT secret and environment config",
+   "what": "Create .env.example file with JWT_SECRET and JWT_EXPIRES_IN variables, and implement dotenv loading in server/app.js",
+   "why": "Establish secure authentication foundation with proper environment variable handling for JWT secrets",
+   "depends_on": [],
+   "files": [
+    ".env.example",
+    "server/app.js"
+   ],
+   "steps": [
+    "Create .env.example file with JWT_SECRET and JWT_EXPIRES_IN variables",
+    "Install dotenv package using npm install dotenv",
+    "Add dotenv configuration to server/app.js to load environment variables"
+   ],
+   "acceptance": [
+    "Environment variables are loaded from .env file",
+    "JWT_SECRET is properly configured with a string value",
+    "JWT_EXPIRES_IN is properly configured with a numeric value"
+   ],
+   "test_cases": [
+    "Verify JWT_SECRET is loaded from .env",
+    "Verify JWT_EXPIRES_IN is loaded from .env",
+    "Test that server starts without errors"
+   ],
+   "check_cmd": "node --test tests/phase-12.test.js",
+   "references": [
+    "https://www.geeksforgeeks.org/node-js/how-to-create-and-verify-jwts-with-node-js/",
+    "https://wackydawg.github.io/backend-development/Environment-Variables-and-Secrets-Management-in-Node.js/"
+   ],
+   "undo": "Remove .env.example file and revert changes to server/app.js",
+   "size": "S",
+   "flags": [
+    "acceptance item is not checkable: \"JWT_SECRET is properly configured with a string value\" (say what to observe, with a number or exact result)",
+    "acceptance item is not checkable: \"JWT_EXPIRES_IN is properly configured with a numeric value\" (say what to observe, with a number or exact result)"
+   ]
+  },
+  {
+   "id": "E3-S2",
+   "epic": "E3",
+   "title": "Implement JWT token verification middleware",
+   "what": "Create authenticate function that verifies JWT tokens using jsonwebtoken package",
+   "why": "Enable secure authentication by validating JWT tokens for protected routes",
+   "depends_on": [
+    "E3-S1"
+   ],
+   "files": [
+    "server/auth.js"
+   ],
+   "steps": [
+    "Install jsonwebtoken package using npm install jsonwebtoken",
+    "Create authenticate function in server/auth.js",
+    "Implement token verification logic using jwt.verify()",
+    "Add error handling for invalid tokens"
+   ],
+   "acceptance": [
+    "authenticate function properly verifies JWT tokens",
+    "Invalid tokens return null",
+    "Valid tokens return user object"
+   ],
+   "test_cases": [
+    "Test with valid JWT token",
+    "Test with invalid JWT token",
+    "Test with expired JWT token"
+   ],
+   "check_cmd": "node --test tests/phase-12.test.js",
+   "references": [
+    "https://www.geeksforgeeks.org/node-js/how-to-create-and-verify-jwts-with-node-js/",
+    "https://www.geeksforgeeks.org/node-js/how-to-implement-jwt-authentication-in-express-js-app/"
+   ],
+   "undo": "Remove authenticate function from server/auth.js",
+   "size": "S",
+   "flags": [
+    "acceptance item is not checkable: \"authenticate function properly verifies JWT tokens\" (say what to observe, with a number or exact result)"
+   ]
+  },
+  {
+   "id": "E3-S3",
+   "epic": "E3",
+   "title": "Create user validation functions",
+   "what": "Implement validation functions for user registration with name, email, and password requirements",
+   "why": "Ensure user registration data meets security and format standards before creating accounts",
+   "depends_on": [
+    "E3-S1"
+   ],
+   "files": [
+    "server/users.js"
+   ],
+   "steps": [
+    "Create server/users.js file",
+    "Implement validateName function to check name format",
+    "Implement validateEmail function to check email format",
+    "Implement validatePassword function to check password strength",
+    "Add validation error handling"
+   ],
+   "acceptance": [
+    "Name validation rejects empty or invalid names with error message",
+    "Email validation rejects invalid email formats with error message",
+    "Password validation rejects weak passwords with error message",
+    "Validation functions return appropriate error objects or messages"
+   ],
+   "test_cases": [
+    "Test valid name format",
+    "Test invalid name format",
+    "Test valid email format",
+    "Test invalid email format",
+    "Test valid password",
+    "Test weak password"
+   ],
+   "check_cmd": "node --test tests/phase-12.test.js",
+   "references": [
+    "https://expressjs.com/en/starter/installing.html",
+    "https://www.geeksforgeeks.org/javascript/es6-modules/"
+   ],
+   "undo": "Remove validation functions from server/users.js",
+   "size": "S",
+   "flags": [
+    "acceptance item is not checkable: \"Validation functions return appropriate error objects or messages\" (say what to observe, with a number or exact result)"
+   ]
+  },
+  {
+   "id": "E3-S4",
+   "epic": "E3",
+   "title": "Implement user creation with password hashing",
+   "what": "Create user creation function that hashes passwords and checks email uniqueness",
+   "why": "Securely store user credentials by hashing passwords and prevent duplicate email registrations",
+   "depends_on": [
+    "E3-S1",
+    "E3-S3"
+   ],
+   "files": [
+    "server/users.js"
+   ],
+   "steps": [
+    "Install bcrypt package using npm install bcrypt",
+    "Create user creation function in server/users.js",
+    "Implement password hashing using bcrypt",
+    "Add email uniqueness checks",
+    "Add error handling for duplicate emails"
+   ],
+   "acceptance": [
+    "User creation hashes passwords",
+    "Duplicate emails are rejected",
+    "Valid users are created successfully",
+    "Password verification works correctly"
+   ],
+   "test_cases": [
+    "Test creating user with valid data",
+    "Test creating user with duplicate email",
+    "Test password hashing and verification"
+   ],
+   "check_cmd": "node --test tests/phase-12.test.js",
+   "references": [
+    "https://www.geeksforgeeks.org/node-js/how-to-create-and-verify-jwts-with-node-js/",
+    "https://expressjs.com/en/starter/installing.html"
+   ],
+   "undo": "Remove user creation function from server/users.js",
+   "size": "S",
+   "flags": [
+    "acceptance item is not checkable: \"Password verification works correctly\" (say what to observe, with a number or exact result)"
+   ]
+  },
+  {
+   "id": "E3-S5",
+   "epic": "E3",
+   "title": "Build role-based access control system",
+   "what": "Create role validation functions that check user roles for protected endpoints",
+   "why": "Implement role-based access control to restrict access to specific endpoints based on user roles",
+   "depends_on": [
+    "E3-S2"
+   ],
+   "files": [
+    "server/auth.js"
+   ],
+   "steps": [
+    "Add role validation functions to server/auth.js",
+    "Implement requireRole function to check user roles",
+    "Create STAFF_ROLES array for admin/inventory/support roles",
+    "Add role validation error handling"
+   ],
+   "acceptance": [
+    "requireRole function validates user roles with HTTP 403 status for unauthorized access",
+    "Admin role can access admin endpoints with HTTP 200 status",
+    "Customer role cannot access admin endpoints with HTTP 403 status",
+    "Role validation returns appropriate HTTP errors with error codes"
+   ],
+   "test_cases": [
+    "Test admin role accessing admin endpoint",
+    "Test customer role accessing admin endpoint",
+    "Test unauthorized access to protected routes"
+   ],
+   "check_cmd": "node --test tests/phase-12.test.js",
+   "references": [
+    "https://www.geeksforgeeks.org/node-js/how-to-implement-jwt-authentication-in-express-js-app/",
+    "https://expressjs.com/en/starter/installing.html"
+   ],
+   "undo": "Remove role validation functions from server/auth.js",
+   "size": "S",
+   "flags": [
+    "acceptance item is not checkable: \"Role validation returns appropriate HTTP errors with error codes\" (say what to observe, with a number or exact result)"
+   ]
+  },
+  {
+   "id": "E3-S6",
+   "epic": "E3",
+   "title": "Create admin user creation endpoint",
+   "what": "Implement POST /api/users/admin endpoint that creates admin users with role-based access",
+   "why": "Enable creation of admin users through API for staff console and backend management",
+   "depends_on": [
+    "E3-S4",
+    "E3-S5"
+   ],
+   "files": [
+    "server/router.js",
+    "server/users.js"
+   ],
+   "steps": [
+    "Add POST /api/users/admin route in server/router.js",
+    "Create admin user creation handler in server/users.js",
+    "Implement role assignment for admin users",
+    "Add authentication middleware for admin endpoint"
+   ],
+   "acceptance": [
+    "POST /api/users/admin creates admin user with role assigned",
+    "Admin user has correct role assigned",
+    "Authentication required for admin endpoint with HTTP 401 status",
+    "Role-based access control works for admin endpoint with HTTP 403 for unauthorized"
+   ],
+   "test_cases": [
+    "Test creating admin user with valid data",
+    "Test creating admin user with invalid authentication",
+    "Test admin user role assignment"
+   ],
+   "check_cmd": "node --test tests/phase-12.test.js",
+   "references": [
+    "https://expressjs.com/en/starter/installing.html",
+    "https://www.geeksforgeeks.org/node-js/how-to-implement-jwt-authentication-in-express-js-app/"
+   ],
+   "undo": "Remove admin user creation endpoint from server/router.js and server/users.js",
+   "size": "S"
+  },
+  {
+   "id": "E3-S7",
+   "epic": "E3",
+   "title": "Implement user authentication endpoint",
+   "what": "Create POST /api/auth/login endpoint that generates JWT tokens for authenticated users",
+   "why": "Enable user login functionality by generating secure JWT tokens for authenticated sessions",
+   "depends_on": [
+    "E3-S2",
+    "E3-S4"
+   ],
+   "files": [
+    "server/router.js",
+    "server/auth.js"
+   ],
+   "steps": [
+    "Add POST /api/auth/login route in server/router.js",
+    "Create authentication handler in server/auth.js",
+    "Implement token generation using jwt.sign()",
+    "Add user validation and authentication logic"
+   ],
+   "acceptance": [
+    "POST /api/auth/login generates valid JWT token with signature",
+    "Invalid credentials return HTTP 401 status with error message",
+    "Valid credentials return token and user data with HTTP 200 status",
+    "Token includes user role information in payload"
+   ],
+   "test_cases": [
+    "Test successful login with valid credentials",
+    "Test login with invalid credentials",
+    "Test token validity and role information"
+   ],
+   "check_cmd": "node --test tests/phase-12.test.js",
+   "references": [
+    "https://www.geeksforgeeks.org/node-js/how-to-create-and-verify-jwts-with-node-js/",
+    "https://expressjs.com/en/starter/installing.html"
+   ],
+   "undo": "Remove authentication endpoint from server/router.js and server/auth.js",
+   "size": "S"
+  },
+  {
+   "id": "E3-S8",
+   "epic": "E3",
+   "title": "Add health check endpoint",
+   "what": "Create GET /api/health endpoint that returns server status information",
+   "why": "Provide health monitoring capability for the backend services",
+   "depends_on": [],
+   "files": [
+    "server/router.js"
+   ],
+   "steps": [
+    "Add GET /api/health route in server/router.js",
+    "Implement health check handler",
+    "Return server status information"
+   ],
+   "acceptance": [
+    "GET /api/health returns 200 status with health data",
+    "Health check returns server status information with uptime and version",
+    "Endpoint is accessible without authentication"
+   ],
+   "test_cases": [
+    "Test GET /api/health returns 200",
+    "Test health check response format"
+   ],
+   "check_cmd": "node --test tests/phase-12.test.js",
+   "references": [
+    "https://expressjs.com/en/starter/installing.html",
+    "https://www.geeksforgeeks.org/node-js/how-to-implement-jwt-authentication-in-express-js-app/"
+   ],
+   "undo": "Remove health check endpoint from server/router.js",
+   "size": "S"
+  },
+  {
+   "id": "E3-G1",
+   "epic": "E3",
+   "title": "Implement order management in js/lib/order.js",
+   "what": "Order management functions",
+   "why": "Enables order processing and management",
+   "depends_on": [
+    "E3-S4"
+   ],
+   "files": [
+    "src/js/lib/order.js"
+   ],
+   "steps": [
+    "Create order management module",
+    "Implement buildOrder function",
+    "Add order processing logic"
+   ],
+   "acceptance": [
+    "Order management functions work",
+    "Order building logic correct",
+    "Processing errors handled"
+   ],
+   "test_cases": [
+    "Verify buildOrder function",
+    "Check order processing",
+    "Confirm error handling"
+   ],
+   "check_cmd": "npm run test:order",
+   "references": [
+    "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise"
+   ],
+   "undo": "Remove order management module",
+   "size": "S"
+  },
+  {
+   "id": "E3-G2",
+   "epic": "E3",
+   "title": "Add Indian states data in js/data/states.js",
+   "what": "Indian states data for location selection",
+   "why": "Provides location data for Indian users",
+   "depends_on": [
+    "E3-S3"
+   ],
+   "files": [
+    "src/js/data/states.js"
+   ],
+   "steps": [
+    "Create states data object",
+    "Add all Indian states",
+    "Ensure data structure consistency"
+   ],
+   "acceptance": [
+    "All Indian states included",
+    "Data structure consistent",
+    "States render correctly"
+   ],
+   "test_cases": [
+    "Verify all states present",
+    "Check data structure",
+    "Confirm rendering"
+   ],
+   "check_cmd": "npm run test:states",
+   "references": [
+    "https://en.wikipedia.org/wiki/States_and_territories_of_India"
+   ],
+   "undo": "Remove states data file",
+   "size": "S",
+   "flags": [
+    "acceptance item is not checkable: \"States render correctly\" (say what to observe, with a number or exact result)"
+   ]
+  },
+  {
+   "id": "E3-G3",
+   "epic": "E3",
+   "title": "Export readForm function for form processing",
+   "what": "Form processing utility function",
+   "why": "Enables consistent form data handling",
+   "depends_on": [
+    "E3-S5"
+   ],
+   "files": [
+    "src/js/lib/form.js"
+   ],
+   "steps": [
+    "Create readForm function",
+    "Process form elements into object",
+    "Apply proper value types"
+   ],
+   "acceptance": [
+    "Form processing works",
+    "Values properly typed",
+    "No data loss"
+   ],
+   "test_cases": [
+    "Verify readForm function",
+    "Check value types",
+    "Confirm data integrity"
+   ],
+   "check_cmd": "npm run test:form",
+   "references": [
+    "https://developer.mozilla.org/en-US/docs/Web/API/HTMLFormElement"
+   ],
+   "undo": "Remove readForm function",
+   "size": "S",
+   "flags": [
+    "acceptance item is not checkable: \"Values properly typed\" (say what to observe, with a number or exact result)"
+   ]
+  },
+  {
+   "id": "E3-G4",
+   "epic": "E3",
+   "title": "Export applyErrors function for form validation",
+   "what": "Form validation error application",
+   "why": "",
+   "depends_on": [],
+   "files": [],
+   "steps": [],
+   "acceptance": [
+    "Form validation error application is done and shown working"
+   ],
+   "test_cases": [],
+   "check_cmd": "",
+   "references": [],
+   "undo": "",
+   "size": "M",
+   "flags": [
+    "has fewer than 2 concrete steps",
+    "has no acceptance criteria",
+    "has 0 test case(s); give at least 2 specific inputs with expected results"
+   ]
+  },
+  {
+   "id": "E4-S1",
+   "epic": "E4",
+   "title": "Create session management module with error handling",
+   "what": "Implement a session management module that handles staff token storage and retrieval using sessionStorage with proper error handling",
+   "why": "Enables secure session handling for staff console access with token persistence across page reloads and robust error handling",
+   "depends_on": [],
+   "files": [
+    "js/lib/session.js"
+   ],
+   "steps": [
+    "Create js/lib/session.js file",
+    "Implement createSession function that wraps sessionStorage",
+    "Add getToken method to retrieve stored token",
+    "Add save method to store token and user data with quota error handling",
+    "Add clear method to remove session data",
+    "Add validation/sanitization for stored user data"
+   ],
+   "acceptance": [
+    "Session module exports createSession function",
+    "getToken returns stored token or null",
+    "save stores token and user data in sessionStorage",
+    "clear removes session data from sessionStorage",
+    "save handles sessionStorage quota exceeded errors gracefully",
+    "stored user data is validated and sanitized"
+   ],
+   "test_cases": [
+    "createSession(sessionStorage) returns session object",
+    "getToken returns null when no token stored",
+    "save stores token and user data",
+    "getToken returns stored token after save",
+    "save handles quota exceeded errors",
+    "stored user data is sanitized"
+   ],
+   "check_cmd": "node --test --import ./test/setup.units.mjs ./js/lib/session.spec.*",
+   "references": [
+    "https://developer.mozilla.org/en-US/docs/Web/API/Window/sessionStorage"
+   ],
+   "undo": "Delete js/lib/session.js file",
+   "size": "S"
+  },
+  {
+   "id": "E4-S2",
+   "epic": "E4",
+   "title": "Implement API client with configurable token handling",
+   "what": "Create an API client module that handles fetch requests with automatic token inclusion and unauthorized redirect with configurable behavior",
+   "why": "Provides centralized API access with automatic authentication handling for staff console with configurable token header and retry logic",
+   "depends_on": [],
+   "files": [
+    "js/lib/api.js"
+   ],
+   "steps": [
+    "Create js/lib/api.js file",
+    "Implement createApi function that accepts fetch implementation",
+    "Add getToken function parameter for token retrieval",
+    "Add onUnauthorized callback for redirect handling",
+    "Implement fetch wrapper that includes token in headers with configurable header name",
+    "Add retry logic for failed requests",
+    "Add circuit breaker pattern for request failures"
+   ],
+   "acceptance": [
+    "API client exports createApi function",
+    "Fetch requests include Authorization header with configurable token header name",
+    "Unauthorized responses trigger session clear and redirect",
+    "API client handles fetch errors gracefully",
+    "Retry logic handles failed requests appropriately",
+    "Circuit breaker pattern prevents cascading failures"
+   ],
+   "test_cases": [
+    "createApi returns api client object",
+    "Fetch requests include Authorization header with configurable header name",
+    "Unauthorized response clears session and redirects",
+    "API client handles network errors",
+    "Retry logic handles failed requests",
+    "Circuit breaker prevents cascading failures"
+   ],
+   "check_cmd": "node --test --import ./test/setup.units.mjs ./js/lib/api.spec.*",
+   "references": [
+    "https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API"
+   ],
+   "undo": "Delete js/lib/api.js file",
+   "size": "S",
+   "flags": [
+    "acceptance item is not checkable: \"Retry logic handles failed requests appropriately\" (say what to observe, with a number or exact result)"
+   ]
+  },
+  {
+   "id": "E4-S3",
+   "epic": "E4",
+   "title": "Build admin boot function with race condition handling",
+   "what": "Create bootAdmin function that handles staff console initialization with role-based access control and race condition handling",
+   "why": "Provides core initialization logic for staff console pages with authentication, authorization checks, and race condition protection",
+   "depends_on": [
+    "E4-S1",
+    "E4-S2"
+   ],
+   "files": [
+    "js/pages/admin/boot.js"
+   ],
+   "steps": [
+    "Create js/pages/admin/boot.js file",
+    "Implement session creation using createSession with sessionStorage",
+    "Implement api creation with token retrieval and unauthorized handler",
+    "Add bootAdmin function that validates user and access rights with race condition protection",
+    "Add logout functionality that clears session and redirects",
+    "Add explicit dependency initialization checks"
+   ],
+   "acceptance": [
+    "bootAdmin function validates user authentication",
+    "bootAdmin redirects to login when no user found",
+    "bootAdmin redirects to index when insufficient permissions",
+    "Admin shell renders with user data and active page highlighting",
+    "Race condition handling prevents inconsistent validation states",
+    "Dependency initialization checks ensure proper module readiness"
+   ],
+   "test_cases": [
+    "bootAdmin returns null when no user",
+    "bootAdmin redirects to login when no user",
+    "bootAdmin redirects to index when insufficient role",
+    "bootAdmin renders admin shell with user data",
+    "Race condition handling prevents inconsistent validation",
+    "Dependency initialization checks ensure module readiness"
+   ],
+   "check_cmd": "node --test --import ./test/setup.units.mjs ./js/pages/admin/boot.spec.*",
+   "references": [
+    "https://developer.mozilla.org/en-US/docs/Web/API/Document/querySelector"
+   ],
+   "undo": "Delete js/pages/admin/boot.js file",
+   "size": "S"
+  },
+  {
+   "id": "E4-S4",
+   "epic": "E4",
+   "title": "Create login page with form validation and duplicate submission protection",
+   "what": "Build login page with form validation, staff-only access control, and duplicate submission prevention",
+   "why": "Provides staff authentication interface with role validation, error handling, and prevention of duplicate submissions",
+   "depends_on": [
+    "E4-S2"
+   ],
+   "files": [
+    "js/pages/login.js",
+    "login.html"
+   ],
+   "steps": [
+    "Create js/pages/login.js file",
+    "Implement login form rendering logic",
+    "Add form submission handler with API call and duplicate submission prevention",
+    "Implement staff role validation with explicit error handling",
+    "Add error display with specific error messages",
+    "Add form disabling during submission with submission state tracking"
+   ],
+   "acceptance": [
+    "Login page renders form with proper structure",
+    "Form submission calls api.login",
+    "Staff role validation prevents non-staff access with specific error messages",
+    "Errors display properly with specific error messages",
+    "Form disables during submission to prevent duplicate submissions",
+    "Submission state tracking prevents concurrent submissions"
+   ],
+   "test_cases": [
+    "Login page renders with form structure",
+    "Form submission calls api.login",
+    "Non-staff users show specific error message",
+    "Staff users save session and redirect",
+    "Form validation displays specific error messages",
+    "Duplicate submission prevention works during network requests"
+   ],
+   "check_cmd": "node --test --import ./test/setup.units.mjs ./js/pages/login.spec.*",
+   "references": [
+    "https://developer.mozilla.org/en-US/docs/Web/HTML/Element/form"
+   ],
+   "undo": "Delete js/pages/login.js file and login.html",
+   "size": "S",
+   "flags": [
+    "acceptance item is not checkable: \"Errors display properly with specific error messages\" (say what to observe, with a number or exact result)"
+   ]
+  },
+  {
+   "id": "E4-S5",
+   "epic": "E4",
+   "title": "Implement dashboard page with role-based data loading and error handling",
+   "what": "Create dashboard page with role-based data loading, statistics display, and explicit error handling",
+   "why": "Provides staff dashboard with role-appropriate data, statistics, and explicit error handling for data loading failures",
+   "depends_on": [
+    "E4-S3"
+   ],
+   "files": [
+    "js/pages/dashboard.js"
+   ],
+   "steps": [
+    "Create js/pages/dashboard.js file",
+    "Implement bootAdmin call for dashboard initialization",
+    "Add data loading for role-appropriate information with explicit role-to-data mapping",
+    "Implement statistics display with renderStatCards",
+    "Add error handling for data loading with explicit recoverable vs. unrecoverable error classification",
+    "Add explicit error display with specific error messages"
+   ],
+   "acceptance": [
+    "Dashboard page loads with proper bootAdmin initialization",
+    "Role-appropriate data loads correctly with explicit mapping",
+    "Statistics display renders with proper data",
+    "Errors display properly with specific error messages",
+    "Explicit error classification distinguishes recoverable vs. unrecoverable errors",
+    "Data loading handles network failures gracefully"
+   ],
+   "test_cases": [
+    "Dashboard page initializes with bootAdmin",
+    "Admin role loads users data with specific error handling",
+    "Inventory role loads inventory data with specific error handling",
+    "Dashboard renders statistics cards with specific error handling",
+    "Errors display with specific error messages",
+    "Explicit error classification works for recoverable vs. unrecoverable errors"
+   ],
+   "check_cmd": "node --test --import ./test/setup.units.mjs ./js/pages/dashboard.spec.*",
+   "references": [],
+   "undo": "Delete js/pages/dashboard.js file",
+   "size": "S",
+   "flags": [
+    "acceptance item is not checkable: \"Role-appropriate data loads correctly with explicit mapping\" (say what to observe, with a number or exact result)",
+    "acceptance item is not checkable: \"Errors display properly with specific error messages\" (say what to observe, with a number or exact result)"
+   ]
+  },
+  {
+   "id": "E4-S6",
+   "epic": "E4",
+   "title": "Create admin CSS styles with BEM methodology and design token validation",
+   "what": "Implement admin CSS styles with design tokens and BEM methodology with explicit validation",
+   "why": "Provides consistent admin interface styling with responsive design patterns and validated design token implementation",
+   "depends_on": [
+    "E1-S1"
+   ],
+   "files": [
+    "css/admin.css"
+   ],
+   "steps": [
+    "Create css/admin.css file",
+    "Add admin page styles with background leaf-50",
+    "Implement admin grid layout with sidebar",
+    "Add sidebar styles with background and positioning",
+    "Create navigation styles with horizontal scroll on mobile",
+    "Add main content styles with padding and grid gap",
+    "Implement table styles with proper styling and overflow handling",
+    "Add status badge styles with color variations",
+    "Add alert styles with border and background variations",
+    "Implement stat grid and card styles",
+    "Add explicit BEM class name validation and design token consistency checks"
+   ],
+   "acceptance": [
+    "Admin page has leaf-50 background",
+    "Admin grid layout works with sidebar",
+    "Sidebar has proper background and positioning",
+    "Navigation styles work on mobile and desktop",
+    "Table styles handle overflow properly",
+    "Status badges display with correct colors",
+    "Alert styles show with proper borders",
+    "Stat grid renders with proper spacing",
+    "BEM class names follow strict naming conventions",
+    "Design tokens are validated for consistency and completeness"
+   ],
+   "test_cases": [
+    "Admin page has leaf-50 background",
+    "Grid layout works with sidebar",
+    "Navigation styles apply correctly",
+    "Table styles handle overflow properly",
+    "Status badges show with correct colors",
+    "Alert styles display properly",
+    "Stat grid renders correctly",
+    "BEM class names follow strict conventions",
+    "Design tokens are validated for consistency"
+   ],
+   "check_cmd": "node --test --import ./test/setup.units.mjs ./css/admin.spec.*",
+   "references": [
+    "https://bem.info/en/methodology/css/"
+   ],
+   "undo": "Delete css/admin.css file",
+   "size": "S",
+   "flags": [
+    "acceptance item is not checkable: \"Table styles handle overflow properly\" (say what to observe, with a number or exact result)"
+   ]
+  },
+  {
+   "id": "E4-S7",
+   "epic": "E4",
+   "title": "Add admin page templates with navigation testing",
+   "what": "Create admin page templates with proper structure, navigation, and explicit testing criteria",
+   "why": "Provides consistent page templates for staff console with navigation and layout with explicit testability",
+   "depends_on": [
+    "E4-S3"
+   ],
+   "files": [
+    "admin/index.html",
+    "admin/dashboard.html"
+   ],
+   "steps": [
+    "Create admin/index.html template",
+    "Add basic HTML structure with admin shell",
+    "Implement navigation structure with explicit testing criteria",
+    "Create admin/dashboard.html template",
+    "Add dashboard page structure with title",
+    "Add page scripts for admin functionality with explicit execution context"
+   ],
+   "acceptance": [
+    "Admin index page loads with proper structure",
+    "Navigation renders correctly with explicit testing criteria",
+    "Dashboard page loads with title",
+    "Page scripts execute properly with explicit context",
+    "Navigation links work correctly with active state management",
+    "Dynamic content injection mechanism is defined"
+   ],
+   "test_cases": [
+    "Admin index page renders with navigation",
+    "Dashboard page loads with title",
+    "Page scripts execute without errors",
+    "Navigation links work correctly",
+    "Active state management works for navigation",
+    "Dynamic content injection mechanism functions properly"
+   ],
+   "check_cmd": "node --test --import ./test/setup.units.mjs ./admin/index.spec.*",
+   "references": [
+    "https://developer.mozilla.org/en-US/docs/Web/HTML/Element/template"
+   ],
+   "undo": "Delete admin/index.html and admin/dashboard.html files",
+   "size": "S",
+   "flags": [
+    "acceptance item is not checkable: \"Navigation renders correctly with explicit testing criteria\" (say what to observe, with a number or exact result)",
+    "acceptance item is not checkable: \"Page scripts execute properly with explicit context\" (say what to observe, with a number or exact result)",
+    "acceptance item is not checkable: \"Navigation links work correctly with active state management\" (say what to observe, with a number or exact result)"
+   ]
+  },
+  {
+   "id": "E4-S8",
+   "epic": "E4",
+   "title": "Implement admin shell rendering with XSS protection",
+   "what": "Create admin shell rendering function with user data display, navigation, and XSS protection",
+   "why": "Provides consistent admin interface shell with user information, navigation, and XSS protection",
+   "depends_on": [
+    "E4-S3"
+   ],
+   "files": [
+    "js/lib/admin-shell.js"
+   ],
+   "steps": [
+    "Create js/lib/admin-shell.js file",
+    "Implement renderAdminShell function",
+    "Add user data display in header with sanitization and escaping",
+    "Add navigation rendering with role-based access",
+    "Implement active page highlighting with flexible URL pattern matching",
+    "Add logout functionality with backend session invalidation"
+   ],
+   "acceptance": [
+    "Admin shell renders with user data with proper sanitization",
+    "Navigation displays correctly with explicit testing criteria",
+    "Active page highlighting works with flexible URL matching",
+    "Logout functionality redirects properly with backend invalidation",
+    "User data display prevents XSS vulnerabilities",
+    "Backend session invalidation mechanism is implemented"
+   ],
+   "test_cases": [
+    "Admin shell renders with user data with sanitization",
+    "Navigation displays correctly",
+    "Active page highlighting works with flexible URL matching",
+    "Logout redirects to login page with backend invalidation",
+    "XSS protection prevents malicious user data injection",
+    "Backend session invalidation works properly"
+   ],
+   "check_cmd": "node --test --import ./test/setup.units.mjs ./js/lib/admin-shell.spec.*",
+   "references": [
+    "https://developer.mozilla.org/en-US/docs/Web/API/Document/createElement"
+   ],
+   "undo": "Delete js/lib/admin-shell.js file",
+   "size": "S",
+   "flags": [
+    "acceptance item is not checkable: \"Navigation displays correctly with explicit testing criteria\" (say what to observe, with a number or exact result)",
+    "acceptance item is not checkable: \"Logout functionality redirects properly with backend invalidation\" (say what to observe, with a number or exact result)"
+   ]
+  },
+  {
+   "id": "E5-S1",
+   "epic": "E5",
+   "title": "Validate contact form fields and handle API errors",
+   "what": "Create a contact form that validates input fields and handles network errors during API calls",
+   "why": "Enables customers to submit support requests through the storefront with proper validation and error handling",
+   "depends_on": [],
+   "files": [
+    "js/pages/contact.js",
+    "js/components/support.js"
+   ],
+   "steps": [
+    "Create js/pages/contact.js with contact form handling",
+    "Add validateContact function in js/components/support.js with required field validation",
+    "Implement api.createTicket call after form validation",
+    "Add success message display and form reset",
+    "Handle error cases with appropriate messages including network errors"
+   ],
+   "acceptance": [
+    "Contact form validates input fields including required fields",
+    "API call to create ticket is made on valid submission",
+    "Success message displays after submission",
+    "Error messages show for network failures or validation errors",
+    "Network errors are handled gracefully with appropriate messages"
+   ],
+   "test_cases": [
+    "Submit form with valid data → createTicket called with correct parameters",
+    "Submit form with invalid name → validation error displayed",
+    "Submit form with invalid email → validation error displayed",
+    "Submit form with empty message → validation error displayed",
+    "Submit form with network error → error message displayed"
+   ],
+   "check_cmd": "node --test tests/phase-20.test.js",
+   "references": [
+    "https://github.com/EBEREGIT/auth-backend"
+   ],
+   "undo": "Remove js/pages/contact.js and js/components/support.js changes",
+   "size": "S",
+   "flags": [
+    "acceptance item is not checkable: \"Network errors are handled gracefully with appropriate messages\" (say what to observe, with a number or exact result)"
+   ]
+  },
+  {
+   "id": "E5-S2",
+   "epic": "E5",
+   "title": "Implement authentication forms with redirect and error handling",
+   "what": "Create sign-in and registration forms for customer accounts with proper redirects and error handling",
+   "why": "Provides customer access to their account information and order history with secure authentication",
+   "depends_on": [],
+   "files": [
+    "js/components/account.js",
+    "js/pages/account.js"
+   ],
+   "steps": [
+    "Create renderAuthForms function in js/components/account.js",
+    "Implement validateRegister function in js/components/account.js",
+    "Add sign-in form with email and password fields",
+    "Add register form with name, email, and password fields",
+    "Implement form validation and error display logic",
+    "Add redirect logic after successful sign-in",
+    "Add error handling for invalid credentials"
+   ],
+   "acceptance": [
+    "Sign-in form displays with email and password fields",
+    "Register form displays with required fields",
+    "Form validation prevents submission with invalid data",
+    "Error messages display for validation failures",
+    "Successful sign-in redirects to account page",
+    "Invalid credentials show error message"
+   ],
+   "test_cases": [
+    "Submit sign-in with valid credentials → redirects to account page",
+    "Submit sign-in with invalid credentials → shows error message",
+    "Submit register with valid data → creates account and shows success",
+    "Submit register with invalid email → shows validation error",
+    "Submit sign-in with invalid credentials → error message displayed"
+   ],
+   "check_cmd": "node --test tests/phase-20.test.js",
+   "references": [
+    "https://github.com/EBEREGIT/auth-backend"
+   ],
+   "undo": "Remove js/components/account.js and js/pages/account.js changes",
+   "size": "S"
+  },
+  {
+   "id": "E5-S3",
+   "epic": "E5",
+   "title": "Display account header and order history with empty state",
+   "what": "Implement customer account header and order history display with empty state handling",
+   "why": "Provides customers with account information and order tracking with proper empty state handling",
+   "depends_on": [
+    "E5-S2"
+   ],
+   "files": [
+    "js/components/account.js",
+    "js/pages/account.js"
+   ],
+   "steps": [
+    "Create renderAccountHeader function in js/components/account.js",
+    "Implement renderOrderHistory function in js/components/account.js",
+    "Add order history display logic in js/pages/account.js",
+    "Implement order history loading from API",
+    "Add logout functionality",
+    "Add empty state handling for customers with no orders"
+   ],
+   "acceptance": [
+    "Account header shows greeting with customer name",
+    "Order history displays with order ID, status, and details",
+    "Empty state shows for customers with no orders",
+    "Logout functionality clears customer session",
+    "Empty state displays correctly for no orders"
+   ],
+   "test_cases": [
+    "View account page as signed-in user → shows account header and order history",
+    "View account page with no orders → shows empty state message",
+    "Click logout → clears session and redirects to sign-in",
+    "View account page with no orders → empty state message displayed"
+   ],
+   "check_cmd": "node --test tests/phase-20.test.js",
+   "references": [
+    "https://github.com/EBEREGIT/auth-backend"
+   ],
+   "undo": "Remove js/components/account.js and js/pages/account.js changes",
+   "size": "S",
+   "flags": [
+    "acceptance item is not checkable: \"Empty state displays correctly for no orders\" (say what to observe, with a number or exact result)"
+   ]
+  },
+  {
+   "id": "E5-S4",
+   "epic": "E5",
+   "title": "Create support ticket form with comprehensive validation",
+   "what": "Create ticket submission form with comprehensive validation for guest and authenticated users",
+   "why": "Enables customers to submit support requests with proper validation for both guest and authenticated users",
+   "depends_on": [
+    "E5-S2"
+   ],
+   "files": [
+    "js/components/support.js",
+    "js/pages/support.js"
+   ],
+   "steps": [
+    "Create renderTicketForm function in js/components/support.js",
+    "Implement validateTicket function in js/components/support.js with comprehensive validation",
+    "Add ticket form with category, order ID, subject, and message fields",
+    "Implement guest and authenticated user form variations",
+    "Add form validation and submission handling",
+    "Add validation for ticket category and message length"
+   ],
+   "acceptance": [
+    "Ticket form displays with all required fields",
+    "Form validates guest submissions with name and email",
+    "Form validates authenticated submissions",
+    "Submission displays success message and resets form",
+    "Ticket category validation prevents invalid categories",
+    "Message length validation prevents submissions under 10 characters"
+   ],
+   "test_cases": [
+    "Submit ticket as guest with valid data → creates ticket and shows success",
+    "Submit ticket as guest with invalid email → shows validation error",
+    "Submit ticket with category not in list → shows validation error",
+    "Submit ticket with message under 10 characters → shows validation error",
+    "Submit ticket with category not in list → validation error displayed",
+    "Submit ticket with message under 10 characters → validation error displayed"
+   ],
+   "check_cmd": "node --test tests/phase-20.test.js",
+   "references": [
+    "https://github.com/EBEREGIT/auth-backend"
+   ],
+   "undo": "Remove js/components/support.js and js/pages/support.js changes",
+   "size": "S"
+  },
+  {
+   "id": "E5-S5",
+   "epic": "E5",
+   "title": "Create account and support page templates",
+   "what": "Build page shells for account and support pages",
+   "why": "Provides consistent page structure for customer account and support functionality",
+   "depends_on": [],
+   "files": [
+    "pages/account.html",
+    "pages/support.html"
+   ],
+   "steps": [
+    "Create account.html with standard storefront shell",
+    "Add page title 'My Account | PrakritTattva' and description",
+    "Add support.html with standard storefront shell",
+    "Add page title 'Help & Support | PrakritTattva' and description",
+    "Implement page-specific data attributes and containers"
+   ],
+   "acceptance": [
+    "account.html loads with correct title and description",
+    "support.html loads with correct title and description",
+    "Both pages use standard storefront shell",
+    "Page containers render correctly"
+   ],
+   "test_cases": [
+    "Visit account.html → loads with correct page title",
+    "Visit support.html → loads with correct page title",
+    "Both pages render with standard layout structure"
+   ],
+   "check_cmd": "node --test tests/phase-20.test.js",
+   "references": [
+    "https://github.com/EBEREGIT/auth-backend"
+   ],
+   "undo": "Remove account.html and support.html changes",
+   "size": "S",
+   "flags": [
+    "acceptance item is not checkable: \"Page containers render correctly\" (say what to observe, with a number or exact result)"
+   ]
+  },
+  {
+   "id": "E5-S6",
+   "epic": "E5",
+   "title": "Add CSS styles for account and support pages",
+   "what": "Implement CSS styling for account and support page components",
+   "why": "Provides consistent visual design for customer account and support functionality",
+   "depends_on": [],
+   "files": [
+    "css/pages/content.css"
+   ],
+   "steps": [
+    "Add .auth-grid styles for account forms",
+    "Add .auth-form styles for form panels",
+    "Add .account-head styles for account header",
+    "Add .order-history styles for order display",
+    "Add .support-layout styles for support page layout"
+   ],
+   "acceptance": [
+    "Account forms display in grid layout",
+    "Authentication forms show with white panel styling",
+    "Order history displays with card layout",
+    "Support page layout shows with correct spacing"
+   ],
+   "test_cases": [
+    "View account page → form elements styled correctly",
+    "View support page → layout elements styled correctly",
+    "Responsive breakpoints work for account and support pages"
+   ],
+   "check_cmd": "node --test tests/phase-20.test.js",
+   "references": [
+    "https://github.com/EBEREGIT/auth-backend"
+   ],
+   "undo": "Remove CSS changes from content.css",
+   "size": "S"
+  },
+  {
+   "id": "E5-S7",
+   "epic": "E5",
+   "title": "Implement ticket list and thread display with verification",
+   "what": "Create functionality to display ticket threads and lists with verification test cases",
+   "why": "Allows customers to view their support ticket history and replies with verified functionality",
+   "depends_on": [
+    "E5-S4"
+   ],
+   "files": [
+    "js/components/support.js",
+    "js/pages/support.js"
+   ],
+   "steps": [
+    "Add renderTicketList function in js/components/support.js",
+    "Add renderThread function in js/components/support.js",
+    "Implement ticket thread display in js/pages/support.js",
+    "Add ticket list display in js/pages/support.js",
+    "Add ticket loading and display logic",
+    "Add verification test cases for each display type"
+   ],
+   "acceptance": [
+    "Ticket list displays with correct ticket information",
+    "Ticket thread shows replies and status",
+    "Ticket details display with proper formatting",
+    "Ticket list shows for authenticated users",
+    "Ticket thread displays correctly with replies",
+    "Ticket list shows properly for authenticated users"
+   ],
+   "test_cases": [
+    "View support page as authenticated user → shows ticket list",
+    "View support page with ticket ID → shows ticket thread",
+    "View support page as guest → shows ticket form only",
+    "View support page as authenticated user → ticket list displayed correctly",
+    "View support page with ticket ID → thread displays properly",
+    "View support page as guest → form only displays"
+   ],
+   "check_cmd": "node --test tests/phase-20.test.js",
+   "references": [
+    "https://github.com/EBEREGIT/auth-backend"
+   ],
+   "undo": "Remove js/components/support.js and js/pages/support.js changes",
+   "size": "S",
+   "flags": [
+    "acceptance item is not checkable: \"Ticket thread displays correctly with replies\" (say what to observe, with a number or exact result)",
+    "acceptance item is not checkable: \"Ticket list shows properly for authenticated users\" (say what to observe, with a number or exact result)"
+   ]
+  },
+  {
+   "id": "E5-S8",
+   "epic": "E5",
+   "title": "Update README with backend and security info",
+   "what": "Add documentation for backend setup and security practices",
+   "why": "Provides developers with necessary information to run and secure the system",
+   "depends_on": [],
+   "files": [
+    "README.md"
+   ],
+   "steps": [
+    "Add Backend section with JWT_SECRET setup instructions",
+    "Add ADMIN_EMAIL and ADMIN_PASSWORD setup instructions",
+    "Add security section with HTTPS and data backup guidance",
+    "Add staff console section with login instructions",
+    "Add data directory management instructions"
+   ],
+   "acceptance": [
+    "README contains backend setup instructions",
+    "README contains security best practices",
+    "README contains staff console information",
+    "README contains data management guidance"
+   ],
+   "test_cases": [
+    "Read README.md → contains all required sections",
+    "Verify JWT_SECRET setup instructions are present",
+    "Verify security practices are documented"
+   ],
+   "check_cmd": "node --test tests/phase-20.test.js",
+   "references": [
+    "https://github.com/EBEREGIT/auth-backend"
+   ],
+   "undo": "Remove README.md changes",
+   "size": "S"
+  }
+ ],
+ "gaps": [
+  "No story covers implementing the CSS variables for font sizes using clamp() functions as required in the CSS design tokens",
+  "No story covers creating the exact class names and icon() function for header markup as required in the design",
+  "No story covers rendering header with cart count and active state as required in the design",
+  "No story covers building links from NAV_LINKS and categories using .map().join('') with escapeHtml for labels as required in the design",
+  "No story covers implementing updateCartCount(root, n) to set cart-count text and cart link aria-label as required in the design",
+  "No story covers implementing initHeader(root) to toggle mobile nav on .nav-toggle click as required in the design",
+  "No story covers adding content data for heroSlides, whyUs, testimonials, and blogPosts in js/data/content.js as required in the design",
+  "No story covers implementing footer structure with 5 columns and newsletter form with validation as required in the design",
+  "No story covers adding trust strip section with certification placeholders and delivery information as required in the design",
+  "No story covers implementing why-us section using renderFeatureGrid with whyUs data as required in the design",
+  "No story covers adding video feature section with play icon SVG as required in the design",
+  "No story covers creating testimonials section using renderTestimonials with testimonials data as required in the design",
+  "No story covers building blog section with blog cards using first 3 blog posts as required in the design",
+  "No story covers adding CTA band with discount code and call-to-action button as required in the design",
+  "No story covers mounting components in correct order in index.html as required in the design",
+  "No story covers implementing order management in js/lib/order.js with buildOrder function as required in the design",
+  "No story covers adding Indian states data in js/data/states.js as required in the design",
+  "No story covers exporting readForm function that processes form elements into a plain object with proper value types as required in the design",
+  "No story covers exporting applyErrors function that applies validation errors to form fields with proper accessibility attributes as required in the design",
+  "No story covers implementing authenticate function that verifies JWT tokens against stored users as required in the design",
+  "No story covers implementing requireUser and requireRole functions for route protection as required in the design",
+  "No story covers creating publicUser function that strips passwordHash from user objects as required in the design",
+  "No story covers implementing user validation functions that check name, email, and password requirements as required in the design",
+  "No story covers implementing user creation with email uniqueness checks and password hashing as required in the design",
+  "No story covers building JWT-based authentication system with role-based access control as required in the design"
+ ],
+ "priorArt": [
+  {
+   "repo": "EricKit/nest-user-auth",
+   "url": "https://github.com/EricKit/nest-user-auth",
+   "license": "MIT",
+   "stars": 292,
+   "pushed": "2023-04-11",
+   "language": "TypeScript",
+   "cloned": true,
+   "verdict": "skip",
+   "fit": "The repo implements user authentication with NestJS, GraphQL, and MongoDB, focusing on backend services rather than frontend design systems or CSS components. It provides a solid foundation for authentication but does not address CSS design tokens, base styles, or frontend components as required.",
+   "covers": [
+    "user management",
+    "authentication",
+    "JWT implementation",
+    "GraphQL API"
+   ],
+   "gaps": [
+    "CSS design tokens and variables"
+   ],
+   "risks": [
+    "Stack mismatch (TypeScript vs. vanilla JS/CSS3)",
+    "Stale repository (last push 2023-04-11)",
+    "No frontend UI implementation",
+    "No HTML/CSS component structure"
+   ],
+   "how_to_use": "Do not use this repository as a starting point, as it focuses entirely on backend authentication and does not provide any frontend CSS or HTML structure needed for the design system.",
+   "path": "<projects>/PrakritTattva-v3/.stitap/design/idea-plan-2026-10-24/prior-art/EricKit__nest-user-auth"
+  },
+  {
+   "repo": "VirgilSecurity/demo-twilio-backend-nodejs",
+   "url": "https://github.com/VirgilSecurity/demo-twilio-backend-nodejs",
+   "license": "BSD-3-Clause",
+   "stars": 129,
+   "pushed": "2022-12-30",
+   "language": "JavaScript",
+   "cloned": true,
+   "verdict": "skip",
+   "fit": "The VirgilSecurity/demo-twilio-backend-nodejs repository is focused on JWT generation for Twilio and Virgil services, with no frontend CSS or design system implementation. It lacks any CSS variables, component structures, or UI patterns relevant to the PrakritTattva design system requirements.",
+   "covers": [],
+   "gaps": [
+    "No CSS design tokens or variables implementation",
+    "No frontend UI components or HTML structure",
+    "No BEM methodology or utility classes",
+    "No styleguide or component showcase",
+    "No form handling or order management logic"
+   ],
+   "risks": [
+    "Stack mismatch: Node.js/Express backend vs. CSS/HTML frontend requirements",
+    "No frontend assets or CSS implementation",
+    "Repository is stale with last commit in 2022",
+    "License is BSD-3-Clause but not directly applicable to design system needs"
+   ],
+   "how_to_use": "Skip this repository entirely as it provides no relevant frontend CSS or component implementation for the design system foundation.",
+   "path": "<projects>/PrakritTattva-v3/.stitap/design/idea-plan-2026-10-24/prior-art/VirgilSecurity__demo-twilio-backend-nodejs"
+  },
+  {
+   "repo": "EBEREGIT/auth-backend",
+   "url": "https://github.com/EBEREGIT/auth-backend",
+   "license": "MIT",
+   "stars": 44,
+   "pushed": "2024-05-18",
+   "language": "JavaScript",
+   "cloned": true,
+   "verdict": "reference",
+   "fit": "The repo provides a basic authentication backend structure with JWT and MongoDB integration, but it lacks the CSS design system components and frontend implementation requirements needed for PrakritTattva. It offers foundational knowledge of authentication flow and user management but does not align with the frontend CSS design tokens, components, or HTML structure requirements.",
+   "covers": [
+    "User authentication with JWT",
+    "Basic Express.js server setup",
+    "MongoDB user model",
+    "Environment variable handling with dotenv"
+   ],
+   "gaps": [
+    "No CSS design tokens or variables implementation",
+    "No frontend HTML/CSS components or structure",
+    "No BEM methodology or utility classes",
+    "No frontend JavaScript for DOM manipulation or event handling",
+    "No frontend data rendering or component mounting logic",
+    "No HTML structure for header, footer, or styleguide",
+    "No implementation of cart count, navigation, or form handling",
+    "No state management or data fetching for frontend components",
+    "No support for SQLite or specific frontend stack (vanilla JS, CSS3, HTML5)"
+   ],
+   "risks": [
+    "Stack mismatch: Uses MongoDB instead of SQLite",
+    "Outdated dependencies: Mongoose v5.10.5 and bcrypt v5.0.0",
+    "No frontend focus: Only backend auth logic",
+    "License compatibility: MIT, but not suitable for frontend UI system"
+   ],
+   "how_to_use": "Use the repo's authentication flow and JWT handling logic as a reference for implementing similar user management and session handling in your backend, but do not attempt to build upon its frontend structure or CSS components.",
+   "path": "<projects>/PrakritTattva-v3/.stitap/design/idea-plan-2026-10-24/prior-art/EBEREGIT__auth-backend"
+  }
+ ]
+}

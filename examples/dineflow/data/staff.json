@@ -1,0 +1,74 @@
+{
+  "staff": [
+    {
+      "id": "HC1",
+      "name": "TODO_OWNER head chef name",
+      "role": "head_chef",
+      "skills": ["tandoor", "grill", "curry", "chinese-wok", "dosa-tiffin"],
+      "shifts": [
+        { "day": "Mon", "start": "10:00", "end": "23:30" },
+        { "day": "Tue", "start": "10:00", "end": "23:30" },
+        { "day": "Wed", "start": "10:00", "end": "23:30" },
+        { "day": "Thu", "start": "10:00", "end": "23:30" },
+        { "day": "Fri", "start": "10:00", "end": "23:30" },
+        { "day": "Sat", "start": "10:00", "end": "23:30" }
+      ]
+    },
+    {
+      "id": "C1",
+      "name": "TODO_OWNER cook C1 name",
+      "role": "cook",
+      "skills": ["tandoor"],
+      "shifts": [{ "day": "Mon", "start": "10:00", "end": "18:00" }]
+    },
+    {
+      "id": "C2",
+      "name": "TODO_OWNER cook C2 name",
+      "role": "cook",
+      "skills": ["grill"],
+      "shifts": [{ "day": "Mon", "start": "11:00", "end": "16:00" }]
+    },
+    {
+      "id": "C3",
+      "name": "TODO_OWNER cook C3 name",
+      "role": "cook",
+      "skills": ["curry"],
+      "shifts": [{ "day": "Mon", "start": "11:00", "end": "16:00" }]
+    },
+    {
+      "id": "C4",
+      "name": "TODO_OWNER cook C4 name",
+      "role": "cook",
+      "skills": ["dosa-tiffin"],
+      "shifts": [{ "day": "Mon", "start": "11:00", "end": "16:00" }]
+    },
+    {
+      "id": "C5",
+      "name": "TODO_OWNER cook C5 name",
+      "role": "cook",
+      "skills": ["chinese-wok"],
+      "shifts": [{ "day": "Mon", "start": "18:00", "end": "23:30" }]
+    },
+    {
+      "id": "C6",
+      "name": "TODO_OWNER cook C6 name",
+      "role": "cook",
+      "skills": ["tandoor", "grill"],
+      "shifts": [{ "day": "Fri", "start": "20:00", "end": "02:00" }]
+    },
+    {
+      "id": "C7",
+      "name": "TODO_OWNER cook C7 name",
+      "role": "cook",
+      "skills": ["curry", "chinese-wok"],
+      "shifts": [{ "day": "Fri", "start": "18:00", "end": "23:30" }]
+    },
+    {
+      "id": "C8",
+      "name": "TODO_OWNER cook C8 name",
+      "role": "cook",
+      "skills": ["beverages", "desserts"],
+      "shifts": [{ "day": "Sat", "start": "11:00", "end": "16:00" }]
+    }
+  ]
+}

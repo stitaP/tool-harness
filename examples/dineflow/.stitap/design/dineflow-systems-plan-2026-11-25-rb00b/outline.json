@@ -1,0 +1,275 @@
+{
+ "overview": {
+  "title": "DineFlow Systems Plan",
+  "summary": "Building the installable DineFlow restaurant operating system for a single multi-cuisine family restaurant in Visakhapatnam, covering owner dashboard, cashier POS, waiter, kitchen, customer, rider, and stock apps around one shared domain, with billing, tables, kitchen allotment, live wait time, menu/recipes/stock, and online delivery flows. The build is for the restaurant owner and their operational team, with customer-facing ordering and rider tracking included where the plan requires them.",
+  "stack": [
+   "Plain Node.js ES modules on Node built-in http server",
+   "Shared TypeScript logic",
+   "JSON/JSONL data files",
+   "Installable web app with service worker and Server-Sent Events",
+   "Node built-in test runner",
+   "Traccar/VROOM/OSRM for rider GPS and routes"
+  ],
+  "test_strategy": "Use Node built-in test runner for project tests; run with Node built-in test runner commands; use Traccar/VROOM/OSRM for rider GPS/route simulation; use payment test mode for every payment and no real keys in repository, with keys only through environment variables; run every card test and require earlier cards' tests to pass; reuse tests/components from the first example project where required.",
+  "epics": [
+   {
+    "id": "E1",
+    "title": "Foundations and shared platform",
+    "goal": "Establish the shared domain, data model, server, installable web app shell, and core infrastructure before feature epics.",
+    "sections": [
+     0,
+     1
+    ]
+   },
+   {
+    "id": "E2",
+    "title": "Billing, tables, and POS",
+    "goal": "Deliver the owner dashboard and cashier POS with table states, KOT, splits, merges, discounts, invoices, and payments.",
+    "sections": [
+     0,
+     1
+    ]
+   },
+   {
+    "id": "E3",
+    "title": "Kitchen allotment and operations",
+    "goal": "Implement kitchen stations, cook skills/shifts, prep times, order allotment, and kitchen workflow.",
+    "sections": [
+     0,
+     1
+    ]
+   },
+   {
+    "id": "E4",
+    "title": "Menu, recipes, stock, and live operations",
+    "goal": "Build menu items, variants, add-ons, recipes, station mapping, stock, live wait time, and operational reporting inputs.",
+    "sections": [
+     0,
+     1
+    ]
+   },
+   {
+    "id": "E5",
+    "title": "Customer, feedback, and delivery flows",
+    "goal": "Build customer app/ordering, feedback, payments, delivery tracking, rider app, and aggregator-facing integration plan.",
+    "sections": [
+     0,
+     2
+    ]
+   }
+  ]
+ },
+ "notes": [
+  {
+   "index": 0,
+   "heading": "DineFlow Systems Plan … DineFlow Systems Plan › Stakeholders and their apps",
+   "summary": "This section defines the eight stakeholder-specific apps for DineFlow, each tied to a stakeholder role and purpose, plus the shared installable web app model. It focuses on the owner dashboard, cashier POS, waiter app, head chef allotment board, cook app, customer app, rider app, and stock app.",
+   "goals": [],
+   "requirements": [
+    "One outlet, a multi-cuisine family restaurant in Visakhapatnam: 24 tables (indoor, rooftop), takeaway counter, own delivery within 6 km.",
+    "Kitchen stations: tandoor, curry, Chinese wok, grill, dosa/tiffin, beverages and desserts.",
+    "Kitchen staff: 1 head chef, 8 cooks with different station skills and shifts (lunch 11:00-16:00, dinner 18:00-23:30).",
+    "Menu of about 80 items with variants (half/full), add-ons and recipes; prices in INR with GST at 5% (restaurant service).",
+    "3 delivery riders with phones (Traccar Client app), 1 store keeper, 2 cashiers, 6 waiters (captains).",
+    "Every name, number, GSTIN and FSSAI number in the demo is a placeholder; real ones come only from the owner.",
+    "Owner / manager: Web dashboard (desktop) — Live sales, table status, kitchen load per cook, wait-time accuracy, stock alerts, staff, menu and prices, reports, day close, settings, accounts and roles.",
+    "Cashier: POS app (tablet / desktop) — Bills for dine-in, takeaway and delivery; split and merge bills; discounts with manager approval; UPI QR, card, cash; GST invoice; refunds request; shift close.",
+    "Waiter (captain): Waiter app (phone) — Table map, take orders at the table, send KOTs, see each dish's live ready time, mark served, call for the bill.",
+    "Head chef: Kitchen allotment board (tablet) — Every ticket split into dishes, each dish assigned to a cook; drag to reassign; see each cook's queue and load; pause a station; mark items out of stock.",
+    "Cook: Cook app (kitchen display per cook, tablet or phone) — Only my queue, in order; start / done per dish; my prep timer; a bump when a dish is reassigned to me.",
+    "Customer: Customer app (web app, table QR and online) — Scan the table QR, see the menu, order, see each dish's live wait time, call the waiter, pay by UPI; online orders for pickup or delivery with live tracking.",
+    "Delivery rider: Rider app (phone) + Traccar Client — Assigned orders, pickup ready time, route, mark picked up / delivered, cash collected.",
+    "Store keeper: Stock app (phone) — Receive purchases, daily stock count, wastage, low-stock list, purchase requests."
+   ],
+   "constraints": [],
+   "technologies": [],
+   "unknowns": [],
+   "components": [
+    {
+     "name": "One outlet, a multi-cuisine family restaurant in Visakhapatnam: 24 tables (indo…",
+     "purpose": ""
+    },
+    {
+     "name": "Kitchen stations: tandoor, curry, Chinese wok, grill, dosa/tiffin, beverages an…",
+     "purpose": ""
+    },
+    {
+     "name": "Kitchen staff: 1 head chef, 8 cooks with different station skills and shifts (l…",
+     "purpose": ""
+    },
+    {
+     "name": "Menu of about 80 items with variants (half/full), add-ons and recipes; prices i…",
+     "purpose": ""
+    },
+    {
+     "name": "3 delivery riders with phones (Traccar Client app), 1 store keeper, 2 cashiers,…",
+     "purpose": ""
+    },
+    {
+     "name": "Every name, number, GSTIN and FSSAI number in the demo is a placeholder; real o…",
+     "purpose": ""
+    }
+   ]
+  },
+  {
+   "index": 1,
+   "heading": "DineFlow Systems Plan › Stack and data (fixed: the same as the first example project) … DineFlow Systems Plan › What it covers › 5. Online orders and delivery",
+   "summary": "The document fixes the stack as plain Node.js ES modules on Node's built-in http server, shared TypeScript logic, JSON/JSONL data files, installable web app with service worker and Server-Sent Events, Node built-in tests, and Traccar/VROOM/OSRM for rider GPS and routes. It covers billing and tables, kitchen work allotment, live wait time, menu/recipes/stock, and online orders and delivery. The final coverage area focuses on the restaurant's own ordering page/app for pickup or delivery, UPI payment, order updates via Telegram/WhatsApp/email, Swiggy/Zomato adapter plan, and own delivery trackin…",
+   "goals": [
+    "Enable accurate online orders and delivery from the restaurant's own ordering page/app.",
+    "Reduce kitchen and customer wait-time uncertainty through live estimates and alerts.",
+    "Support billing, payments, invoices, and delivery workflows within the fixed stack."
+   ],
+   "requirements": [
+    "The restaurant must support dine-in, takeaway, delivery, and online order types.",
+    "The POS must support a table map with states free, seated, ordered, food served, bill asked, paid.",
+    "The POS must support KOT per order round, split by items or equal shares, merge tables, and move table.",
+    "Discounts and complimentary items must require a manager PIN.",
+    "The system must generate a GST invoice with HSN/SAC and CGST/SGST split and per financial year invoice numbers.",
+    "Payments must support UPI QR to the restaurant's own account with status check and payment-screenshot UTR check, cash, card recorded, and mixed payments.",
+    "Day close must include cash count and UPI matched against bank statement.",
+    "Each menu item must belong to a station and have standard prep time and required skills.",
+    "Each cook must have station skills with a level, a shift, and a live queue.",
+    "When a KOT arrives, every dish must be assigned automatically to the cook who can finish it earliest based on skill, current queue, batching, and fairness.",
+    "The head chef must be able to drag a dish to another cook, but the app must not move a dish a cook has started.",
+    "Items of one table must be timed to finish together, with starter fired first and mains held for togetherness.",
+    "When a cook goes on break or shift ends, the queue must move to others.",
+    "Every start and done must be recorded.",
+    "For every dish, the system must estimate when it will be ready, and for every order when all will be ready or delivered.",
+    "Prep time per item per cook must be learned from recorded start/done times using median and spread of last 30 times, with standard time until data exists.",
+    "The system must run a queue simulation over every cook's queue to give dish start and ready times, recalculated on changes.",
+    "The customer app must show a range like ready in 12-16 min, never a single exact minute.",
+    "The waiter app must show the same per dish range.",
+    "A delivery order must add route time from route planner and rider's live position.",
+    "When an order will be late by more than 5 minutes against what was shown, waiter and head chef must get an alert and customer screen must update with reason.",
+    "Dashboard must report estimate accuracy per item, cook, and hour.",
+    "Menu must support items, variants, add-ons, availability by time of day, photos, and recipes with ingredient quantities so every sale deducts stock.",
+    "System must support purchases from vendors, stock counts, wastage, low-stock alerts, expiry dates, and out-of-stock items disappearing from every app at once.",
+    "Restaurant must have its own ordering page and app for pickup or delivery with UPI payment and order updates by Telegram/WhatsApp/email.",
+    "Food aggregator integrations for Swiggy and Zomato need partner API access; plan keeps clear adapter and manual entry screen until owner has it.",
+    "Own delivery must use Traccar for rider tracking, VROOM on OSRM roads for routes, live tracking link for customer, and ETA from kitchen ready time plus route time.",
+    "Plain Node.js ES modules (`.mjs`) on Node's built-in `http` server, like `apps/console/server.mjs`; shared logic in TypeScript under `src/modules/`, as in the example.",
+    "Data in JSON / JSONL files under `data/` (folder set by an environment variable, like the example's `CC_DATA`), written atomically. No database server.",
+    "Every app is an installable web app (manifest + service worker) served from `apps/console/public`; live updates by Server-Sent Events from the same server.",
+    "Tests with Node's built-in runner (`node --test`); each card's check command is a `node --test` file under `tests/`.",
+    "Rider GPS through the example's Traccar pack (docker compose), routes through its VROOM / OSRM pack.",
+    "Do NOT use PostgreSQL, Prisma or any ORM, React, React Native, Flutter, Expo, Capacitor or GraphQL, and add no new npm packages unless a card says why the example has nothing that works. Research findings about other stacks are background only.",
+    "Prep time per item per cook, learned from recorded start / done times (median and spread of the last 30 times; the standard time until there is data).",
+    "A queue simulation over every cook's queue gives each dish's start and ready time; it is recalculated on every change (new order, start, done, reassignment, a cook on break).",
+    "The customer app shows a range (\"ready in 12-16 min\"), never a single exact minute; the waiter app shows the same per dish; a delivery order adds the route time from the route planner and the rider's live position.",
+    "When an order will be late by more than 5 minutes against what was shown, the waiter and the head chef get an alert and the customer's screen updates with a reason.",
+    "The dashboard reports estimate accuracy (shown range against the real ready time) per item, cook and hour, so the estimates can be judged."
+   ],
+   "constraints": [
+    "Must use plain Node.js ES modules on Node's built-in http server.",
+    "Must use shared TypeScript under src/modules/.",
+    "Must use JSON/JSONL files under data/ set by environment variable, written atomically.",
+    "Must not use a database server.",
+    "Must use installable web app with manifest and service worker served from apps/console/public.",
+    "Must use Server-Sent Events from same server for live updates.",
+    "Must use Node's built-in runner node --test for tests.",
+    "Must not use PostgreSQL, Prisma, or any ORM.",
+    "Must not use React, React Native, Flutter, Expo, Capacitor, or GraphQL.",
+    "Must not add new npm packages unless a card says why the example has nothing that works.",
+    "Must use Traccar pack via docker compose for rider GPS.",
+    "Must use VROOM/OSRM pack for routes.",
+    "Must not use UPI, Prisma, React, React Native, Flutter, Expo, Capacitor, or GraphQL? Clarify: The document says Do NOT use PostgreSQL, Prisma or any ORM, React, React Native, Flutter, Expo, Capacitor or GraphQL, and add no new npm packages unless a card says why the example has nothing that works. It does not say do not use UPI. I inserted incorrectly. Need final correct.",
+    "constraints_actual_from_part: Must not use PostgreSQL, Prisma or any ORM, React, React Native, Flutter, Expo, Capacitor or GraphQL, and add no new npm packages unless a card says why the example has nothing that works. Must use fixed stack. Must use own UPI account? etc. But constraints should be limits: hardware, budget, law, platform, performance. The part names constraints like no database server, no new npm packages unless card says why, no React etc. Could list those. Also performance: live updates recalculated on every change; customer shows range never exact minute; late >5 min alert. Budget? not explicit. Hardware? docker compose. Law? GST invoice maybe tax law? Could include GST invoice requirements. But constraints should be from doc. Maybe: No database server; no new npm packages unless card justifies; no PostgreSQL/Prisma/ORM; no React/React Native/Flutter/Expo/Capacitor/GraphQL; fixed stack; data in JSON/JSONL; tests via node --test; Traccar via docker compose; routes via VROOM/OSRM. Performance: queue simulation recalculated on every change; customer sees range not exact minute; delay alert >5 min. Legal/tax: GST invoice with HSN/SAC, CGST/SGST split, invoice numbers per financial year. Platform: installable web app, manifest + service worker, served from apps/console/public, live updates SSE. Budget: no new npm packages unless card says why. Hardware: docker compose for Traccar. These are constraints/limits named or implied. But user asks constraints: ["
+   ],
+   "technologies": [],
+   "unknowns": [],
+   "components": [
+    {
+     "name": "Plain Node.js ES modules server",
+     "purpose": "Serve the installable web app using Node's built-in http server and shared TypeScript modules."
+    },
+    {
+     "name": "JSON/JSONL data store",
+     "purpose": "Store app data in JSON or JSONL files under a data folder set by environment variable, written atomically."
+    },
+    {
+     "name": "Installable web app",
+     "purpose": "Provide manifest and service worker served from apps/console/public with live updates via Server-Sent Events."
+    },
+    {
+     "name": "Node built-in test runner",
+     "purpose": "Run tests with node --test and each card's check command as a node --test file under tests/."
+    },
+    {
+     "name": "Traccar pack",
+     "purpose": "Handle rider GPS tracking through docker compose."
+    },
+    {
+     "name": "VROOM/OSRM pack",
+     "purpose": "Handle routes through VROOM and OSRM roads."
+    },
+    {
+     "name": "Billing and tables POS",
+     "purpose": "Handle order types, table states, KOT, splits, discounts, GST invoice, payments, and day close."
+    },
+    {
+     "name": "Kitchen work allotment",
+     "purpose": "Assign menu items to cooks by station, skills, queue, batching, fairness, and head chef overrides."
+    },
+    {
+     "name": "Live wait time system",
+     "purpose": "Estimate dish and order readiness, simulate queues, alert on delays, and report estimate accuracy."
+    },
+    {
+     "name": "Menu, recipes and stock",
+     "purpose": "Manage items, variants, add-ons, availability, recipes, purchases, stock counts, wastage, alerts, and expiry."
+    },
+    {
+     "name": "Online orders and delivery",
+     "purpose": "Support restaurant's own ordering page/app, UPI payment, updates, aggregator adapters, and own delivery."
+    },
+    {
+     "name": "Food aggregator integrations",
+     "purpose": "Use Swiggy/Zomato partner APIs through a clear adapter and manual entry screen until access is available."
+    },
+    {
+     "name": "Own delivery management",
+     "purpose": "Track riders with Traccar, route via VROOM on OSRM, provide live tracking link, and calculate ETA from kitchen ready time plus route time."
+    },
+    {
+     "name": "UPI payment flow",
+     "purpose": "Support UPI QR to restaurant's own account with status check and payment-screenshot UTR check."
+    },
+    {
+     "name": "Telegram/WhatsApp/email order updates",
+     "purpose": "Send order updates through those channels."
+    }
+   ]
+  },
+  {
+   "index": 2,
+   "heading": "DineFlow Systems Plan › What it covers › 6. Customers, feedback and reports … DineFlow Systems Plan › Owner inputs (later, not needed to start)",
+   "summary": "This part covers DineFlow customer records, loyalty, feedback, reports, order flow, payments, stock, delivery tracking, build rules, reusable example components, and an end-to-end finish line. It also explicitly defers owner inputs such as real restaurant details, menu, staff, and UPI/merchant access until later.",
+   "goals": [
+    "Build customer records with phone, visits and favourite dishes, simple loyalty points, and feedback per order.",
+    "Build reports for sales by hour, item, category, order type and payment method; GST summary; cook performance; table turn time; wait-time accuracy; stock usage and wastage."
+   ],
+   "requirements": [
+    "Test mode for every payment; no real keys in the repository (keys only through environment variables).",
+    "No invented legal numbers: GSTIN and FSSAI stay placeholders until the owner gives them.",
+    "Every card has a test that the harness runs; a card is done only when its test and the earlier cards' tests pass.",
+    "Reuse first: a card that needs something listed under Reuse copies it from the example project.",
+    "Real restaurant name, address, GSTIN, FSSAI licence number.",
+    "Real menu with prices, recipes and prep times; real staff list with skills and shifts.",
+    "UPI ID / merchant account for payments; aggregator partner API access if wanted.",
+    "Web dashboard, login, roles, installable app per role: `apps/console` (server, auth, accounts and roles, team apps under `/m/`)",
+    "UPI QR to own account, status checks, bank statement match: `src/modules/upi.ts`, `src/modules/statement.ts`, `src/modules/payments.ts` (test mode), Paytm QR status",
+    "Free order updates (Telegram, WhatsApp, email): the console's order-update notifier",
+    "Refunds wait for a person's approval: `services/orders/src/refund-intake.ts`",
+    "Rider GPS tracking, geofences (restaurant, delivery zone): `harness/packs/fleet-traccar`, `src/modules/tracking.ts`, `geofences.ts`, `maps.ts`",
+    "Delivery routes and ETAs: `harness/packs/routing-vroom-osrm`, `src/modules/routes.ts`, `dayPlan.ts` (OSRM data for Andhra Pradesh already on this Mac)",
+    "C[Customer app / Waiter app] -->: order — P[POS: order + KOT]",
+    "P -->: bill — B[Billing: GST invoice, UPI QR, OCR check]"
+   ],
+   "constraints": [],
+   "technologies": [],
+   "unknowns": [],
+   "components": []
+  }
+ ]
+}

@@ -1,0 +1,57 @@
+[
+ {
+  "q": "What are the current stable versions and API limits of Traccar Server and Traccar Client for self-hosted rider tracking?",
+  "why": "The delivery rider tracking feature depends on Traccar Client behavior, server version, and official API limits.",
+  "query": "Traccar Server current version API limits self hosted"
+ },
+ {
+  "q": "How do I install and configure Traccar Client on the rider Android or iOS target platform?",
+  "why": "The rider app must connect to the Traccar server for live delivery tracking.",
+  "query": "Traccar Client install setup Android iOS rider"
+ },
+ {
+  "q": "How do I set up WebSocket or Server-Sent Events for live POS, kitchen, and delivery updates in a Node.js app?",
+  "why": "Real-time order, table, kitchen, and rider status updates need a live transport layer.",
+  "query": "Node.js WebSocket Server Sent Events real time update Express"
+ },
+ {
+  "q": "What are the official PostgreSQL and Prisma setup steps, schema limits, and migration practices for this build?",
+  "why": "The platform needs PostgreSQL persistence and an ORM for orders, billing, tables, and reporting.",
+  "query": "PostgreSQL Prisma schema migration setup limits"
+ },
+ {
+  "q": "How do I integrate a payment gateway with test mode, UPI QR, card, cash, and mixed payments in the POS?",
+  "why": "Billing and GST payment workflows require payment gateway SDK test mode and payment methods.",
+  "query": "payment gateway SDK test mode UPI card cash mixed payments"
+ },
+ {
+  "q": "How do I generate GST invoices with HSN SAC, CGST SGST split, and financial-year invoice numbering?",
+  "why": "Billing and reporting require compliant GST invoice formatting and numbering logic.",
+  "query": "GST invoice HSN SAC CGST SGST financial year numbering"
+ },
+ {
+  "q": "How do I implement exact manager PIN workflow for refunds, discounts, voids, and manager approvals?",
+  "why": "POS authorization and audit workflows depend on the exact manager PIN rules.",
+  "query": "manager PIN workflow POS refund discount void approval"
+ },
+ {
+  "q": "How do I implement exact UPI status check implementation for payment reconciliation?",
+  "why": "Payments and reporting need UPI transaction status verification.",
+  "query": "UPI status check API payment reconciliation"
+ },
+ {
+  "q": "How do I implement exact payment-screenshot UTR check implementation?",
+  "why": "Payment verification and dispute handling depend on UTR validation from payment screenshots.",
+  "query": "payment screenshot UTR check UPI transaction"
+ },
+ {
+  "q": "How do I use Expo or Capacitor to build installable web apps for customer, rider, and stakeholder use?",
+  "why": "Customer and rider apps need installable mobile experiences from web code.",
+  "query": "Expo Capacitor installable web app build setup"
+ },
+ {
+  "q": "How do I test payment gateway test mode, Traccar tracking, and real-time updates before demo?",
+  "why": "The demo restaurant needs validated payment, tracking, and live update flows.",
+  "query": "payment gateway test mode test card UPI sandbox Traccar test"
+ }
+]

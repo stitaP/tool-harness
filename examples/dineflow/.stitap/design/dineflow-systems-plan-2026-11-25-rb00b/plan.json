@@ -1,0 +1,2634 @@
+{
+ "overview": {
+  "title": "DineFlow Systems Plan",
+  "summary": "Building the installable DineFlow restaurant operating system for a single multi-cuisine family restaurant in Visakhapatnam, covering owner dashboard, cashier POS, waiter, kitchen, customer, rider, and stock apps around one shared domain, with billing, tables, kitchen allotment, live wait time, menu/recipes/stock, and online delivery flows. The build is for the restaurant owner and their operational team, with customer-facing ordering and rider tracking included where the plan requires them.",
+  "stack": [
+   "Plain Node.js ES modules on Node built-in http server",
+   "Shared TypeScript logic",
+   "JSON/JSONL data files",
+   "Installable web app with service worker and Server-Sent Events",
+   "Node built-in test runner",
+   "Traccar/VROOM/OSRM for rider GPS and routes"
+  ],
+  "test_strategy": "Use Node built-in test runner for project tests; run with Node built-in test runner commands; use Traccar/VROOM/OSRM for rider GPS/route simulation; use payment test mode for every payment and no real keys in repository, with keys only through environment variables; run every card test and require earlier cards' tests to pass; reuse tests/components from the first example project where required.",
+  "epics": [
+   {
+    "id": "E1",
+    "title": "Foundations and shared platform",
+    "goal": "Establish the shared domain, data model, server, installable web app shell, and core infrastructure before feature epics.",
+    "sections": [
+     0,
+     1
+    ]
+   },
+   {
+    "id": "E2",
+    "title": "Billing, tables, and POS",
+    "goal": "Deliver the owner dashboard and cashier POS with table states, KOT, splits, merges, discounts, invoices, and payments.",
+    "sections": [
+     0,
+     1
+    ]
+   },
+   {
+    "id": "E3",
+    "title": "Kitchen allotment and operations",
+    "goal": "Implement kitchen stations, cook skills/shifts, prep times, order allotment, and kitchen workflow.",
+    "sections": [
+     0,
+     1
+    ]
+   },
+   {
+    "id": "E4",
+    "title": "Menu, recipes, stock, and live operations",
+    "goal": "Build menu items, variants, add-ons, recipes, station mapping, stock, live wait time, and operational reporting inputs.",
+    "sections": [
+     0,
+     1
+    ]
+   },
+   {
+    "id": "E5",
+    "title": "Customer, feedback, and delivery flows",
+    "goal": "Build customer app/ordering, feedback, payments, delivery tracking, rider app, and aggregator-facing integration plan.",
+    "sections": [
+     0,
+     2
+    ]
+   }
+  ]
+ },
+ "stories": [
+  {
+   "id": "E1-S1",
+   "epic": "E1",
+   "title": "Scaffold shared domain and JSON data core",
+   "user_story": "As a restaurant owner, I want a shared domain foundation with JSON data storage, so that all apps start on one consistent base before features are built.",
+   "inputs": [],
+   "what": "Create the shared TypeScript domain types and JSON/JSONL data layer used by the DineFlow server and apps, with atomic writes, before feature epics.",
+   "why": "This establishes the shared domain and data model required before the installable shell and feature cards can build safely.",
+   "depends_on": [],
+   "files": [
+    "src/modules/domain.ts",
+    "src/lib/jsonStore.ts",
+    "data/.gitkeep"
+   ],
+   "steps": [
+    "Create shared domain TypeScript types for the core restaurant entities from the spec.",
+    "Create a JSON/JSONL data store module with atomic writes under the configured data folder.",
+    "Add the data folder path handling using the environment variable pattern like the example's CC_DATA.",
+    "Run the Node built-in test runner command for the new core tests."
+   ],
+   "acceptance": [
+    "Shared domain types exist for the core entities covered by the E1 foundation scope.",
+    "JSON/JSONL data store writes atomically to the configured data folder.",
+    "No database server or ORM is introduced."
+   ],
+   "test_cases": [
+    "Given an empty data folder, when the store initializes, then it creates or reads valid JSON/JSONL files without error."
+   ],
+   "check_cmd": "node --test tests/E1-S1-domain.test.mjs",
+   "references": [
+    "https://github.com/Raktim94/nodedr-restaurant-pos"
+   ],
+   "undo": "Remove the new shared domain and data store files and restore prior data folder state.",
+   "size": "M",
+   "flags": [
+    "has 1 test case(s); give at least 2 specific inputs with expected results",
+    "The story mixes TypeScript domain types with a JSON/JSONL runtime data layer, so the test command references .mjs tests but the implementation is TypeScript without a clear build/compile step.",
+    "Acceptance criteria says shared domain types exist but does not define which core entities are in scope, so a tester cannot verify completeness.",
+    "The test case is vague: “Given an empty data folder, when the store initializes, then it creates or reads valid JSON/JSONL files without error” lacks concrete expected filenames, formats, and error behavior.",
+    "The check command `node --test tests/E1-S1-domain.test.mjs` may not actually run TypeScript or the intended data store tests without a loader or compiled output.",
+    "No explicit atomic-write test case is provided, despite atomic writes being a core acceptance criterion."
+   ]
+  },
+  {
+   "id": "E1-S2",
+   "epic": "E1",
+   "title": "Build installable web app shell server",
+   "user_story": "As a restaurant owner, I want one installable web app shell served by the Node server, so that all role apps can be opened from one place later.",
+   "inputs": [],
+   "what": "Create the built-in Node HTTP server entrypoint and static installable web app shell with manifest and service worker placeholder.",
+   "why": "The installable web app shell is a prerequisite for every stakeholder app and must exist before feature epics add routes.",
+   "depends_on": [
+    "E1-S1"
+   ],
+   "files": [
+    "apps/console/server.mjs",
+    "apps/console/public/manifest.webmanifest",
+    "apps/console/public/sw.js",
+    "public/manifest.webmanifest",
+    "public/sw.js"
+   ],
+   "steps": [
+    "Create the Node built-in http server entrypoint for the console app.",
+    "Serve the installable web app manifest and service worker from the required public paths.",
+    "Add basic health endpoint and static shell response.",
+    "Run the Node built-in test runner command for the server shell tests."
+   ],
+   "acceptance": [
+    "The Node server starts and serves the installable web app shell manifest and service worker paths.",
+    "The service worker and manifest are present under the required paths.",
+    "The server uses Node built-in http server without adding a new framework."
+   ],
+   "test_cases": [
+    "Given the server is running, when requesting the service worker path, then it returns the service worker response."
+   ],
+   "check_cmd": "node --test tests/E1-S2-server-shell.test.mjs",
+   "references": [
+    "https://github.com/Raktim94/nodedr-restaurant-pos"
+   ],
+   "undo": "Remove the server entrypoint and public shell files added for this story.",
+   "size": "M",
+   "flags": [
+    "has 1 test case(s); give at least 2 specific inputs with expected results",
+    "The check command is `node --test tests/E1-S2-server-shell.test.mjs · after: E1-S1`, which is not a valid shell command because it includes prose and an `after` field.",
+    "The story depends on E1-S1 but the check command references E1-S1, creating unclear sequencing and verification ownership.",
+    "Acceptance criteria says the server uses Node built-in http server without adding a new framework, but the steps do not specify how static files or the manifest/service worker are served with only Node built-ins.",
+    "The test only covers the service worker response, not the manifest or health endpoint, so acceptance criteria are not fully verified.",
+    "The story may not be independently deliverable because it depends on the data folder or shared domain from E1-S1 for a complete shell."
+   ]
+  },
+  {
+   "id": "E1-S3",
+   "epic": "E1",
+   "title": "Add Server-Sent Events live update channel",
+   "user_story": "As a restaurant operator, I want a Server-Sent Events channel from the Node server, so that installable apps receive live updates without polling.",
+   "inputs": [],
+   "what": "Add an SSE endpoint and server-side emitter used by the installable web apps for live updates.",
+   "why": "The fixed stack requires live updates by Server-Sent Events from the same server, so the foundation must prove the channel before feature apps depend on it.",
+   "depends_on": [
+    "E1-S2"
+   ],
+   "files": [
+    "src/modules/events.ts",
+    "apps/console/server.mjs",
+    "tests/E1-S3-events.test.mjs"
+   ],
+   "steps": [
+    "Create an SSE emitter module with connection management.",
+    "Add an SSE subscribe endpoint to the Node built-in server.",
+    "Add a test-only or internal publish trigger or endpoint for emitting events.",
+    "Run the Node built-in test runner command for the SSE tests."
+   ],
+   "acceptance": [
+    "The server exposes an SSE endpoint that sets the required event-stream headers.",
+    "Clients can subscribe and receive events through the emitter.",
+    "The implementation follows the spec's SSE approach for server-to-client updates."
+   ],
+   "test_cases": [
+    "Given a client subscribes to the SSE endpoint, when an event is published, then the client receives the event."
+   ],
+   "check_cmd": "node --test tests/E1-S3-events.test.mjs",
+   "references": [
+    "https://dev.to/franklinthaker/real-time-data-with-server-sent-events-sse-in-nodejs-4hba"
+   ],
+   "undo": "Remove the SSE module and endpoint wiring added for this story.",
+   "size": "M",
+   "flags": [
+    "has 1 test case(s); give at least 2 specific inputs with expected results",
+    "The check command includes prose: `node --test tests/E1-S3-events.test.mjs · after: E1-S2`, which is not executable.",
+    "The acceptance criteria requires SSE endpoint sets required event-stream headers, but does not list the exact headers or status code.",
+    "The test case lacks concrete inputs such as event name, payload, and expected SSE data format.",
+    "The publish trigger is described vaguely as “test-only or internal publish trigger or endpoint,” which leaves implementation ambiguous for a strict tech lead.",
+    "No failure or disconnect handling is covered in acceptance or tests."
+   ]
+  },
+  {
+   "id": "E1-S4",
+   "epic": "E1",
+   "title": "Wire installable app shell to live events shell",
+   "user_story": "As a restaurant owner, I want the installable web app shell connected to the live events channel, so that the final apps can focus on role workflows.",
+   "inputs": [],
+   "what": "Connect the installable web app shell client to the SSE channel and verify the base live-update path works end to end.",
+   "why": "This completes the E1 foundation layer by making the installable shell capable of receiving live updates before feature epics build on it.",
+   "depends_on": [
+    "E1-S3"
+   ],
+   "files": [
+    "apps/console/public/sw.js",
+    "apps/console/public/app.js",
+    "src/modules/events.ts",
+    "tests/E1-S4-shell-events.test.mjs"
+   ],
+   "steps": [
+    "Add the installable web app client entrypoint that subscribes to the SSE channel.",
+    "Wire the service worker shell to load the client safely.",
+    "Add a minimal live event message display or status handling in the shell client.",
+    "Run the Node built-in test runner command for the shell events tests."
+   ],
+   "acceptance": [
+    "The installable web app shell client can subscribe to the SSE channel.",
+    "The service worker serves the shell client needed for installation/offline shell behavior.",
+    "The live event path is wired in the base shell without adding polling."
+   ],
+   "test_cases": [
+    "Given the installable shell client is loaded, when the server emits an event, then the client receives it through SSE."
+   ],
+   "check_cmd": "node --test tests/E1-S4-shell-events.test.mjs",
+   "references": [
+    "https://github.com/Raktim94/nodedr-restaurant-pos"
+   ],
+   "undo": "Remove the shell client event wiring and restore prior public assets.",
+   "size": "M",
+   "flags": [
+    "has 1 test case(s); give at least 2 specific inputs with expected results",
+    "The check command includes prose: `node --test tests/E1-S4-shell-events.test.mjs · after: E1-S3`, which is not executable.",
+    "The story depends on E1-S3 and E1-S2, so it may not be independent as required by the review criteria.",
+    "The acceptance criteria says no polling, but the test does not clearly prove the absence of polling or verify actual SSE subscription behavior in the browser shell.",
+    "The service worker wiring requirement is vague: “safely” is not testable.",
+    "The live event message display or status handling is optional, making the checkable outcome unclear."
+   ]
+  },
+  {
+   "id": "E1-S5",
+   "epic": "E1",
+   "title": "Add owner and role app foundation inputs",
+   "user_story": "As a restaurant owner, I want to provide owner, staff, and app role inputs before building role apps, so that permissions and installable access can be configured correctly.",
+   "inputs": [
+    "Restaurant owner name and contact details",
+    "Real staff names, roles, and shifts for the demo restaurant"
+   ],
+   "what": "Document and scaffold the owner/staff input requirements and role foundation needed before the cashier, waiter, kitchen, customer, rider, and stock apps are built.",
+   "why": "The E1 goal includes the shared platform before feature epics, and role-based installable apps require the owner to supply accurate staff context first.",
+   "depends_on": [
+    "E1-S4"
+   ],
+   "files": [
+    "src/modules/roles.ts",
+    "data/owner-inputs.json"
+   ],
+   "steps": [
+    "Create shared role definitions for owner, cashier, waiter, head chef, cook, customer, rider, and store keeper.",
+    "Add owner input schema placeholders for restaurant and staff details without inventing real values.",
+    "Run the Node built-in test runner command for the role foundation tests."
+   ],
+   "acceptance": [
+    "Shared role constants exist for all stakeholder apps in the spec.",
+    "Owner input placeholders are separated from demo placeholder data.",
+    "No real owner-provided values are hardcoded."
+   ],
+   "test_cases": [
+    "Given demo placeholder staff data, when the roles module loads, then all required stakeholder roles are present."
+   ],
+   "check_cmd": "node --test tests/E1-S5-roles.test.mjs",
+   "references": [
+    "https://github.com/Raktim94/nodedr-restaurant-pos"
+   ],
+   "undo": "Remove temporary role and owner input scaffolding.",
+   "size": "M",
+   "flags": [
+    "has 1 test case(s); give at least 2 specific inputs with expected results"
+   ]
+  },
+  {
+   "id": "E1-G1",
+   "epic": "E1",
+   "title": "Waiter served and bill-call workflow",
+   "user_story": "As a waiter, I want to mark dishes served and call for the bill from the table map, so that the kitchen and billing flows stay aligned.",
+   "inputs": [
+    "Waiter session",
+    "Table state",
+    "KOT item statuses",
+    "Bill state"
+   ],
+   "what": "Build waiter app actions to mark individual dishes served, send bill-call notification, and update table state for final bill.",
+   "why": "The waiter app requirements include marking served and calling for bill, but no existing story fully covers the end-to-end served and bill-call workflow.",
+   "depends_on": [],
+   "files": [
+    "src/apps/waiter/served-bill.ts",
+    "src/services/tableBillCall.ts",
+    "tests/E3-G3-waiter-served-bill.test.mjs"
+   ],
+   "steps": [
+    "Allow waiter to mark selected KOT dishes served.",
+    "Update kitchen ready/served state.",
+    "Trigger bill-call event for table.",
+    "Clear bill-call state when bill is closed."
+   ],
+   "acceptance": [
+    "Waiter can mark a dish served from waiter app.",
+    "Waiter can call for bill and cashier sees bill-ready state.",
+    "Table state updates after bill call."
+   ],
+   "test_cases": [
+    "Waiter marks dish served and kitchen state changes.",
+    "Waiter calls for bill and cashier receives bill-ready event."
+   ],
+   "check_cmd": "node --test tests/E3-G3-waiter-served-bill.test.mjs",
+   "references": [
+    "https://en.wikipedia.org/wiki/Food_service_management"
+   ],
+   "undo": "Revert waiter served/bill-call state changes to prior KOT and table states.",
+   "size": "M"
+  },
+  {
+   "id": "E1-G2",
+   "epic": "E1",
+   "title": "Owner placeholder configuration import screen",
+   "user_story": "As an owner, I want to import placeholder restaurant details and staff identifiers, so that the demo can run without real personal data.",
+   "inputs": [
+    "Placeholder outlet name",
+    "Placeholder GSTIN/FSSAI numbers",
+    "Placeholder staff names and roles"
+   ],
+   "what": "Build owner setup screen for entering placeholder outlet, GSTIN, FSSAI, table, and staff configuration values.",
+   "why": "The foundation epic needs a controlled owner input path for placeholder operational identifiers before role apps can be configured.",
+   "depends_on": [
+    "E1-S5"
+   ],
+   "files": [
+    "src/apps/owner/config-import.ts",
+    "src/services/placeholderConfig.ts",
+    "tests/E1-G2-placeholder-config.test.mjs"
+   ],
+   "steps": [
+    "Accept placeholder outlet and identifier inputs.",
+    "Store configuration in JSON data file.",
+    "Validate required table and staff counts.",
+    "Provide export to placeholder-only values."
+   ],
+   "acceptance": [
+    "Owner can enter placeholder outlet details.",
+    "Placeholder GSTIN and FSSAI values are accepted without real personal data.",
+    "Required table and staff counts validate."
+   ],
+   "test_cases": [
+    "Placeholder configuration saves successfully.",
+    "Missing required outlet fields blocked."
+   ],
+   "check_cmd": "node --test tests/E1-G2-placeholder-config.test.mjs",
+   "references": [
+    "https://en.wikipedia.org/wiki/Placeholder"
+   ],
+   "undo": "Clear imported placeholder configuration and restore default demo config.",
+   "size": "M"
+  },
+  {
+   "id": "E2-S1",
+   "epic": "E2",
+   "title": "Cashier dine-in order and table state capture",
+   "user_story": "As a cashier, I want to capture a dine-in order and update table states, so that the kitchen and floor team start from an accurate order.",
+   "inputs": [
+    "Whether the restaurant uses indoor and rooftop seating and how those areas are grouped into tables"
+   ],
+   "what": "Build the cashier POS order capture path for dine-in orders, including table selection and table state transitions from free to seated to ordered to food served to bill asked to paid, using the existing nodedr-restaurant-pos billing/order logic adapted to the DineFlow stack.",
+   "why": "This is the base billing-table flow that later KOT, splits, merges, discounts, invoices, and payments depend on.",
+   "depends_on": [
+    "E1-S5"
+   ],
+   "files": [
+    "apps/console/server.mjs",
+    "src/modules/orders.ts",
+    "tests/e2-s1-cashier-table.test.mjs"
+   ],
+   "steps": [
+    "Copy the relevant dine-in order, KOT, table-state, and billing concepts from Raktim94/nodedr-restaurant-pos into the DineFlow shared TypeScript module without forking it.",
+    "npx prisma generate equivalent only if applicable; for this stack, run node --test for the new E2-S1 test.",
+    "Add or adapt the cashier POS order endpoint and table-state update endpoint in the Node built-in HTTP server.",
+    "Add a Node built-in test runner test for creating a table order and moving table state through ordered and food served."
+   ],
+   "acceptance": [
+    "Cashier can create a dine-in order against a selected table.",
+    "Table state changes from free to seated when seated and to ordered when the order is placed.",
+    "Table state changes to food served when kitchen marks dishes done or waiter marks served, pending later kitchen integration."
+   ],
+   "test_cases": [
+    "Input: tableId=table-1, items=[burger]. Expected: order created, table state=ordered, KOT generated.",
+    "Input: tableId=table-2, no items. Expected: table remains free."
+   ],
+   "check_cmd": "node --test tests/e2-s1-cashier-table.test.mjs",
+   "references": [
+    "https://github.com/Raktim94/nodedr-restaurant-pos"
+   ],
+   "undo": "Remove the new E2-S1 POS order and table-state code and revert the test file.",
+   "size": "M",
+   "flags": [
+    "Story scope is too large for one day: dine-in order capture, table state transitions, KOT generation, and billing are bundled together.",
+    "Acceptance criteria are not independently testable enough: 'pending later kitchen integration' is vague and not a concrete tester-verifiable condition.",
+    "Missing explicit transition for table state from seated to ordered when order is placed, and from ordered to food served when served, with no concrete API or test case for the seated state.",
+    "Test case does not verify KOT generation despite KOT being part of the story outcome, and the check command references a test file that must actually exist."
+   ]
+  },
+  {
+   "id": "E2-S2",
+   "epic": "E2",
+   "title": "Cashier takeaway and delivery order capture",
+   "user_story": "As a cashier, I want to capture takeaway and delivery orders with basic bill creation, so that the restaurant can bill all order types consistently.",
+   "inputs": [
+    "Whether takeaway and delivery are separate menu channels and whether delivery orders carry a delivery fee or rider charge."
+   ],
+   "what": "Build cashier POS order capture for takeaway and delivery order types, reusing the existing order-type handling from the prior art where present, and create a basic bill record without full payment flow yet.",
+   "why": "Billing must cover dine-in, takeaway, delivery, and online order types before POS billing can be complete.",
+   "depends_on": [
+    "E2-S1"
+   ],
+   "files": [
+    "src/modules/orders.ts",
+    "apps/console/public/apps/cashier/index.html"
+   ],
+   "steps": [
+    "Reuse the prior art order-type logic from Raktim94/nodedr-restaurant-pos for dine-in, takeaway, delivery, and online orders.",
+    "Add cashier POS API support for creating takeaway and delivery bills from selected items or customer order data.",
+    "Add basic bill creation with order type, line items, totals, and status fields."
+   ],
+   "acceptance": [
+    "Cashier can create a takeaway order and bill from the POS.",
+    "Cashier can create a delivery order and bill from the POS.",
+    "Bill totals include item amounts and any delivery fee defined by existing rules."
+   ],
+   "test_cases": [
+    "Input: orderType=takeaway, items=[idli]. Expected: bill created with type=takeaway and correct total.",
+    "Input: orderType=delivery, items=[biryani], deliveryFee=50. Expected: bill created with delivery fee included."
+   ],
+   "check_cmd": "node --test tests/e2-s2-takeaway-delivery-bill.test.mjs",
+   "references": [
+    "https://github.com/Raktim94/nodedr-restaurant-pos"
+   ],
+   "undo": "Remove takeaway/delivery bill creation and revert related tests.",
+   "size": "M",
+   "flags": [
+    "Story overlaps significantly with E2-S1 and E2-S3: takeaway/delivery order capture, bill creation, and KOT generation are not cleanly separated.",
+    "Acceptance criteria say bill totals include delivery fee defined by existing rules, but no concrete delivery fee value or rule source is provided for testing.",
+    "No test case for delivery fee calculation or for mixed takeaway/delivery order types, making expected results ambiguous.",
+    "Check command may prove only bill creation, not full payment or KOT flow."
+   ]
+  },
+  {
+   "id": "E2-S3",
+   "epic": "E2",
+   "title": "KOT generation and kitchen ticket flow",
+   "user_story": "As a kitchen staff member, I want each order round to generate a KOT, so that cooking starts without verbal or informal tickets.",
+   "inputs": [
+    "Kitchen station names and KOT numbering preferences if any."
+   ],
+   "what": "Implement KOT generation per order round from the captured POS order, with basic ticket data for menu items and station routing from prior art where available.",
+   "why": "The owner dashboard and cashier POS goal includes KOT, and kitchen allotment depends on tickets.",
+   "depends_on": [
+    "E2-S2"
+   ],
+   "files": [
+    "src/modules/kot.ts",
+    "tests/e2-s3-kot.test.mjs"
+   ],
+   "steps": [
+    "Create a KOT service module in shared TypeScript logic.",
+    "Generate one KOT per order round with line items and timestamps.",
+    "Reuse station mapping or KDS queue concepts from Raktim94/nodedr-restaurant-pos where already implemented."
+   ],
+   "acceptance": [
+    "Placing an order creates a KOT for the first order round.",
+    "A second order round creates a separate KOT.",
+    "KOT contains item details needed by kitchen."
+   ],
+   "test_cases": [
+    "Input: order with two items in same round. Expected: one KOT created with two line items.",
+    "Input: second order round. Expected: second KOT created."
+   ],
+   "check_cmd": "node --test tests/e2-s3-kot.test.mjs",
+   "references": [
+    "https://github.com/Raktim94/nodedr-restaurant-pos"
+   ],
+   "undo": "Remove KOT generation and revert tests.",
+   "size": "M",
+   "flags": [
+    "Story is not small enough: KOT generation depends on order rounds, table state, and possibly splits/merges, but those are separate stories.",
+    "Acceptance criteria lack concrete KOT number/timestamp/ID format and station routing behavior when no station mapping exists.",
+    "Test case for second order round is too vague: how is a new order round triggered? What invalidates or supersedes the first KOT?"
+   ]
+  },
+  {
+   "id": "E2-S4",
+   "epic": "E2",
+   "title": "Bill splits and merges",
+   "user_story": "As a cashier, I want to split and merge bills, so that multi-party and multi-table payments are handled correctly.",
+   "inputs": [
+    "Preferred split methods supported by the restaurant, such as equal shares, item split, or percentage split."
+   ],
+   "what": "Build cashier POS bill split by items or equal shares and bill merge for related dine-in tables or orders, using existing prior art logic where present.",
+   "why": "The POS goal explicitly includes splits and merges, which are needed for accurate collection and table turn handling.",
+   "depends_on": [
+    "E2-S3"
+   ],
+   "files": [
+    "src/modules/billing.ts",
+    "tests/e2-s4-splits-merges.test.mjs"
+   ],
+   "steps": [
+    "Add split operations to billing module.",
+    "Add merge operation for bills/tables.",
+    "Reuse split and merge logic from Raktim94/nodedr-restaurant-pos or satisfecho/pos only where it is licensing-compatible and not already fully built."
+   ],
+   "acceptance": [
+    "Cashier can split a bill by items.",
+    "Cashier can split a bill into equal shares.",
+    "Cashier can merge two bills/tables into one bill."
+   ],
+   "test_cases": [
+    "Input: bill with items [A=100, B=50]. Split by items into two bills. Expected: correct amounts.",
+    "Input: bill total 300 split equally into two shares of 150. Expected: two bills created correctly."
+   ],
+   "check_cmd": "node --test tests/e2-s4-splits-merges.test.mjs",
+   "references": [
+    "https://github.com/Raktim94/nodedr-restaurant-pos",
+    "https://github.com/satisfecho/pos"
+   ],
+   "undo": "Remove split and merge operations and revert tests.",
+   "size": "M",
+   "flags": [
+    "Story lacks acceptance criteria for merge behavior: how bills are merged, what happens to table states, payments, or splits already applied.",
+    "Split by items test uses ambiguous item IDs and amounts; expected split bill numbering or identifiers are not defined.",
+    "Equal-share split test does not specify rounding rules, especially for amounts that are not evenly divisible."
+   ]
+  },
+  {
+   "id": "E2-S5",
+   "epic": "E2",
+   "title": "Discounts and complimentary items with manager approval",
+   "user_story": "As a cashier, I want to apply discounts and complimentary items only with manager approval, so that discounts are controlled and auditable.",
+   "inputs": [
+    "Manager PIN and approval policy for discounts, complimentary items, refunds, voids, and manager approvals."
+   ],
+   "what": "Build discount and complimentary item application workflow that requires manager PIN approval before final application, reusing refund/security concepts from the first example project where applicable.",
+   "why": "The POS goal includes discounts and complimentary items needing manager PIN, and refunds/voids are part of approval workflow context.",
+   "depends_on": [
+    "E2-S4"
+   ],
+   "files": [
+    "src/modules/managerApproval.ts",
+    "tests/e2-s5-manager-approval.test.mjs"
+   ],
+   "steps": [
+    "Create manager approval request model for discount and complimentary item actions.",
+    "Add cashier UI/API gate that blocks discount or complimentary item use until valid manager PIN approval is recorded.",
+    "Reuse audit log, JWT, role, rate-limit concepts from examples/oat-and-ember-bakes where applicable."
+   ],
+   "acceptance": [
+    "Cashier cannot apply discount without manager approval.",
+    "Cashier cannot mark complimentary item without manager approval.",
+    "Manager approval is recorded for audit."
+   ],
+   "test_cases": [
+    "Input: cashier applies 10% discount without PIN. Expected: blocked.",
+    "Input: manager approves discount via valid PIN. Expected: discount applied and approval logged."
+   ],
+   "check_cmd": "node --test tests/e2-s5-manager-approval.test.mjs",
+   "references": [
+    "https://github.com/Abdullah7498/DineFlow"
+   ],
+   "undo": "Remove manager approval gate and revert tests.",
+   "size": "M",
+   "flags": [
+    "Manager approval workflow is described at a high level but lacks approval expiry, PIN retry policy, or audit event schema.",
+    "Acceptance criteria are testable but the story does not clarify how complimentary item approval differs from discount approval at the data model level.",
+    "Check command may not prove audit logging without a concrete test assertion for the audit record."
+   ]
+  },
+  {
+   "id": "E2-S6",
+   "epic": "E2",
+   "title": "GST invoice generation and numbering",
+   "user_story": "As a cashier, I want to generate a GST invoice with HSN/SAC and CGST/SGST split, so that customer and owner records are compliant and correct.",
+   "inputs": [
+    "Real GSTIN and restaurant legal name, if available; otherwise placeholders until owner supplies them."
+   ],
+   "what": "Build GST invoice generation for restaurant service with HSN/SAC, CGST/SGST split, and financial-year invoice numbering, using existing prior art invoice logic where possible.",
+   "why": "Billing goal includes GST invoice with HSN/SAC, CGST/SGST split and financial-year invoice numbering.",
+   "depends_on": [
+    "E2-S5"
+   ],
+   "files": [
+    "src/modules/gstInvoice.ts",
+    "tests/e2-s2-gst-invoice.test.mjs"
+   ],
+   "steps": [
+    "Create GST invoice generation module using restaurant service GST rate of 5% from spec.",
+    "Add HSN/SAC placeholder or owner-provided values without inventing real numbers.",
+    "Add CGST/SGST split and financial-year invoice numbering logic.",
+    "Reuse invoice generation concepts from Raktim94/nodedr-restaurant-pos if present."
+   ],
+   "acceptance": [
+    "Invoice includes restaurant details, line items, GST rate, HSN/SAC, CGST/SGST split, and invoice number.",
+    "Invoice number follows financial-year sequence."
+   ],
+   "test_cases": [
+    "Input: two items taxable. Expected: CGST and SGST calculated correctly at restaurant service rate.",
+    "nput: first invoice. Expected: invoice number generated for current financial year."
+   ],
+   "check_cmd": "node --test tests/e2-s6-gst-invoice.test.mjs",
+   "references": [
+    "https://github.com/Raktim94/nodedr-restaurant-pos"
+   ],
+   "undo": "Remove GST invoice module and revert tests.",
+   "size": "M",
+   "flags": [
+    "Acceptance criteria combine invoice content, GST calculation, and financial-year numbering into one story, making it too broad for one day.",
+    "HSN/SAC placeholder handling is mentioned but no rule for when placeholders are allowed versus real values required.",
+    "Test case has a typo ('nput') and does not specify whether invoice numbering starts at one or uses prior outstanding invoices.",
+    "CGST/SGST split calculation may be ambiguous for restaurant service GST rate unless place-of-supply or taxable/non-taxable rules are defined."
+   ]
+  },
+  {
+   "id": "E2-S7",
+   "epic": "E2",
+   "title": "POS payments with UPI QR, cash, card, and mixed in test mode",
+   "user_story": "As a cashier, I want to accept UPI QR, cash, card, and mixed payments in test mode, so that real money handling is avoided during build and testing.",
+   "inputs": [
+    "Test UPI ID or merchant account for test mode, payment gateway test credentials, and whether card payments use recorded/manual card terminal mode."
+   ],
+   "what": "Build cashier POS payment capture for UPI QR, cash, card, and mixed payments using test mode, reusing UPI/payment modules from examples/oat-and-ember-bakes where applicable.",
+   "why": "The POS goal includes payments, and the spec requires test mode for every payment with no real keys in repository.",
+   "depends_on": [
+    "E2-S6"
+   ],
+   "files": [
+    "src/modules/payments.ts",
+    "src/modules/upi.ts",
+    "src/modules/statement.ts",
+    "tests/e2-s7-pos-payments.test.mjs"
+   ],
+   "steps": [
+    "Reuse UPI QR, status check, payment-screenshot UTR check, and test-mode payment modules from examples/oat-and-ember-bakes.",
+    "Add cashier POS payment recording for cash, card, UPI QR, and mixed payments in test mode.",
+    "Ensure no real payment keys are committed and keys come from environment variables."
+   ],
+   "acceptance": [
+    "Cashier can record cash payment.",
+    "Cashier can record card payment in test mode.",
+    "Cashier can generate UPI QR for restaurant test account.",
+    "Cashier can record mixed payment split."
+   ],
+   "test_cases": [
+    "Input: bill total 100, cash tendered 100. Expected: payment recorded as cash and bill paid.",
+    "Input: bill total 100, UPI QR generated. Expected: UPI status check flow runs in test mode."
+   ],
+   "check_cmd": "node --test tests/e2-s7-pos-payments.test.mjs",
+   "references": [
+    "https://github.com/Raktim94/nodedr-restaurant-pos"
+   ],
+   "undo": "Remove payment recording changes and revert tests.",
+   "size": "M",
+   "flags": [
+    "Story mixes payment capture, UPI QR generation, status checking, and mixed payments, which is likely more than one day of work.",
+    "Acceptance criteria are not testable end-to-end without defining test-mode UPI provider, bank/UPI mock, and failure cases.",
+    "No explicit security requirement for test-mode payment keys and environment variable handling beyond 'no real payment keys committed.'"
+   ]
+  },
+  {
+   "id": "E2-S8",
+   "epic": "E2",
+   "title": "Owner dashboard day close and sales summary",
+   "user_story": "As a restaurant owner, I want to close the day with cash count and review sales summary, so that I can reconcile operations and payments.",
+   "inputs": [
+    "Cash count at closing, bank statement details for UPI reconciliation, and whether owner wants cash/UPI/card sales summary."
+   ],
+   "what": "Build owner dashboard day close workflow with cash count, UPI matched against bank statement, and basic sales summary from POS bills.",
+   "why": "The owner dashboard and cashier POS goal includes day close, and billing correctness depends on reconciliation.",
+   "depends_on": [
+    "E2-S7"
+   ],
+   "files": [],
+   "steps": [],
+   "acceptance": [
+    "Build owner dashboard day close workflow with cash count, UPI matched against bank statement, and basic sales summary from POS bills. is done and shown working"
+   ],
+   "test_cases": [],
+   "check_cmd": "",
+   "references": [],
+   "undo": "",
+   "size": "M",
+   "flags": [
+    "has fewer than 2 concrete steps",
+    "has 0 test case(s); give at least 2 specific inputs with expected results",
+    "Missing acceptance criteria, test plan, and check command entirely, so the story cannot be reviewed or done as written.",
+    "Missing steps prevent implementation and verification of day close workflow, cash count, UPI bank-statement matching, and sales summary.",
+    "No definition of what data the sales summary includes or how cash/UPI mismatches are surfaced."
+   ]
+  },
+  {
+   "id": "E2-G1",
+   "epic": "E2",
+   "title": "Owner live sales dashboard screen",
+   "user_story": "As a restaurant owner, I want a live sales dashboard screen, so that I can monitor sales, tables, kitchen load, wait time, stock alerts, staff, menu, prices, reports, day close, settings, and accounts and roles in one owner view.",
+   "inputs": [
+    "Owner session authentication",
+    "Live sales events from POS and kitchen",
+    "Table state and KOT events",
+    "Payment and invoice summaries",
+    "Stock and staff data"
+   ],
+   "what": "Build the desktop owner dashboard screen with live sales summary, table status, kitchen load per cook, wait-time accuracy, stock alerts, staff status, menu and price changes, reports, day close, settings, accounts, and roles.",
+   "why": "The owner needs a single operational screen before day close and reporting.",
+   "depends_on": [
+    "E1-S5",
+    "E2-S1",
+    "E2-S8"
+   ],
+   "files": [
+    "src/apps/owner/LiveSalesDashboard.tsx",
+    "src/server/routes/owner-dashboard.ts",
+    "tests/E2-G1-owner-dashboard.test.mjs"
+   ],
+   "steps": [
+    "Render live sales totals from SSE events.",
+    "Render table and kitchen load summaries.",
+    "Render stock alerts and staff status.",
+    "Render menu price and report summaries.",
+    "Render day close and settings actions."
+   ],
+   "acceptance": [
+    "Owner dashboard shows live sales, table status, kitchen load, wait time, stock alerts, staff, menu, prices, reports, day close, settings, accounts, and roles.",
+    "Dashboard updates through live events.",
+    "Owner can navigate to day close and reports."
+   ],
+   "test_cases": [
+    "Live sales total updates from POS events.",
+    "Table status reflects dine-in and takeaway states.",
+    "Kitchen load per cook updates from KOT allotment.",
+    "Stock alert appears when recipe stock is low.",
+    "Owner can open day close and reports."
+   ],
+   "check_cmd": "node --test tests/E2-G1-owner-dashboard.test.mjs",
+   "references": [
+    "https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events_API"
+   ],
+   "undo": "Remove owner dashboard route and screen, and restore previous navigation state.",
+   "size": "L",
+   "flags": [
+    "is too big for one day (size L): split it"
+   ]
+  },
+  {
+   "id": "E2-G2",
+   "epic": "E2",
+   "title": "Cashier shift close and refund approval flow",
+   "user_story": "As a cashier, I want to request refunds and close my shift after reconciling bills, so that cash and UPI discrepancies are handled through the correct approval path.",
+   "inputs": [
+    "Cashier shift ID",
+    "POS bill IDs closed during shift",
+    "Payment settlement statuses",
+    "Refund request reason"
+   ],
+   "what": "Build the cashier shift-close screen with refund request submission, approval state, and shift reconciliation summary.",
+   "why": "The owner dashboard day close and sales summary story does not fully cover cashier shift close and refund approval before the day ends.",
+   "depends_on": [
+    "E2-S7",
+    "E2-S8"
+   ],
+   "files": [
+    "src/apps/cashier/shift-close.ts",
+    "src/services/refundApproval.ts",
+    "tests/E2-G2-shift-close-refund.test.mjs"
+   ],
+   "steps": [
+    "Create refund request record with bill, amount, reason, and requester.",
+    "Require manager approval before refund processing.",
+    "Show shift cash, UPI, card, and split payment reconciliation totals.",
+    "Close cashier shift only after approved refund handling or manual reconciliation note."
+   ],
+   "acceptance": [
+    "Cashier sees shift close screen with refund request action.",
+    "Manager sees approval queue and approves or rejects refund request.",
+    "Shift close shows reconciled totals and cannot close with unresolved refund requests."
+   ],
+   "test_cases": [
+    "Cashier can submit refund request for delivered bill.",
+    "Manager approves refund and cashier sees updated shift total.",
+    "Shift close blocked when unresolved refund request exists."
+   ],
+   "check_cmd": "node --test tests/E2-G2-shift-close-refund.test.mjs",
+   "references": [
+    "https://en.wikipedia.org/wiki/Refund"
+   ],
+   "undo": "Remove shift-close and refund approval modules and restore prior bill/payment behavior.",
+   "size": "M"
+  },
+  {
+   "id": "E2-G3",
+   "epic": "E2",
+   "title": "Takeaway counter bill and payment capture",
+   "user_story": "As a cashier, I want to capture takeaway counter bills and payments, so that off-premise orders are billed correctly.",
+   "inputs": [
+    "Takeaway order items",
+    "Customer type",
+    "Payment method"
+   ],
+   "what": "Build takeaway counter billing screen with bill creation, payment capture, and GST invoice output.",
+   "why": "The uncovered takeaway counter requirement is only partially covered by existing takeaway delivery bill story and needs standalone counter bill flow.",
+   "depends_on": [
+    "E2-S2",
+    "E2-S6",
+    "E2-S7"
+   ],
+   "files": [
+    "src/apps/cashier/takeaway-counter.ts",
+    "src/services/takeawayBill.ts",
+    "tests/E2-G3-takeaway-counter.test.mjs"
+   ],
+   "steps": [
+    "Create takeaway counter bill.",
+    "Capture payment and generate invoice.",
+    "Link delivery or pickup status if applicable."
+   ],
+   "acceptance": [
+    "Cashier can create takeaway counter bill.",
+    "Payment and GST invoice are generated."
+   ],
+   "test_cases": [
+    "Takeaway counter bill created and invoice generated."
+   ],
+   "check_cmd": "node --test tests/E2-G3-takeaway-counter.test.mjs",
+   "references": [
+    "https://en.wikipedia.org/wiki/Takeout"
+   ],
+   "undo": "Delete temporary takeaway counter bill and restore order state.",
+   "size": "S"
+  },
+  {
+   "id": "E2-G4",
+   "epic": "E2",
+   "title": "Manager approval void and discount audit log",
+   "user_story": "As a manager, I want approved voids and discounts to write audit logs, so that billing changes are traceable.",
+   "inputs": [
+    "Manager ID",
+    "Discount or void request",
+    "Approver ID",
+    "Timestamp"
+   ],
+   "what": "Build audit log service and manager approval screen for voids and discounts with immutable approval records.",
+   "why": "Discount manager approval exists, but void approval and audit logging are not covered by a standalone story.",
+   "depends_on": [
+    "E2-S5"
+   ],
+   "files": [
+    "src/services/approvalAudit.ts",
+    "src/apps/manager/approvals.ts",
+    "tests/E2-G4-void-discount-audit.test.mjs"
+   ],
+   "steps": [
+    "Record discount approval.",
+    "Record void approval when applicable.",
+    "Store approver, timestamp, and amount.",
+    "Expose audit query for manager review."
+   ],
+   "acceptance": [
+    "Discount approval writes audit record.",
+    "Void approval writes audit record when void flow exists."
+   ],
+   "test_cases": [
+    "Manager approval audit records discount and void approvals."
+   ],
+   "check_cmd": "node --test tests/E2-G4-void-discount-audit.test.mjs",
+   "references": [
+    "https://en.wikipedia.org/wiki/Audit"
+   ],
+   "undo": "Delete audit approval records and restore prior approval state.",
+   "size": "M",
+   "flags": [
+    "has 1 test case(s); give at least 2 specific inputs with expected results"
+   ]
+  },
+  {
+   "id": "E2-G5",
+   "epic": "E2",
+   "title": "Table order timing togetherness workflow",
+   "user_story": "As an operator, I want table items to be timed to finish together with starters fired first and mains held for togetherness, so that the dining experience stays coordinated.",
+   "inputs": [
+    "Table order items and course timing inputs",
+    "Kitchen prep and hold instructions"
+   ],
+   "what": "Build table order timing rules that fire starters first, hold mains for final firing, and adjust KOT timing so all items finish together within a set window.",
+   "why": "The billing and POS epic needs coordinated table timing to support family dining operations and KOT accuracy.",
+   "depends_on": [
+    "E2-S1",
+    "E2-S3"
+   ],
+   "files": [
+    "src/modules/table-timing/index.ts",
+    "src/modules/table-timing/schedule.ts",
+    "src/modules/table-timing/kot.ts",
+    "tests/E2-G5-table-timing.test.ts"
+   ],
+   "steps": [
+    "Define course sequencing rules for starters and mains.",
+    "Add hold and final-fire timing logic.",
+    "Attach timing plan to table KOT.",
+    "Expose timing summary to kitchen allotment."
+   ],
+   "acceptance": [
+    "Starter is fired before mains.",
+    "Mains are held until togetherness window.",
+    "KOT reflects coordinated firing times.",
+    "Timing recalculates when order changes."
+   ],
+   "test_cases": [
+    "Starter fires before main.",
+    "Mains held for togetherness.",
+    "KOT uses coordinated times."
+   ],
+   "check_cmd": "npx tsx --test tests/E2-G5-table-timing.test.ts",
+   "references": [
+    "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/HTTP_Server"
+   ],
+   "undo": "Disable table timing rules and remove timing events from KOT flow.",
+   "size": "M"
+  },
+  {
+   "id": "E3-S1",
+   "epic": "E3",
+   "title": "Define kitchen stations and cook skills",
+   "user_story": "As a restaurant owner, I want to define kitchen stations and cook skills, so that the kitchen can allot dishes correctly from the start.",
+   "inputs": [
+    "Kitchen station names such as tandoor, curry, Chinese wok, grill, dosa/tiffin, beverages and desserts",
+    "Cook names, station skills and skill levels, and shifts including lunch 11:00-16:00 and dinner 18:00-23:30",
+    "Partial or missing owner-supplied station, cook, skill or shift values, with expected behavior for omissions"
+   ],
+   "what": "Create the shared TypeScript kitchen domain types for stations, cooks, skills, shifts and prep times, plus JSON data structures under the configured data folder, without filling owner-supplied gaps with invented defaults.",
+   "why": "Kitchen allotment cannot be built safely until the owner has supplied the real station, cook, skill and shift setup that the demo placeholder data does not contain.",
+   "depends_on": [
+    "E2-S3"
+   ],
+   "files": [
+    "src/modules/kitchen.ts",
+    "data/kitchen.json",
+    "tests/kitchen.test.ts"
+   ],
+   "steps": [
+    "Create or update the kitchen station and cook skill types in the shared TypeScript module.",
+    "Add JSON data structures for stations, cooks, skills, shifts and prep times under the configured data folder.",
+    "Define explicit handling for missing or partial owner-supplied values, including no invented defaults and an owner-value validation error or pending state.",
+    "Run the TypeScript-capable test command for the new kitchen domain test.",
+    "Review the owner-supplied station, cook, skill and shift values against the shared types."
+   ],
+   "acceptance": [
+    "The shared kitchen domain exposes stations, cooks, skills, shifts and prep times without inventing owner values.",
+    "Missing or partial owner-supplied values are rejected or represented explicitly rather than silently defaulted.",
+    "JSON data files use the configured data folder and are written atomically with a defined write/failure behavior.",
+    "The TypeScript-capable test runner passes the kitchen domain test.",
+    "The owner-supplied station, cook, skill and shift values are reviewed against the shared types."
+   ],
+   "test_cases": [
+    "Given a complete owner-supplied station list and cook skill map, when the kitchen domain loads, then it returns the supplied stations and skills without defaults.",
+    "Given a partial owner-supplied station list, when the kitchen domain loads, then it does not invent missing station names and reports the missing values."
+   ],
+   "check_cmd": "npx tsx --test tests/kitchen.test.ts",
+   "references": [
+    "https://github.com/Raktim94/nodedr-restaurant-pos",
+    "https://github.com/satisfecho/pos",
+    "https://github.com/avocadopelvis/restaurant-web-app"
+   ],
+   "undo": "Remove or revert the new kitchen domain types, JSON data entries and test file added for this story.",
+   "size": "M"
+  },
+  {
+   "id": "E3-S2",
+   "epic": "E3",
+   "title": "Add cook queue and shift load tracking",
+   "user_story": "As a head chef, I want each cook to have a live queue and shift load, so that I can see who is cooking what and when.",
+   "inputs": [
+    "Cook names, station skills, shifts and any existing queue state needed for the first build",
+    "Cook queue state shape and load calculation inputs"
+   ],
+   "what": "Implement the cook queue state model and methods to add or remove dishes from a cook queue, with a defined queue shape and load calculation from assigned dishes and active cooking state.",
+   "why": "The head chef needs a truthful view of kitchen load before dishes can be allotted automatically.",
+   "depends_on": [
+    "E3-S1"
+   ],
+   "files": [
+    "src/modules/kitchen.ts",
+    "src/modules/kitchenQueue.ts",
+    "tests/kitchenQueue.test.ts"
+   ],
+   "steps": [
+    "Create the cook queue state model and methods to add or remove dishes from a cook queue.",
+    "Define the queue load value as a count, time estimate or weighted value according to the spec before calculating it.",
+    "Calculate each cook queue load from assigned dishes and active cooking state, including how started dishes affect load.",
+    "Run the TypeScript-capable test command for the queue test.",
+    "Verify queue calculations do not move dishes already started."
+   ],
+   "acceptance": [
+    "Each cook has a queue with assigned dishes and a load value.",
+    "The queue state shape and load calculation formula are defined.",
+    "Queue load reflects current assignments without reassigning started dishes.",
+    "The head chef queue view can be derived from the shared state."
+   ],
+   "test_cases": [
+    "Given two cooks with different station skills, when a dish is allotted, then it is assigned to the cook with the earliest feasible finish time.",
+    "Given a started dish, when queue load is calculated, then the started dish is not reassigned or double-counted incorrectly."
+   ],
+   "check_cmd": "npx tsx --test tests/kitchenQueue.test.ts",
+   "references": [
+    "https://github.com/Raktim94/nodedr-restaurant-pos",
+    "https://github.com/satisfecho/pos"
+   ],
+   "undo": "Remove the queue implementation and revert related kitchen state changes.",
+   "size": "M"
+  },
+  {
+   "id": "E3-S3",
+   "epic": "E3",
+   "title": "Generate automatic dish allotment from KOT",
+   "user_story": "As a head chef, I want each KOT dish to be allotted to the earliest feasible cook, so that kitchen work is assigned without manual overload.",
+   "inputs": [
+    "Kitchen stations, cook skills and shifts, prep times, current cook queues, and the arriving KOT dishes",
+    "Batching rules, skill match, current queue, batching and shift fairness rules from the spec"
+   ],
+   "what": "Build the automatic allotment algorithm that maps each KOT dish to a station and cook using skill, queue, batching and fairness rules from the spec.",
+   "why": "The core kitchen workflow starts when a KOT arrives and dishes must be split and assigned automatically.",
+   "depends_on": [
+    "E3-S2",
+    "E2-S3"
+   ],
+   "files": [
+    "src/modules/kitchen/allotment.ts",
+    "src/modules/kitchen.ts",
+    "tests/kitchenAllotment.test.ts"
+   ],
+   "steps": [
+    "Create the allotment engine for station and cook selection.",
+    "Define and apply skill match, current queue, batching and shift fairness rules from the spec.",
+    "Attach generated allotments to the KOT state.",
+    "Run the TypeScript-capable test command for the allotment test."
+   ],
+   "acceptance": [
+    "Each KOT dish is allotted to a cook who can finish it earliest under the supplied rules.",
+    "Batching rules are applied where applicable.",
+    "The algorithm does not move a dish a cook has started."
+   ],
+   "test_cases": [
+    "Given a tandoor starter and two butter naans that can be batched, when a KOT arrives, then the starter and batched naans are allotted according to prep and queue rules.",
+    "Given a KOT with multiple dishes, when allotment runs, then each dish is assigned according to the defined batching and fairness rules."
+   ],
+   "check_cmd": "npx tsx --test tests/kitchenAllotment.test.ts",
+   "references": [
+    "https://github.com/Raktim94/nodedr-restaurant-pos",
+    "https://github.com/satisfecho/pos"
+   ],
+   "undo": "Remove the automatic allotment logic and revert KOT assignment changes.",
+   "size": "M"
+  },
+  {
+   "id": "E3-S4",
+   "epic": "E3",
+   "title": "Add head chef reassignment and station pause",
+   "user_story": "As a head chef, I want to drag a dish to another cook and pause a station, so that I can manage live kitchen exceptions.",
+   "inputs": [
+    "Head chef permissions, cook queue state, and the dish or ticket being reassigned or paused",
+    "Eligibility rules for reassignment and batching preservation"
+   ],
+   "what": "Implement head-chef-only reassignment of unstarted dishes and station pause controls in the kitchen workflow.",
+   "why": "The head chef must be able to override automatic allotment while respecting the rule that started dishes cannot move.",
+   "depends_on": [
+    "E3-S3"
+   ],
+   "files": [
+    "src/modules/kitchen/allotment.ts",
+    "src/modules/kitchen.ts",
+    "tests/kitchenReassignment.test.ts"
+   ],
+   "steps": [
+    "Add head-chef reassignment action for unstarted dishes using defined eligibility rules.",
+    "Add station pause state handling.",
+    "Run the TypeScript-capable test command for the reassignment test."
+   ],
+   "acceptance": [
+    "Head chef can reassign an unstarted dish to another eligible cook.",
+    "Eligibility for reassignment is defined and batching rules are preserved where applicable.",
+    "A cook cannot reassign a dish they have started.",
+    "Station pause can be represented in kitchen state."
+   ],
+   "test_cases": [
+    "Given a dish not started, when the head chef reassigns it, then the dish moves to the selected eligible cook and the previous queue updates.",
+    "Given a dish started by a cook, when reassignment is attempted, then the dish is not moved."
+   ],
+   "check_cmd": "npx tsx --test tests/kitchenReassignment.test.ts",
+   "references": [
+    "https://github.com/Raktim94/nodedr-restaurant-pos"
+   ],
+   "undo": "Remove reassignment and station pause actions and revert state changes.",
+   "size": "M"
+  },
+  {
+   "id": "E3-S5",
+   "epic": "E3",
+   "title": "Add cook start, done and prep timer workflow",
+   "user_story": "As a cook, I want to start and finish dishes from my queue with a prep timer, so that kitchen progress is recorded accurately.",
+   "inputs": [
+    "Cook identity, assigned dish, standard prep time, and current queue state",
+    "How standard prep time is supplied or overridden in test state"
+   ],
+   "what": "Implement cook-side start, done, bump and prep timer actions with start/done event recording.",
+   "why": "Every allotment and wait-time estimate depends on real start and done times being recorded by cooks.",
+   "depends_on": [
+    "E3-S3",
+    "E3-S4"
+   ],
+   "files": [
+    "src/modules/kitchen.ts",
+    "src/modules/kitchenWorkflow.ts",
+    "tests/kitchenWorkflow.test.ts"
+   ],
+   "steps": [
+    "Create cook workflow actions for start and done per dish.",
+    "Record timestamps and update queue state.",
+    "Add prep timer state using the dish standard prep time or the defined test override.",
+    "Run the TypeScript-capable test command for the workflow test."
+   ],
+   "acceptance": [
+    "Cook can start and mark done a dish in the assigned queue.",
+    "Start and done events are recorded.",
+    "Prep timer uses the supplied standard prep time or the defined test override."
+   ],
+   "test_cases": [
+    "Given a cook starts a dish, when the dish standard prep time is 12 minutes, then the cook can mark done after the recorded start plus prep time or use the defined test override in test state.",
+    "Given a cook marks a dish done, when the done event is recorded, then queue and progress state are updated."
+   ],
+   "check_cmd": "npx tsx --test tests/kitchenWorkflow.test.ts",
+   "references": [
+    "https://github.com/Raktim94/nodedr-restaurant-pos",
+    "https://github.com/satisfecho/pos"
+   ],
+   "undo": "Remove cook workflow actions and revert kitchen state changes.",
+   "size": "M"
+  },
+  {
+   "id": "E3-S6",
+   "epic": "E3",
+   "title": "Add break and shift-end queue handover",
+   "user_story": "As a head chef, I want the queue moved to other cooks on break or shift end, so that no dish is left unassigned.",
+   "inputs": [
+    "Cook shifts, break state, and current queue assignments",
+    "Eligibility and handover rules for remaining cooks and started dishes"
+   ],
+   "what": "Implement shift break and shift-end queue handover rules for kitchen allotments.",
+   "why": "The kitchen must keep working when a cook leaves or takes a break without losing or duplicating dish work.",
+   "depends_on": [
+    "E3-S3",
+    "E3-S5"
+   ],
+   "files": [
+    "src/modules/kitchen.ts",
+    "src/modules/kitchenShift.ts",
+    "tests/kitchenShift.test.ts"
+   ],
+   "steps": [
+    "Add break and shift-end state handling for cooks.",
+    "Move unstarted queue items to eligible remaining cooks according to defined rules.",
+    "Run the TypeScript-capable test command for the shift handover test."
+   ],
+   "acceptance": [
+    "When a cook goes on break or shift ends, unstarted dishes are moved to eligible cooks without moving started dishes."
+   ],
+   "test_cases": [
+    "Given a cook goes on break, when another eligible cook is available, then unstarted dishes are handed over to that cook.",
+    "Given no eligible cook is available, when a cook goes on break or shift ends, then the unstarted dishes remain unassigned or follow the defined fallback behavior."
+   ],
+   "check_cmd": "npx tsx --test tests/kitchenShift.test.ts",
+   "references": [
+    "https://github.com/Raktim94/nodedr-restaurant-pos"
+   ],
+   "undo": "Remove shift handover logic and revert queue state changes.",
+   "size": "M"
+  },
+  {
+   "id": "E3-S7",
+   "epic": "E3",
+   "title": "Add live kitchen wait-time estimate updates",
+   "user_story": "As a customer, I want to see a live ready-in range for my dishes, so that I know when to expect food.",
+   "inputs": [
+    "Recorded prep times, cook queues, start and done events, reassignment, break and shift handover state, and delivery route time if delivery"
+   ],
+   "what": "",
+   "why": "",
+   "depends_on": [],
+   "files": [],
+   "steps": [],
+   "acceptance": [
+    "Add live kitchen wait-time estimate updates is done and shown working"
+   ],
+   "test_cases": [],
+   "check_cmd": "",
+   "references": [],
+   "undo": "",
+   "size": "M",
+   "flags": [
+    "says nothing about what is built",
+    "has fewer than 2 concrete steps",
+    "has no acceptance criteria",
+    "has 0 test case(s); give at least 2 specific inputs with expected results"
+   ]
+  },
+  {
+   "id": "E3-G1",
+   "epic": "E3",
+   "title": "Multi-cuisine kitchen station configuration screen",
+   "user_story": "As a kitchen manager, I want to configure the multi-cuisine kitchen stations, so that orders can be allotted to the correct cooking stations.",
+   "inputs": [
+    "Kitchen station names",
+    "Cuisine types",
+    "Cook skills",
+    "Shift boundaries"
+   ],
+   "what": "Build the kitchen station configuration screen for tandoor, curry, Chinese wok, grill, dosa tiffin, beverages and desserts, including station status and cook assignment.",
+   "why": "The kitchen needs explicit multi-cuisine station setup before order allotment.",
+   "depends_on": [
+    "E3-S1",
+    "E3-S2"
+   ],
+   "files": [
+    "src/apps/kitchen/StationConfigScreen.tsx",
+    "src/server/kitchen/stations.ts",
+    "tests/E3-G1-stations.test.ts"
+   ],
+   "steps": [
+    "Render all six station groups.",
+    "Set station active or paused state.",
+    "Assign cooks by skill.",
+    "Persist station configuration."
+   ],
+   "acceptance": [
+    "Kitchen manager can configure tandoor, curry, Chinese wok, grill, dosa tiffin, beverages and desserts.",
+    "Station state changes propagate to kitchen queue.",
+    "Cook assignment uses cook skills."
+   ],
+   "test_cases": [
+    "All six station groups render.",
+    "Station pause blocks new allotment.",
+    "Cook assignment validates skill.",
+    "Station status persists."
+   ],
+   "check_cmd": "npx tsx --test tests/E3-G1-stations.test.ts",
+   "references": [
+    "https://traccar.org/docs/"
+   ],
+   "undo": "Restore default station configuration and clear overrides.",
+   "size": "M"
+  },
+  {
+   "id": "E3-G2",
+   "epic": "E3",
+   "title": "Add real staff skills and shift list",
+   "user_story": "As a kitchen manager, I want real staff with skills and shifts, so that cook assignments and queue load reflect actual team availability.",
+   "inputs": [
+    "Staff names",
+    "Cook skills",
+    "Shift schedules"
+   ],
+   "what": "Build staff skill and shift configuration screens for kitchen cooks.",
+   "why": "Kitchen allotment and shift load tracking require real staff capability and availability data.",
+   "depends_on": [
+    "E3-S1",
+    "E3-S2"
+   ],
+   "files": [
+    "apps/console/src/staff/skills-shifts.ts",
+    "packages/domain/src/staff.ts"
+   ],
+   "steps": [
+    "Add staff skill and shift input flow"
+   ],
+   "acceptance": [
+    "Build staff skill and shift configuration screens for kitchen cooks. is done and shown working"
+   ],
+   "test_cases": [],
+   "check_cmd": "",
+   "references": [],
+   "undo": "",
+   "size": "M",
+   "flags": [
+    "has fewer than 2 concrete steps",
+    "has no acceptance criteria",
+    "has 0 test case(s); give at least 2 specific inputs with expected results",
+    "writes code but has no check command (a test or build that exits 0 when done)"
+   ]
+  },
+  {
+   "id": "E3-G3",
+   "epic": "E3",
+   "title": "Cook per-cook kitchen display queue",
+   "user_story": "As a cook, I want to see only my assigned queue in order, so that I can manage my prep without seeing other cooks.",
+   "inputs": [
+    "Cook ID",
+    "Station assignments",
+    "Queue allotment state"
+   ],
+   "what": "Build cook mobile kitchen display filtered to only cook's assigned orders and queue position.",
+   "why": "The cook app requirement specifies per-cook queue, but existing queue story may not fully isolate each cook's display.",
+   "depends_on": [
+    "E3-S2",
+    "E3-S3"
+   ],
+   "files": [
+    "src/apps/kitchen/cook-queue.ts",
+    "src/services/kitchenQueueFilter.ts",
+    "tests/E3-G4-cook-queue-display.test.mjs"
+   ],
+   "steps": [
+    "Filter queue by cook ID.",
+    "Show queue order and status actions.",
+    "Update queue state after status change."
+   ],
+   "acceptance": [
+    "Cook sees only own queue orders.",
+    "Queue order and status actions are correct."
+   ],
+   "test_cases": [
+    "Cook queue display filters other cooks correctly."
+   ],
+   "check_cmd": "npx tsx --test tests/E3-G4-cook-queue-display.test.ts",
+   "references": [
+    "https://en.wikipedia.org/wiki/Kitchen_synchronizer"
+   ],
+   "undo": "Reset cook queue display state to unfiltered queue.",
+   "size": "S"
+  },
+  {
+   "id": "E3-G4",
+   "epic": "E3",
+   "title": "Kitchen prep timer and bump reassignment alert",
+   "user_story": "As a cook, I want a prep timer and bump alert when a dish is reassigned, so that I can manage handoffs correctly.",
+   "inputs": [
+    "Assigned dish",
+    "Prep start time",
+    "Reassignment event"
+   ],
+   "what": "Build kitchen prep timer and reassignment bump notification workflow.",
+   "why": "The cook workflow covers start/done and prep timer, but reassignment bump alert is not fully covered as a standalone story.",
+   "depends_on": [
+    "E3-S4",
+    "E3-S5"
+   ],
+   "files": [
+    "src/services/kitchenBump.ts",
+    "src/apps/kitchen/bump-alert.ts",
+    "tests/E3-G5-kitchen-bump.test.mjs"
+   ],
+   "steps": [
+    "Start prep timer for assigned dish.",
+    "Detect reassignment event.",
+    "Trigger bump alert to previous cook.",
+    "Update reassigned cook queue."
+   ],
+   "acceptance": [
+    "Prep timer starts and tracks elapsed time.",
+    "Bump alert fires on reassignment."
+   ],
+   "test_cases": [
+    "Reassignment triggers bump alert to previous cook."
+   ],
+   "check_cmd": "npx tsx --test tests/E3-G5-kitchen-bump.test.ts",
+   "references": [
+    "https://en.wikipedia.org/wiki/Kitchen_synchronizer"
+   ],
+   "undo": "Clear bump alert and reset prep timer state.",
+   "size": "M",
+   "flags": [
+    "has 1 test case(s); give at least 2 specific inputs with expected results"
+   ]
+  },
+  {
+   "id": "E3-G5",
+   "epic": "E3",
+   "title": "Cook queue simulation and recalculation service",
+   "user_story": "As a kitchen operator, I want the system to simulate every cook's queue to derive dish start and ready times, recalculating whenever queue changes, so that wait times stay accurate.",
+   "inputs": [
+    "Cook skills, shifts, station load, queue items, prep times"
+   ],
+   "what": "Build a kitchen queue simulation service that runs over all active cooks, computes start and ready times, and recalculates on queue mutations.",
+   "why": "The kitchen operations epic needs deterministic queue-based timing for live kitchen workflow and wait estimates.",
+   "depends_on": [
+    "E3-S2",
+    "E3-S3",
+    "E3-S5"
+   ],
+   "files": [
+    "src/modules/kitchen-queue-sim/index.ts",
+    "src/modules/kitchen-queue-sim/simulate.ts",
+    "src/modules/kitchen-queue-sim/recalculate.ts",
+    "tests/E3-G5-queue-sim.test.ts"
+   ],
+   "steps": [
+    "Model cook queue and capacity.",
+    "Simulate dish start and ready times.",
+    "Recalculate on queue changes.",
+    "Publish updated estimates via SSE."
+   ],
+   "acceptance": [
+    "Simulation produces start and ready times.",
+    "Recalculation occurs on queue changes.",
+    "All cooks' queues are considered."
+   ],
+   "test_cases": [
+    "Queue simulation yields expected times.",
+    "Queue change triggers recalculation."
+   ],
+   "check_cmd": "npx tsx --test tests/E3-G5-queue-sim.test.ts",
+   "references": [
+    "https://developer.mozilla.org/en-US/docs/Web/API/EventSource"
+   ],
+   "undo": "Disable simulation endpoint and restore static queue timing.",
+   "size": "L",
+   "flags": [
+    "is too big for one day (size L): split it"
+   ]
+  },
+  {
+   "id": "E4-S1",
+   "epic": "E4",
+   "title": "Define menu items and station mapping",
+   "user_story": "As a restaurant owner, I want to define menu items with their kitchen station mapping, so that orders can be cooked correctly from the first ticket.",
+   "inputs": [
+    "Real menu item names and descriptions",
+    "Menu item prices in INR",
+    "Kitchen station names for each menu item",
+    "Whether each menu item is available for dine-in, takeaway, delivery, or online ordering"
+   ],
+   "what": "Build the first menu item and station mapping foundation for the shared domain, including menu item records, station mapping, and basic availability metadata for the required order types: dine-in, takeaway, delivery, and online ordering.",
+   "why": "The menu and station mapping are required before recipes, stock, KOT allotment, and live wait time can be built accurately.",
+   "depends_on": [
+    "E3-S1"
+   ],
+   "files": [
+    "src/modules/menu.ts",
+    "src/modules/stations.ts",
+    "data/menu.json",
+    "data/stations.json"
+   ],
+   "steps": [
+    "Reuse the kitchen station definitions from E3-S1 in the shared domain.",
+    "Create menu item schema with name, description, price, station mapping, and availability fields for dine-in, takeaway, delivery, and online ordering.",
+    "Add station mapping lookup for a menu item.",
+    "Add basic menu item persistence helpers using JSON data files.",
+    "Add or update tests/menu-station.test.ts using the Node built-in test runner and run it with node --test tests/menu-station.test.ts."
+   ],
+   "acceptance": [
+    "A menu item can be created with a name, price, and kitchen station.",
+    "The station mapping returns the correct station for the menu item.",
+    "Menu availability can be represented for the required order types: dine-in, takeaway, delivery, and online ordering, using explicit booleans or an equivalent enum.",
+    "Existing kitchen station definitions from E3-S1 remain intact."
+   ],
+   "test_cases": [
+    "Create a menu item named Test Curry with station curry and price 350; expect station lookup returns curry.",
+    "Create a menu item with availability dine-in and takeaway true, delivery and online ordering false; expect the availability fields are explicit and correct.",
+    "Create a menu item mapped to an unknown station; expect an error."
+   ],
+   "check_cmd": "node --test tests/menu-station.test.ts",
+   "references": [
+    "https://github.com/Raktim94/nodedr-restaurant-pos",
+    "https://github.com/satisfecho/pos"
+   ],
+   "undo": "Remove the new menu and station mapping modules, data files, and tests added for this story.",
+   "size": "S"
+  },
+  {
+   "id": "E4-S2",
+   "epic": "E4",
+   "title": "Add menu variants and add-ons",
+   "user_story": "As a restaurant owner, I want to define menu item variants and add-ons, so that customers and cashiers can order the same dish in the required choices.",
+   "inputs": [
+    "Real menu item names for items that need variants or add-ons",
+    "Variant choices and prices, such as half and full",
+    "Add-on names, prices, and whether they are optional",
+    "Which menu items support variants or add-ons"
+   ],
+   "what": "Build menu item variant and add-on support in the shared menu domain.",
+   "why": "Multi-cuisine family restaurant menu needs half/full options and add-ons before recipes and ordering can be completed.",
+   "depends_on": [
+    "E4-S1"
+   ],
+   "files": [
+    "src/modules/menu.ts",
+    "src/modules/menu-variants.ts",
+    "src/modules/addons.ts",
+    "data/menu.json"
+   ],
+   "steps": [
+    "Extend menu item records with optional variants and add-ons.",
+    "Create variant lookup by menu item and variant name.",
+    "Create add-on lookup by menu item and add-on name.",
+    "Add tests for variant pricing and optional add-on behavior.",
+    "Run the Node built-in test runner for menu variant and add-on tests."
+   ],
+   "acceptance": [
+    "A menu item can have variants such as half and full with separate prices.",
+    "A variant lookup returns the correct price for the selected variant.",
+    "An add-on can be attached to a menu item with an optional price.",
+    "Variant and add-on data do not break existing menu station mapping."
+   ],
+   "test_cases": [
+    "Create item with half price 175 and full price 350; expect half lookup returns 175 and full returns 350.",
+    "Create item with optional extra cheese add-on price 50; expect add-on can be selected and priced.",
+    "Create item with no variants; expect variant list is empty."
+   ],
+   "check_cmd": "node --test tests/menu-variants-addons.test.ts",
+   "references": [
+    "https://github.com/Raktim94/nodedr-restaurant-pos",
+    "https://github.com/satisfecho/pos"
+   ],
+   "undo": "Remove variant and add-on fields, modules, data, and tests added for this story.",
+   "size": "S",
+   "flags": [
+    "Variant and add-on behavior may be split awkwardly: pricing, lookup, optional behavior, and regression against station mapping are mixed into one story.",
+    "acceptance criteria do not specify how optional add-ons affect totals or whether multiple add-ons can be selected.",
+    "test for no variants expects empty list, but no concrete expected representation is defined.",
+    "check command depends on tests/menu-variants-addons.test.ts, which is not described in enough detail to be a real verification command."
+   ]
+  },
+  {
+   "id": "E4-S3",
+   "epic": "E4",
+   "title": "Add recipes and stock deduction",
+   "user_story": "As a restaurant owner, I want to define recipes with ingredient quantities, so that every sale deducts the correct stock.",
+   "inputs": [
+    "Real recipe ingredient names and quantities for each menu item",
+    "Raw stock item names and units",
+    "Opening stock quantities",
+    "Low-stock thresholds"
+   ],
+   "what": "Build recipe and stock deduction foundation using menu items and recipes.",
+   "why": "Recipes are needed so billing, kitchen allotments, and stock updates stay consistent.",
+   "depends_on": [
+    "E4-S2"
+   ],
+   "files": [
+    "src/modules/recipes.ts",
+    "src/modules/stock.ts",
+    "data/recipes.json",
+    "data/stock.json"
+   ],
+   "steps": [
+    "Create recipe records linked to menu items with ingredient quantities.",
+    "Create stock records for raw ingredients.",
+    "Add function to deduct stock when a recipe is sold.",
+    "Add low-stock threshold checks.",
+    "Run the Node built-in test runner for recipe and stock tests."
+   ],
+   "acceptance": [
+    "A recipe can be created for a menu item with ingredient quantities.",
+    "Selling a menu item deducts the listed ingredients from stock.",
+    "Low-stock alerts can be evaluated from stock thresholds.",
+    "Stock deduction does not create negative stock for the tested case."
+   ],
+   "test_cases": [
+    "Create recipe for item with 2 rice and 1 chicken; deduct one sale; expect rice stock decreases by 2 and chicken by 1.",
+    "Set chicken stock to 0 with low-stock threshold 5; expect low-stock alert is true."
+   ],
+   "check_cmd": "node --test tests/recipes-stock.test.ts",
+   "references": [
+    "https://github.com/Raktim94/nodedr-restaurant-pos",
+    "https://github.com/satisfecho/pos"
+   ],
+   "undo": "Remove recipe and stock modules, data files, and tests added for this story.",
+   "size": "M",
+   "flags": [
+    "Stock deduction story lacks transaction or negative-stock boundary detail beyond the tested case.",
+    "low-stock threshold check may be underspecified: what constitutes an alert, when evaluated, and how state is stored.",
+    "recipe ingredient quantities may need units or rounding rules not covered by acceptance criteria.",
+    "check command tests/recipes-stock.test.ts may prove deduction but not persistence or integration behavior."
+   ]
+  },
+  {
+   "id": "E4-S4",
+   "epic": "E4",
+   "title": "Add live wait time estimator",
+   "user_story": "As a customer, I want to see a live wait time range for my order, so that I know when my food will be ready.",
+   "inputs": [
+    "Real standard prep times for menu items and stations",
+    "Cook skill levels and shifts",
+    "Current queue lengths per cook",
+    "Whether batching is allowed for similar dishes"
+   ],
+   "what": "Build the live wait time estimation foundation using prep times, cook queues, and route time for delivery.",
+   "why": "The live wait time is a core new capability of DineFlow and depends on menu prep data and kitchen queues.",
+   "depends_on": [
+    "E4-S3",
+    "E3-S2",
+    "E3-S3",
+    "E3-S7"
+   ],
+   "files": [
+    "src/modules/wait-time.ts",
+    "src/modules/queue.ts",
+    "src/modules/routes.ts",
+    "data/wait-time.json"
+   ],
+   "steps": [
+    "Reuse cook queue and shift data from earlier kitchen stories.",
+    "Add wait-time estimate calculation from prep time, queue, and cook availability.",
+    "Add delivery route time integration point from the routing module.",
+    "Add tests for ready-in-range output.",
+    "Run the Node built-in test runner for wait-time tests."
+   ],
+   "acceptance": [
+    "An order wait estimate returns a range rather than a single exact minute.",
+    "Delivery estimates include route time from the routing module.",
+    "Estimates recalculate when queue or prep data changes.",
+    "The estimator uses standard prep time until real start/done data exists."
+   ],
+   "test_cases": [
+    "Estimate a single cook queue with prep time 10 and one pending dish; expect ready-in range.",
+    "Add delivery route time 8; expect delivery estimate includes route time.",
+    "Change prep time to 20; expect estimate range updates."
+   ],
+   "check_cmd": "node --test tests/wait-time.test.ts",
+   "references": [
+    "https://github.com/Raktim94/nodedr-restaurant-pos",
+    "https://github.com/satisfecho/pos",
+    "https://github.com/avocadopelvis/restaurant-web-app"
+   ],
+   "undo": "Remove wait-time module, queue integration, route integration, and tests added for this story.",
+   "size": "M",
+   "flags": [
+    "Wait-time estimator depends on reused cook queue and shift data from earlier stories, making it less independent than the goal suggests.",
+    "acceptance requires a range rather than exact minute, but calculation method and bounds are not defined, so testers cannot verify correctness.",
+    "delivery route time integration point is vague: how routing module is consumed and error handling if unavailable are unspecified.",
+    "estimator uses standard prep time until real data exists, but no fallback value or configuration is provided.",
+    "check command includes multiple prerequisite stories, weakening its ability to prove this story alone."
+   ]
+  },
+  {
+   "id": "E4-S5",
+   "epic": "E4",
+   "title": "Add operational reporting inputs",
+   "user_story": "As a restaurant owner, I want to configure operational reporting inputs, so that the dashboard can show menu, stock, kitchen, and wait-time reports.",
+   "inputs": [
+    "Real sales and reporting periods",
+    "Menu category mappings",
+    "Station and cook identifiers",
+    "Reporting date ranges for daily close"
+   ],
+   "what": "Build operational reporting input structures for sales, kitchen, stock, and wait-time accuracy.",
+   "why": "The owner dashboard needs reporting inputs from the menu, recipes, stock, and live operations built in this epic.",
+   "depends_on": [
+    "E4-S3",
+    "E4-S4"
+   ],
+   "files": [
+    "src/modules/reports.ts",
+    "src/modules/sales.ts",
+    "data/reports.json"
+   ],
+   "steps": [
+    "Create reporting aggregation inputs for sales by menu item and station.",
+    "Add kitchen performance inputs from cook queue and allotment data.",
+    "Add stock usage and wastage reporting inputs.",
+    "Add wait-time accuracy reporting inputs.",
+    "Run the Node built-in test runner for reporting tests."
+   ],
+   "acceptance": [
+    "Reports can group sales by menu item and station.",
+    "Reports can include cook performance and prep time data.",
+    "Reports can include stock usage and wastage inputs.",
+    "Reports can include wait-time estimate accuracy inputs."
+   ],
+   "test_cases": [
+    "Aggregate sales for one menu item and station; expect correct total.",
+    "Aggregate cook performance with dishes and average prep time; expect values.",
+    "Build wait-time accuracy report from shown range and actual ready time; expect comparison."
+   ],
+   "check_cmd": "node --test tests/operational-reports.test.ts",
+   "references": [
+    "https://github.com/Raktim94/nodedr-restaurant-pos",
+    "https://github.com/satisfecho/pos",
+    "https://github.com/avocadopelvis/restaurant-web-app"
+   ],
+   "undo": "Remove reporting modules, data files, and tests added for this story.",
+   "size": "M",
+   "flags": [
+    "Operational reporting inputs are described at a structural level, not as checkable aggregations or concrete expected outputs.",
+    "sales grouping by menu item and station may not account for modifiers or discounts, which could make reported totals wrong.",
+    "cook performance inputs are vague: how cook queue and allotment data are aggregated and what metrics are expected.",
+    "wait-time accuracy report compares shown range and actual ready time, but no formula or tolerance is specified.",
+    "check command tests/operational-reports.test.ts may not prove all reporting inputs are covered."
+   ]
+  },
+  {
+   "id": "E4-G1",
+   "epic": "E4",
+   "title": "INR GST menu pricing screen",
+   "user_story": "As a restaurant owner, I want menu prices in INR with a 5 percent restaurant service GST setting, so that bills and invoices are accurate.",
+   "inputs": [
+    "Menu item IDs",
+    "Prices in INR",
+    "GST rate setting",
+    "HSN/SAC placeholders"
+   ],
+   "what": "Build the menu pricing screen for about 80 items, including INR prices, half/full variants, add-ons, recipes, station mapping, and 5 percent GST restaurant service rate.",
+   "why": "Accurate pricing and tax settings are required before billing and menu operations.",
+   "depends_on": [
+    "E4-S1",
+    "E4-S2",
+    "E4-S3",
+    "E2-S6"
+   ],
+   "files": [
+    "src/apps/menu/MenuPricingScreen.tsx",
+    "src/server/menu/pricing.ts",
+    "tests/E4-G1-pricing-gst.test.ts"
+   ],
+   "steps": [
+    "Enter INR prices per menu item.",
+    "Configure half/full variants.",
+    "Configure add-ons and recipes.",
+    "Set restaurant service GST at 5 percent.",
+    "Validate HSN SAC placeholders."
+   ],
+   "acceptance": [
+    "Owner can set INR prices for about 80 menu items.",
+    "Half/full variants and add-ons are editable.",
+    "Recipes and station mapping remain linked.",
+    "GST restaurant service rate is 5 percent.",
+    "Invoice uses correct tax split."
+   ],
+   "test_cases": [
+    "Menu item price accepts INR value.",
+    "Half variant price updates correctly.",
+    "Add-on price updates bill.",
+    "GST rate remains 5 percent.",
+    "Invoice tax split uses CGST and SGST."
+   ],
+   "check_cmd": "node --test tests/E4-G1-pricing-gst.test.ts",
+   "references": [
+    "https://www.gst.gov.in/"
+   ],
+   "undo": "Restore previous menu prices and GST settings.",
+   "size": "L",
+   "flags": [
+    "is too big for one day (size L): split it"
+   ]
+  },
+  {
+   "id": "E4-G2",
+   "epic": "E4",
+   "title": "Phone stock app with purchases and wastage",
+   "user_story": "As a store keeper, I want a phone stock app for receiving purchases, counting daily stock, logging wastage, and requesting reorders, so that kitchen and service apps stay accurate.",
+   "inputs": [
+    "Vendor delivery receipts",
+    "Received quantities",
+    "Daily counted stock levels",
+    "Wastage quantities and reasons",
+    "Low-stock thresholds",
+    "Purchase request items"
+   ],
+   "what": "Build the store keeper phone stock app screen with purchase receipt capture, daily stock count workflow, wastage logging, low-stock list, and purchase request creation.",
+   "why": "This serves the E4 goal of menu, recipes, stock, and live operations by keeping stock data current before sales deductions occur.",
+   "depends_on": [
+    "E4-S3",
+    "E4-S5"
+   ],
+   "files": [
+    "src/apps/stock/index.html",
+    "src/apps/stock/app.js",
+    "tests/stock-app.test.mjs"
+   ],
+   "steps": [
+    "Create stock app entry screen",
+    "Add purchase receipt capture form",
+    "Add daily stock count action",
+    "Add wastage logging form",
+    "Add low-stock list view",
+    "Add purchase request creation"
+   ],
+   "acceptance": [
+    "Store keeper can enter received purchases",
+    "Store keeper can perform daily stock count",
+    "Store keeper can log wastage",
+    "Low-stock list is shown",
+    "Purchase requests can be created"
+   ],
+   "test_cases": [
+    "Stock app renders purchase and count actions",
+    "Daily stock count updates stock state",
+    "Wastage is recorded",
+    "Low-stock alert appears",
+    "Purchase request is created"
+   ],
+   "check_cmd": "node --test tests/E4-G2-stock-app.test.mjs",
+   "references": [
+    "https://developer.mozilla.org/"
+   ],
+   "undo": "Remove the stock app files and restore prior stock data files",
+   "size": "M"
+  },
+  {
+   "id": "E4-G3",
+   "epic": "E4",
+   "title": "Multi-cuisine recipe scaling and station handoff",
+   "user_story": "As a cook, I want recipe quantities to scale by selected cuisine and station, so that multi-cuisine dishes are prepared consistently.",
+   "inputs": [
+    "Recipe base quantity",
+    "Menu item cuisine type",
+    "Portion multiplier"
+   ],
+   "what": "Build recipe scaling service for multi-cuisine recipes and station handoff when scaled recipe is released.",
+   "why": "The menu and kitchen epics cover recipes and station mapping, but not explicit multi-cuisine recipe scaling during order preparation.",
+   "depends_on": [
+    "E4-S1",
+    "E4-S3",
+    "E3-S3"
+   ],
+   "files": [
+    "src/services/recipeScaling.ts",
+    "src/domain/recipes.ts",
+    "tests/E4-G3-recipe-scaling.test.mjs"
+   ],
+   "steps": [
+    "Read recipe base quantity.",
+    "Apply order portion multiplier.",
+    "Scale ingredients by cuisine-specific recipe factors.",
+    "Create scaled recipe task for assigned station."
+   ],
+   "acceptance": [
+    "Recipe quantity scales correctly for multi-cuisine menu item.",
+    "Scaled recipe is used for kitchen allotment task."
+   ],
+   "test_cases": [
+    "Chicken curry recipe scales for family meal portion.",
+    "Vegetarian recipe scales without incorrect ingredient factor."
+   ],
+   "check_cmd": "node --test tests/E4-G3-recipe-scaling.test.mjs",
+   "references": [
+    "https://en.wikipedia.org/wiki/Recipe"
+   ],
+   "undo": "Discard scaled recipe tasks and restore original recipe quantities.",
+   "size": "M",
+   "flags": [
+    "acceptance item is not checkable: \"Recipe quantity scales correctly for multi-cuisine menu item.\" (say what to observe, with a number or exact result)"
+   ]
+  },
+  {
+   "id": "E4-G4",
+   "epic": "E4",
+   "title": "Live wait time report screen",
+   "user_story": "As an owner, I want to view live wait time and kitchen readiness metrics, so that I can monitor service performance.",
+   "inputs": [
+    "Active orders",
+    "KOT timestamps",
+    "Station status"
+   ],
+   "what": "Build owner live operations screen showing wait time estimates and kitchen readiness metrics.",
+   "why": "The live wait time estimator exists, but an owner-facing live wait time report screen is not covered as a standalone story.",
+   "depends_on": [
+    "E4-S4",
+    "E3-S7"
+   ],
+   "files": [
+    "src/apps/owner/live-wait-time.ts",
+    "src/services/waitTimeReport.ts",
+    "tests/E4-G4-live-wait-time-report.test.mjs"
+   ],
+   "steps": [
+    "Aggregate active order wait times.",
+    "Show kitchen station readiness.",
+    "Update via SSE."
+   ],
+   "acceptance": [
+    "Owner sees live wait time report.",
+    "Report updates when order status changes."
+   ],
+   "test_cases": [
+    "Live wait time report displays active orders."
+   ],
+   "check_cmd": "node --test tests/E4-G4-live-wait-time-report.test.mjs",
+   "references": [
+    "https://en.wikipedia.org/wiki/Restaurant_wait_time"
+   ],
+   "undo": "Clear live wait time report data and restore previous metrics.",
+   "size": "M",
+   "flags": [
+    "has 1 test case(s); give at least 2 specific inputs with expected results"
+   ]
+  },
+  {
+   "id": "E4-G5",
+   "epic": "E4",
+   "title": "Operational stock purchase and supplier intake report",
+   "user_story": "As a store keeper, I want to record stock purchases and wastage, so that inventory reflects real usage and loss.",
+   "inputs": [
+    "Stock intake quantity",
+    "Supplier ID",
+    "Wastage quantity",
+    "Reason"
+   ],
+   "what": "Build stock app intake and wastage reporting screen with stock deduction and report output.",
+   "why": "The stock app story covers purchases and wastage, but an operational intake report is not covered as a standalone story.",
+   "depends_on": [
+    "E4-S3",
+    "E4-G2"
+   ],
+   "files": [
+    "src/apps/stock/intake-report.ts",
+    "src/services/stockIntake.ts",
+    "tests/E4-G5-stock-intake-report.test.mjs"
+   ],
+   "steps": [
+    "Record purchase intake.",
+    "Record wastage.",
+    "Update stock levels.",
+    "Generate intake report."
+   ],
+   "acceptance": [
+    "Store keeper can record purchase and wastage.",
+    "Stock deduction updates correctly.",
+    "Intake report shows totals."
+   ],
+   "test_cases": [],
+   "check_cmd": "node --test tests/E4-G5-stock-intake-report.test.mjs",
+   "references": [
+    "https://en.wikipedia.org/wiki/Inventory_management"
+   ],
+   "undo": "Reverse stock intake and wastage records and restore stock levels.",
+   "size": "M",
+   "flags": [
+    "acceptance item is not checkable: \"Stock deduction updates correctly.\" (say what to observe, with a number or exact result)",
+    "has 0 test case(s); give at least 2 specific inputs with expected results"
+   ]
+  },
+  {
+   "id": "E4-G6",
+   "epic": "E4",
+   "title": "Customer live wait time range display",
+   "user_story": "As a customer, I want to see a ready time range such as 12-16 minutes rather than an exact minute, so that expectations stay realistic.",
+   "inputs": [
+    "Estimated base prep time, station load, cook queue"
+   ],
+   "what": "Build customer-facing wait time range calculation and display from live estimates, rounding to a range instead of a single exact minute.",
+   "why": "The menu and live operations epic needs customer-ready ranges to avoid overpromising and support live wait reporting.",
+   "depends_on": [
+    "E4-S4",
+    "E3-G5"
+   ],
+   "files": [
+    "src/modules/wait-range/index.ts",
+    "src/apps/customer/wait-time-range.js",
+    "tests/E4-G6-wait-range.test.mjs"
+   ],
+   "steps": [
+    "Calculate lower and upper wait estimates.",
+    "Format as minute range.",
+    "Render range in customer app and reports."
+   ],
+   "acceptance": [
+    "Customer sees a range like 12-16 minutes.",
+    "No single exact minute is shown.",
+    "Range updates from live estimates."
+   ],
+   "test_cases": [
+    "Range calculation rounds correctly.",
+    "Display uses range format."
+   ],
+   "check_cmd": "node --test tests/E4-G6-wait-range.test.mjs",
+   "references": [
+    "https://developer.mozilla.org/en-US/docs/Web/API/EventSource"
+   ],
+   "undo": "Replace range display with exact estimate fallback.",
+   "size": "S"
+  },
+  {
+   "id": "E4-G7",
+   "epic": "E4",
+   "title": "Menu time-based availability and photo menu",
+   "user_story": "As an operator, I want menu items to support time-of-day availability and photos, so that the customer app can show the correct menu at the right time.",
+   "inputs": [
+    "Menu item schedule, photo assets, availability rules, recipe quantities"
+   ],
+   "what": "Build menu configuration for time-of-day availability, photo display, and recipe ingredient quantities tied to sales deductions.",
+   "why": "The menu, recipes, stock, and live operations epic needs complete menu merchandising and stock accuracy support.",
+   "depends_on": [
+    "E4-S1",
+    "E4-S2",
+    "E4-S3"
+   ],
+   "files": [
+    "src/modules/menu-config/index.ts",
+    "src/modules/menu-config/availability.ts",
+    "src/modules/menu-config/photos.ts",
+    "src/modules/menu-config/recipes.ts",
+    "tests/E4-G7-menu-config.test.mjs"
+   ],
+   "steps": [
+    "Add time-of-day availability rules.",
+    "Add menu photo metadata and rendering.",
+    "Validate recipe quantities and stock deduction on sale."
+   ],
+   "acceptance": [
+    "Menu supports time-based availability.",
+    "Menu photos render in customer app.",
+    "Recipes deduct stock on sale."
+   ],
+   "test_cases": [
+    "After-hours item is unavailable.",
+    "Photo renders for menu item.",
+    "Sale deducts recipe stock."
+   ],
+   "check_cmd": "node --test tests/E4-G7-menu-config.test.mjs",
+   "references": [
+    "https://developer.mozilla.org/en-US/docs/Web/API/URL"
+   ],
+   "undo": "Remove time-based availability and photo overrides, restore default menu visibility.",
+   "size": "L",
+   "flags": [
+    "is too big for one day (size L): split it"
+   ]
+  },
+  {
+   "id": "E5-S1",
+   "epic": "E5",
+   "title": "Customer online ordering capture",
+   "user_story": "As a customer, I want to browse the shared menu and place a pickup or delivery order, so that I can order from the restaurant.",
+   "inputs": [
+    "Real restaurant name and address",
+    "Real menu prices, variants, add-ons, and availability rules",
+    "Delivery zone radius and fee or free-delivery threshold",
+    "Owner-supplied phone number for order updates"
+   ],
+   "what": "Build the customer-facing ordering capture path for online pickup or delivery using the shared menu, cart, order type, and existing POS order creation flow.",
+   "why": "The customer app must be able to place real orders before feedback, payment, and delivery tracking can be completed end to end.",
+   "depends_on": [
+    "E4-S1",
+    "E4-S2",
+    "E4-S3"
+   ],
+   "files": [
+    "apps/console/src/apps/customer.tsx",
+    "apps/console/public/sw.js",
+    "src/modules/menu.ts",
+    "src/modules/orders.ts"
+   ],
+   "steps": [
+    "Reuse the prior-art customer ordering and cart flow from avocadopelvis/restaurant-web-app for menu/cart patterns while respecting its MIT license.",
+    "Adapt the customer app to read the DineFlow shared menu and create pickup or delivery orders through the shared order service.",
+    "Wire the customer order state to Server-Sent Events updates from the existing POS order flow.",
+    "Add pickup and delivery order type handling without adding features not requested.",
+    "Move any delivery address collection decision out of this story if the existing design does not specify it, and record it as a later-story input rather than silently implementing it."
+   ],
+   "acceptance": [
+    "Customer can open the installable customer app and see the shared menu with concrete menu item identifiers, names, prices, and availability state."
+   ],
+   "test_cases": [
+    "Given a customer opens the customer app, when the shared menu loads, then the rendered menu includes the expected menu item identifiers and prices."
+   ],
+   "check_cmd": "node --test tests/E5-S1-customer-ordering.test.mjs",
+   "references": [
+    "https://github.com/avocadopelvis/restaurant-web-app",
+    "https://dev.to/franklinthaker/real-time-data-with-server-sent-events-sse-in-nodejs-4hba"
+   ],
+   "undo": "Remove the customer app route, cart components, and customer order creation calls added for this story.",
+   "size": "M",
+   "flags": [
+    "has 1 test case(s); give at least 2 specific inputs with expected results"
+   ]
+  },
+  {
+   "id": "E5-S2",
+   "epic": "E5",
+   "title": "Customer feedback capture",
+   "user_story": "As a customer, I want to submit feedback for an order, so that the restaurant can improve service and dishes.",
+   "inputs": [
+    "Whether feedback is tied to an order or allowed for anonymous visits",
+    "Whether a rating scale or comment-only feedback is required",
+    "Whether feedback should be stored per order or per customer"
+   ],
+   "what": "Build customer feedback submission and storage for an order, using the existing customer order records and shared data model.",
+   "why": "Feedback is a required part of the customer, feedback, and delivery flows and should be usable after an order is placed.",
+   "depends_on": [
+    "E5-S1"
+   ],
+   "files": [
+    "src/modules/feedback.ts",
+    "apps/console/src/apps/customer.tsx",
+    "data/orders.jsonl"
+   ],
+   "steps": [
+    "Reuse the prior-art customer feedback or order feedback patterns from Raktim94/nodedr-restaurant-pos where present, respecting its AGPL-3.0 license.",
+    "Add feedback capture to the customer app after order completion or from an order reference where the design requires it.",
+    "Store feedback as JSON/JSONL data without introducing a database server.",
+    "Define the feedback schema, file path, order-reference matching rule, and write behavior before implementation if the design does not already specify them."
+   ],
+   "acceptance": [
+    "Customer can submit feedback for an order.",
+    "Feedback is associated with the correct order or customer context.",
+    "Feedback is persisted through the shared JSON/JSONL data layer."
+   ],
+   "test_cases": [
+    "Given an order exists, when a customer submits feedback, then the feedback is saved against that order.",
+    "Given an order reference is missing or ambiguous, when feedback is submitted, then the design-required context rule is applied without inventing a new customer identity model."
+   ],
+   "check_cmd": "node --test tests/E5-S2-customer-feedback.test.mjs",
+   "references": [
+    "https://github.com/Raktim94/nodedr-restaurant-pos"
+   ],
+   "undo": "Remove feedback submission UI and persistence logic added for this story.",
+   "size": "M"
+  },
+  {
+   "id": "E5-S3",
+   "epic": "E5",
+   "title": "Delivery tracking and rider status flow",
+   "user_story": "As a customer, I want to track my delivery order live, so that I know when the food will arrive.",
+   "inputs": [
+    "Rider phone numbers and Traccar device details",
+    "Delivery zone boundaries and restaurant location",
+    "Route or ETA source configuration"
+   ],
+   "what": "Wire delivery order tracking to the existing rider GPS and route planning packs, including rider assignment, pickup ready time, live location, and delivery status updates.",
+   "why": "Delivery tracking is central to the customer delivery flow and should use the already-planned Traccar and routing infrastructure.",
+   "depends_on": [
+    "E5-S1",
+    "E2-S2"
+   ],
+   "files": [
+    "harness/packs/fleet-traccar",
+    "harness/packs/routing-vroom-osrm",
+    "src/modules/tracking.ts",
+    "src/modules/routes.ts",
+    "apps/console/src/apps/rider.tsx"
+   ],
+   "steps": [
+    "Reuse the first example project's Traccar fleet pack for rider GPS tracking and VROOM/OSRM routing pack for routes.",
+    "Adapt rider assignment and delivery status events into the delivery order flow.",
+    "Expose live tracking to the customer app through Server-Sent Events or the existing tracking mechanism.",
+    "Do not rebuild rider GPS or routing if the reused packs already provide them.",
+    "Choose one live tracking transport and fallback behavior before implementation if the design does not already decide between Server-Sent Events and the existing tracking mechanism."
+   ],
+   "acceptance": [
+    "Delivery order can be assigned to a rider.",
+    "Rider pickup and delivery status update the order.",
+    "Customer sees live delivery tracking or ETA updates."
+   ],
+   "test_cases": [
+    "Given a delivery order is assigned to a rider, when the rider marks pickup, then the customer order status updates.",
+    "Given rider GPS position changes, when tracking updates arrive, then the delivery tracking state refreshes."
+   ],
+   "check_cmd": "node --test tests/E5-S3-delivery-tracking.test.mjs",
+   "references": [
+    "https://github.com/Raktim94/nodedr-restaurant-pos",
+    "https://github.com/Raktim94/nodedr-restaurant-pos"
+   ],
+   "undo": "Disable or remove delivery tracking integration changes made for this story.",
+   "size": "M"
+  },
+  {
+   "id": "E5-S4",
+   "epic": "E5",
+   "title": "Aggregator-facing delivery integration plan",
+   "user_story": "As a restaurant owner, I want to plan aggregator delivery integration, so that I can accept Swiggy or Zomato orders without building a full integration yet.",
+   "inputs": [
+    "Whether the owner wants Swiggy, Zomato, or both integrations",
+    "Whether the owner has aggregator partner API access",
+    "Manual order entry requirements and commission/fee handling decisions"
+   ],
+   "what": "Create the aggregator-facing integration plan and manual entry adapter boundary for delivery orders, without implementing live aggregator APIs unless owner provides access.",
+   "why": "The plan requires aggregator-facing integration while keeping a clear adapter and manual entry screen until real API access exists.",
+   "depends_on": [
+    "E5-S1",
+    "E5-S3"
+   ],
+   "files": [
+    "src/modules/aggregators.ts",
+    "apps/console/src/apps/owner.tsx",
+    "docs/aggregator-integration.md"
+   ],
+   "steps": [
+    "Define the aggregator adapter interface for order intake from Swiggy and Zomato.",
+    "Add a manual delivery order entry screen that reuses the customer delivery order creation flow.",
+    "Document required owner inputs such as API access, credentials, and partner requirements.",
+    "Do not implement real aggregator API calls without owner-provided access.",
+    "Define adapter method names, payloads, error handling, and compatibility requirements before implementation if the design does not already specify them."
+   ],
+   "acceptance": [
+    "Aggregator adapter interface exists.",
+    "Manual delivery order entry can create delivery orders.",
+    "Integration plan documents required owner inputs and next steps."
+   ],
+   "test_cases": [
+    "Given no aggregator API access is configured, when an operator creates a manual delivery order, then it uses the delivery order flow.",
+    "Given an aggregator adapter method is called, when the partner payload is mapped, then the design-defined normalized delivery order is created or rejected."
+   ],
+   "check_cmd": "node --test tests/E5-S4-aggregator-plan.test.mjs",
+   "references": [
+    "https://github.com/Raktim94/nodedr-restaurant-pos"
+   ],
+   "undo": "Remove aggregator adapter and manual entry changes added for this story.",
+   "size": "M"
+  },
+  {
+   "id": "E5-G1",
+   "epic": "E5",
+   "title": "Delivery within six kilometer radius screen",
+   "user_story": "As a restaurant owner, I want to configure own delivery within six kilometers, so that rider dispatch stays inside the serviceable area.",
+   "inputs": [
+    "Owner address or pin code",
+    "Delivery radius in kilometers",
+    "Rider locations",
+    "Order pickup location"
+   ],
+   "what": "Build the delivery service area screen for own delivery within six kilometers, including radius setup, rider availability, and order eligibility.",
+   "why": "Delivery orders must be limited to the restaurant's own six kilometer delivery range.",
+   "depends_on": [
+    "E5-S3",
+    "E2-S2"
+   ],
+   "files": [
+    "src/apps/delivery/DeliveryRadiusScreen.tsx",
+    "src/server/delivery/radius.ts",
+    "tests/E5-G1-delivery-radius.test.mjs"
+   ],
+   "steps": [
+    "Set delivery radius to six kilometers.",
+    "Check rider GPS distance to store.",
+    "Mark order eligible or not.",
+    "Dispatch available rider."
+   ],
+   "acceptance": [
+    "Delivery radius is set to six kilometers.",
+    "Orders outside radius are not eligible.",
+    "Rider dispatch uses live GPS distance.",
+    "Rider tracking updates delivery status."
+   ],
+   "test_cases": [
+    "Six kilometer radius is saved.",
+    "Order beyond radius is rejected.",
+    "Rider within radius is dispatched.",
+    "Delivery status updates to rider."
+   ],
+   "check_cmd": "node --test tests/E5-G1-delivery-radius.test.mjs",
+   "references": [
+    "https://traccar.org/docs/"
+   ],
+   "undo": "Restore delivery radius to previous value.",
+   "size": "M"
+  },
+  {
+   "id": "E5-G2",
+   "epic": "E5",
+   "title": "Build free order update notifier",
+   "user_story": "As a restaurant customer, I want free order updates through Telegram, WhatsApp, or email, so that I can receive order status changes without paying for notifications.",
+   "inputs": [
+    "Customer Telegram chat ID, WhatsApp number, and email address",
+    "Restaurant notification channel preferences",
+    "Order status events from ordering and kitchen flows"
+   ],
+   "what": "Build the console order-update notifier service that sends free order status updates through configured Telegram, WhatsApp, and email channels using the shared order events stream.",
+   "why": "The owner dashboard and customer app need a low-cost way to keep guests informed of order status without adding a paid notification cost.",
+   "depends_on": [
+    "E5-S1",
+    "E1-S3",
+    "E2-S3"
+   ],
+   "files": [
+    "src/orders/orderUpdateNotifier.ts",
+    "src/orders/notificationChannels.ts",
+    "tests/E5-G2-order-updates.test.mjs"
+   ],
+   "steps": [
+    "Add notification channel configuration from environment variables for Telegram, WhatsApp, and email.",
+    "Subscribe the notifier to the shared order status event stream.",
+    "Map order status events to notification templates.",
+    "Send free order updates through configured channels and log delivery attempts.",
+    "Expose console-facing status for sent, skipped, and failed updates."
+   ],
+   "acceptance": [
+    "Order status changes trigger free Telegram, WhatsApp, or email updates based on customer preferences.",
+    "Updates are delivered without charging the restaurant or customer a notification fee.",
+    "Unconfigured channels are skipped without blocking order status handling.",
+    "Delivery failures are logged without failing the order event flow."
+   ],
+   "test_cases": [
+    "Customer receives Telegram order update when order moves to confirmed.",
+    "Customer receives WhatsApp order update when order moves to preparing.",
+    "Customer receives email order update when order moves to ready or delivered.",
+    "Unconfigured notification channel is skipped and order flow continues."
+   ],
+   "check_cmd": "node --test tests/E5-G2-order-updates.test.mjs",
+   "references": [
+    "https://developer.mozilla.org/en-US/docs/Web/API/EventSource"
+   ],
+   "undo": "Disable notification dispatch by unsetting channel environment variables and removing the notifier subscription without deleting order event history.",
+   "size": "M"
+  },
+  {
+   "id": "E5-G3",
+   "epic": "E5",
+   "title": "Rider app Traccar GPS connection status screen",
+   "user_story": "As a delivery rider, I want to see live GPS connection status and send location updates through Traccar, so that customer delivery tracking stays live.",
+   "inputs": [
+    "Traccar server URL",
+    "Rider device ID",
+    "Delivery order ID"
+   ],
+   "what": "Build rider mobile screen for Traccar Client connection status, location enablement, and delivery tracking event emission.",
+   "why": "The delivery tracking epic needs rider-side GPS connectivity but does not have a dedicated rider app screen story for Traccar connection status.",
+   "depends_on": [
+    "E5-S3",
+    "E1-S3"
+   ],
+   "files": [
+    "src/apps/rider/gps-status.ts",
+    "src/services/traccarLocation.ts",
+    "tests/E5-G3-rider-gps-status.test.mjs"
+   ],
+   "steps": [
+    "Show Traccar server connection state.",
+    "Enable GPS location permission state.",
+    "Send rider location to Traccar during active delivery.",
+    "Emit delivery tracking event on location update."
+   ],
+   "acceptance": [
+    "Rider sees connected/disconnected Traccar status.",
+    "Rider location updates are sent during delivery.",
+    "Delivery tracking receives rider location event."
+   ],
+   "test_cases": [
+    "Rider GPS status screen shows connected state.",
+    "Location event emitted during active delivery."
+   ],
+   "check_cmd": "node --test tests/E5-G3-rider-gps-status.test.mjs",
+   "references": [
+    "https://traccar.org/"
+   ],
+   "undo": "Disable rider GPS event emission and restore previous tracking state.",
+   "size": "M"
+  },
+  {
+   "id": "E5-G4",
+   "epic": "E5",
+   "title": "Customer table QR and online ordering app",
+   "user_story": "As a customer, I want to scan a table QR code and order from the menu with live dish wait times, pay by UPI, and track online pickup or delivery, so that I can order without calling the restaurant.",
+   "inputs": [
+    "Table QR code URL or table identifier",
+    "Customer display name or guest token",
+    "Menu snapshot with live wait times",
+    "UPI payment method in test mode",
+    "Delivery address or pickup slot"
+   ],
+   "what": "Build the customer-facing web app with table QR scanning, menu browsing, dish-level live wait time display, ordering, waiter call, UPI payment, and online pickup or delivery tracking.",
+   "why": "The goal of the customer and delivery epic is complete online ordering and live customer-facing operations, and this covers the missing customer app entry and ordering surface.",
+   "depends_on": [
+    "E5-S1",
+    "E5-G2",
+    "E5-G3",
+    "E4-S4"
+   ],
+   "files": [
+    "src/apps/customer/index.html",
+    "src/apps/customer/menu.js",
+    "src/apps/customer/order.js",
+    "src/apps/customer/wait-time.js",
+    "src/apps/customer/call-waiter.js",
+    "src/apps/customer/payment.js",
+    "src/apps/customer/delivery-tracking.js",
+    "tests/E5-G4-customer-app.test.mjs"
+   ],
+   "steps": [
+    "Wire customer app shell to shared domain and SSE events.",
+    "Create table QR deep link and menu view from shared menu data.",
+    "Add dish live wait time range display and ordering flow.",
+    "Add waiter call and UPI payment integration in test mode.",
+    "Add pickup or delivery order tracking handoff to delivery flow."
+   ],
+   "acceptance": [
+    "Customer can scan table QR and view menu.",
+    "Customer can see dish wait time as a range.",
+    "Customer can order and call waiter from table session.",
+    "Customer can pay by UPI in test mode.",
+    "Online customer order supports pickup or delivery tracking."
+   ],
+   "test_cases": [
+    "Table QR deep link renders menu.",
+    "Dish wait time renders range.",
+    "Table order places KOT and payment intent in test mode.",
+    "Delivery order emits tracking events."
+   ],
+   "check_cmd": "node --test tests/E5-G4-customer-app.test.mjs",
+   "references": [
+    "https://developer.mozilla.org/en-US/docs/Web/API/URL_API",
+    "https://developer.mozilla.org/en-US/docs/Web/API/EventSource"
+   ],
+   "undo": "Remove customer app routes and revert customer order event handlers to pre-story state.",
+   "size": "L",
+   "flags": [
+    "is too big for one day (size L): split it"
+   ]
+  },
+  {
+   "id": "E5-G5",
+   "epic": "E5",
+   "title": "Late order alert and customer reason update",
+   "user_story": "As a waiter and head chef, I want an alert when an order will be late by more than five minutes, and I want the customer screen to receive the reason, so that service recovery can happen quickly.",
+   "inputs": [
+    "Customer shown ready time, current queue estimate, delay threshold"
+   ],
+   "what": "Build late-order detection service, waiter/head chef alert workflow, and customer notification with delay reason.",
+   "why": "The customer and delivery epic needs proactive service alerts and transparent customer updates when timing slips.",
+   "depends_on": [
+    "E4-S4",
+    "E5-G2",
+    "E5-G4",
+    "E3-G5"
+   ],
+   "files": [
+    "src/modules/late-alert/index.ts",
+    "src/modules/late-alert/alert.ts",
+    "src/modules/late-alert/customer-update.ts",
+    "tests/E5-G5-late-alert.test.mjs"
+   ],
+   "steps": [
+    "Compare shown time to recalculated estimate.",
+    "Trigger alert when delay exceeds five minutes.",
+    "Notify waiter and head chef.",
+    "Send reason to customer screen."
+   ],
+   "acceptance": [
+    "Alert fires only when delay exceeds five minutes.",
+    "Waiter and head chef receive alert.",
+    "Customer screen updates with reason."
+   ],
+   "test_cases": [
+    "Delay over five minutes triggers alert.",
+    "Under threshold does not alert."
+   ],
+   "check_cmd": "node --test tests/E5-G5-late-alert.test.mjs",
+   "references": [
+    "https://developer.mozilla.org/en-US/docs/Web/API/EventSource"
+   ],
+   "undo": "Disable late alert rules and remove alert subscriptions.",
+   "size": "M"
+  },
+  {
+   "id": "E5-G6",
+   "epic": "E5",
+   "title": "Build restaurant ordering page and app",
+   "user_story": "As a restaurant owner, I want an ordering page and app for pickup or delivery with UPI payment and Telegram/WhatsApp/email order updates, so that customers can order directly.",
+   "inputs": [
+    "Restaurant menu, pricing, taxes, delivery radius, UPI payment details, WhatsApp/Telegram/email notification contacts"
+   ],
+   "what": "Build the restaurant-owned customer ordering page and installable customer app for pickup or delivery with UPI payment and order updates through Telegram/WhatsApp/email.",
+   "why": "It serves the customer-facing ordering and delivery goal by enabling direct orders instead of only POS capture.",
+   "depends_on": [
+    "E5-S1",
+    "E5-G2",
+    "E5-G4",
+    "E2-S7"
+   ],
+   "files": [
+    "apps/customer/src/routes/order.tsx",
+    "apps/customer/src/lib/upi.ts",
+    "services/order-updates"
+   ],
+   "steps": [
+    "Wire menu and pricing from shared domain",
+    "Add pickup or delivery ordering flow",
+    "Add UPI payment collection in test mode",
+    "Add Telegram/WhatsApp/email order update notifications"
+   ],
+   "acceptance": [
+    "Customer can place pickup or delivery order",
+    "UPI payment is captured in test mode",
+    "Order updates are sent through configured Telegram/WhatsApp/email channels"
+   ],
+   "test_cases": [
+    "Customer ordering page renders menu",
+    "Delivery order submits UPI payment in test mode",
+    "Order update notification is dispatched"
+   ],
+   "check_cmd": "node --test tests/E5-G5-customer-ordering.test.mjs",
+   "references": [
+    "https://"
+   ],
+   "undo": "Remove customer ordering routes and notification integrations",
+   "size": "M"
+  }
+ ],
+ "gaps": [
+  "One outlet, a multi-cuisine family restaurant in Visakhapatnam: 24 tables (indoor, rooftop), takeaway counter, own delivery within 6 km.",
+  "Cashier: POS app (tablet / desktop) — Bills for dine-in, takeaway and delivery; split and merge bills; discounts with manager approval; UPI QR, card, cash; GST invoice; refunds request; shift close.",
+  "Waiter (captain): Waiter app (phone) — Table map, take orders at the table, send KOTs, see each dish's live ready time, mark served, call for the bill.",
+  "For every dish, the system must estimate when it will be ready, and for every order when all will be ready or delivered.",
+  "Prep time per item per cook must be learned from recorded start/done times using median and spread of last 30 times, with standard time until data exists.",
+  "Menu must support items, variants, add-ons, availability by time of day, photos, and recipes with ingredient quantities so every sale deducts stock.",
+  "Prep time per item per cook, learned from recorded start / done times (median and spread of the last 30 times; the standard time until there is data).",
+  "The customer app shows a range (\"ready in 12-16 min\"), never a single exact minute; the waiter app shows the same per dish; a delivery order adds the route time from the route planner and the rider's live position.",
+  "Web dashboard, login, roles, installable app per role: `apps/console` (server, auth, accounts and roles, team apps under `/m/`)"
+ ],
+ "problems": [],
+ "priorArt": [
+  {
+   "repo": "Raktim94/nodedr-restaurant-pos",
+   "url": "https://github.com/Raktim94/nodedr-restaurant-pos",
+   "license": "AGPL-3.0",
+   "stars": 311,
+   "pushed": "2026-11-24",
+   "language": "TypeScript",
+   "cloned": true,
+   "verdict": "reference",
+   "fit": "The repo is a strong domain fit for a restaurant POS with tables, KDS, delivery, GST/UPI billing, inventory, and reports, but its NestJS/Next.js/offline-first stack and broad feature scope differ substantially from the requested Node/React/Prisma build. It is not stale at the last push, but the breadth suggests it may be more platform than the focused demo restaurant needs.",
+   "covers": [
+    "dine-in, takeaway, delivery, and online order types",
+    "table states such as free, seated, ordered, food served, bill asked, paid",
+    "kitchen display and station-based cooking",
+    "GST invoicing and UPI payments",
+    "customer ordering and feedback",
+    "delivery workflow",
+    "sales reports and dashboard"
+   ],
+   "gaps": [
+    "the exact 24-table state machine, six waiter roles, eight station skills, shifts, and 80-item menu may need adaptation",
+    "Traccar Client rider tracking integration is not the stated stack choice",
+    "queue simulation with per-dish start/ready times and estimate accuracy may be present but needs verification",
+    "React Native/Flutter rider and waiter apps are not clearly aligned with Expo/Capacitor approach"
+   ],
+   "risks": [
+    "AGPL-3.0 license requires compliance review and possibly open-sourcing derived work",
+    "NestJS and Next.js backend/frontend stack mismatch with the proposed stack",
+    "offline-first architecture may add unnecessary complexity for the demo",
+    "large migration history and many features could increase onboarding risk",
+    "AGPL-3.0 is copyleft: code copied from it brings its license terms with it (derived work must stay under AGPL-3.0)."
+   ],
+   "how_to_use": "Use it as a technical and product reference for the restaurant domain workflows, KDS queueing, billing, and reporting logic, then build the DineFlow stack-specific backend, apps, and integrations rather than forking it directly.",
+   "path": "<projects>/dineflow/.stitap/design/dineflow-systems-plan-2026-11-25/prior-art/Raktim94__nodedr-restaurant-pos"
+  },
+  {
+   "repo": "satisfecho/pos",
+   "url": "https://github.com/satisfecho/pos",
+   "license": "AGPL-3.0",
+   "stars": 71,
+   "pushed": "2026-11-24",
+   "language": "Python",
+   "cloned": true,
+   "verdict": "reference",
+   "fit": "The repo is a strong restaurant POS/ordering concept and covers much of the operational domain, but it is not a good direct starting point because it uses Python/FastAPI/Angular instead of the required Node.js/TypeScript/React stack and is multi-tenant SaaS-oriented rather than a single demo restaurant. It also appears broad and potentially half-finished relative to the detailed queue, rider tracking, GST, and estimate-accuracy requirements.",
+   "covers": [
+    "order lifecycle with item-level status and partial delivery",
+    "kitchen display with real-time updates",
+    "customer menu and ordering",
+    "table management and QR codes",
+    "sales reports and exports",
+    "payments via Stripe/Revolut plus cash/card terminal",
+    "billing customers and invoices",
+    "tax-inclusive pricing"
+   ],
+   "gaps": [
+    "delivery rider live tracking via Traccar Client",
+    "cook performance and prep-time learning from last 30 start/done times",
+    "queue simulation with recalculation on every change",
+    "customer/waiter delivery-ready time ranges and late alerts",
+    "dashboard estimate accuracy against shown ranges",
+    "GST invoicing summary and Indian GSTIN/FSSAI handling",
+    "React Native/Flutter POS customer rider apps",
+    "Node.js/TypeScript/Prisma backend",
+    "cash handling and restaurant-specific POS workflows",
+    "single-outlet demo restaurant requirements"
+   ],
+   "risks": [
+    "maintenance risk from Python/Angular stack mismatch and unfamiliar FastAPI/SQLModel patterns",
+    "quality risk from broad multi-tenant SaaS scope and many agent-generated or experimental files",
+    "stack risk because the required Node/TypeScript ecosystem is absent",
+    "license risk because AGPL-3.0 may require open-source compliance for a fork or network use if incorporated",
+    "AGPL-3.0 is copyleft: code copied from it brings its license terms with it (derived work must stay under AGPL-3.0)."
+   ],
+   "how_to_use": "Use satisfecho/pos as a reference for order lifecycle, kitchen display, customer menu, tables, reports, and billing concepts, then port only the relevant domain logic into a new Node.js/TypeScript backend rather than forking the Python/Angular codebase.",
+   "path": "<projects>/dineflow/.stitap/design/dineflow-systems-plan-2026-11-25/prior-art/satisfecho__pos"
+  },
+  {
+   "repo": "avocadopelvis/restaurant-web-app",
+   "url": "https://github.com/avocadopelvis/restaurant-web-app",
+   "license": "MIT",
+   "stars": 60,
+   "pushed": "2023-11-22",
+   "language": "HTML",
+   "cloned": true,
+   "verdict": "reference",
+   "fit": "The repo is a Flask/HTML/CSS/JavaScript restaurant web app called Silver Leaf with table booking, online ordering, delivery tracking, and OTP flows, but it does not match the proposed Node/TypeScript/React/Postgres stack and is stale and incomplete for the DineFlow scope.",
+   "covers": [
+    "customer online ordering and cart flow",
+    "table booking/reservation page",
+    "delivery tracking page",
+    "phone OTP/login flow",
+    "basic menu/cart/order templates"
+   ],
+   "gaps": [
+    "no dine-in/takeaway/delivery/POS kitchen workflow",
+    "no table states such as free, seated, ordered, food served, bill asked, paid",
+    "no kitchen stations, cook allocation, queue simulation, or cook performance",
+    "no GST invoicing, payments, or payment test mode",
+    "no waiter captain workflow or POS",
+    "no operational reports, sales analytics, stock usage, or wastage",
+    "no multi-cuisine 80-item menu with variants/add-ons/recipes",
+    "no rider Traccar integration or live route timing",
+    "no React Native/Flutter customer/rider apps",
+    "no PostgreSQL/Prisma architecture"
+   ],
+   "risks": [
+    "major stack mismatch from Flask to Node/TypeScript/React/Postgres",
+    "stale repository with last push in 2023 and incomplete implementation",
+    "SQLite/Authy/Twilio/Google Maps dependencies may not fit DineFlow requirements",
+    "license MIT is acceptable but project maturity is low",
+    "HTML/static templates and Python backend would require substantial rewrite rather than reuse"
+   ],
+   "how_to_use": "Use it only as a reference for customer ordering, cart, table booking, delivery tracking, and OTP UX patterns, then rebuild the core in the required Node/TypeScript/React/Postgres stack rather than forking it.",
+   "path": "<projects>/dineflow/.stitap/design/dineflow-systems-plan-2026-11-25/prior-art/avocadopelvis__restaurant-web-app"
+  }
+ ]
+}

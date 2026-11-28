@@ -1,0 +1,1631 @@
+{
+ "overview": {
+  "title": "DineFlow Systems Build Plan",
+  "summary": "Build the DineFlow restaurant operations platform: a billing and tables POS for dine-in, takeaway, delivery, and online orders; kitchen cook allocation and timing; GST invoicing and payments; customer-facing ordering and feedback; delivery tracking; and operational reports/dashboard for the demo restaurant in Visakhapatnam. The build is for the DineFlow owner/stakeholder team and demo restaurant users, using placeholder legal and owner data until supplied.",
+  "stack": [
+   "JavaScript/TypeScript",
+   "Node.js",
+   "React",
+   "React Native or Flutter for POS/customer/rider apps",
+   "PostgreSQL",
+   "Prisma or similar ORM",
+   "REST/GraphQL API",
+   "WebSocket or Server-Sent Events for live updates",
+   "Traccar Client for rider tracking",
+   "Expo/Capacitor for installable web apps",
+   "Payment gateway SDKs with test mode"
+  ],
+  "test_strategy": "Use automated tests with a test runner such as Jest/Vitest for unit and integration tests; end-to-end harness tests for payment flows, order lifecycle, kitchen allocation, delivery tracking, invoicing, and day close; simulate payments in test mode; use test cards and UPI test flows; keep GSTIN/FSSAI as placeholders; run commands such as npm test, npm run test:e2e, and simulator-based payment tests. No real payment keys in repository; keys only via environment variables.",
+  "epics": [
+   {
+    "id": "E1",
+    "title": "Foundations and reusable integration",
+    "goal": "Establish project foundation, authentication, ordering, payments, updates, refunds, tracking, dashboards, chatbot, vendor quotes, feature guardrails, and end-to-end harness from the first example project reuse, with test-mode payment rules and placeholder legal data.",
+    "sections": [
+     2
+    ]
+   },
+   {
+    "id": "E2",
+    "title": "Billing, tables, POS, and stakeholder apps",
+    "goal": "Deliver core restaurant billing and table operations including order types, table states, KOTs, splits, merges, moves, discounts, GST invoices, payments, and day close across POS, waiter, kitchen, customer, and rider surfaces.",
+    "sections": [
+     0
+    ]
+   },
+   {
+    "id": "E3",
+    "title": "Kitchen cook allocation and live queue",
+    "goal": "Implement individual cook assignment, station skills, shifts, KOT arrival, dish assignment, start/done timing, queue simulation, break handling, and head chef drag assignment.",
+    "sections": [
+     1
+    ]
+   },
+   {
+    "id": "E4",
+    "title": "Customer, delivery, feedback, and reporting",
+    "goal": "Implement customer app wait-time estimates, online/delivery ordering, delivery tracking, feedback, and operational reports including sales, GST, cook performance, table turn time, wait-time accuracy, and stock usage/wastage.",
+    "sections": [
+     1
+    ]
+   }
+  ]
+ },
+ "stories": [
+  {
+   "id": "E1-S1",
+   "epic": "E1",
+   "title": "Scaffold DineFlow foundation from example reuse",
+   "user_story": "As a DineFlow owner, I want a reusable project foundation from the first example project, so that authentication, ordering, payments, updates, refunds, tracking, dashboards, chatbot, vendor quotes, feature guardrails, and end-to-end harness can be layered without rebuilding shared infrastructure.",
+   "inputs": [
+    "Exact reusable pattern files and names to copy from the first example project, if already available"
+   ],
+   "what": "Create the DineFlow TypeScript/Node.js project structure using the first example project's reusable patterns, starting with the console app foundation, environment-based configuration, database client setup, and basic health check.",
+   "why": "This is the first small foundation story for Epic E1 and must precede reusable integration work.",
+   "depends_on": [],
+   "files": [
+    "apps/console/package.json",
+    "src/lib/db.ts",
+    "src/lib/env.ts",
+    "apps/console/src/health/route.ts"
+   ],
+   "steps": [
+    "Copy reusable patterns from the first example project using the exact source files agreed for this story.",
+    "Create or adapt Prisma client setup using PostgreSQL and Prisma ORM v7 patterns from the research findings.",
+    "Add environment-based configuration with no real payment keys committed.",
+    "Add a basic health check route.",
+    "Run the initial Prisma migration and client generation commands."
+   ],
+   "acceptance": [
+    "The scaffolded foundation uses the first example project's reusable console patterns, with source paths and pattern names made explicit for comparison.",
+    "PostgreSQL and Prisma setup follows the documented setup steps, including the exact migration and generation commands.",
+    "Environment variables are used for secrets.",
+    "Health check endpoint exists at the scaffolded health route path and returns a successful response.",
+    "No real payment keys are present in repository."
+   ],
+   "test_cases": [
+    "Given an empty environment, when the health check is called, then it returns a successful response with the expected status and body defined by the scaffolded route.",
+    "Given valid PostgreSQL and Prisma configuration, when the migration command runs, then it exits successfully and generates the initial migration."
+   ],
+   "check_cmd": "npx prisma migrate dev --name init && npm run build",
+   "references": [
+    "https://docs.prisma.io/docs/prisma-orm/quickstart/prisma-postgres",
+    "https://www.postgresql.org/download/"
+   ],
+   "undo": "Remove the newly scaffolded foundation files and revert the example-derived configuration changes.",
+   "size": "M"
+  },
+  {
+   "id": "E1-S2",
+   "epic": "E1",
+   "title": "Add authentication and role foundation",
+   "user_story": "As a DineFlow staff member, I want secure authentication and role-based access, so that only authorized users can use the POS, kitchen, delivery, and owner features.",
+   "inputs": [
+    "Exact authentication token type, expiry, storage, and verification method to use from the first example project"
+   ],
+   "what": "Reuse the first example project's authentication, accounts, and roles patterns for the DineFlow console and team apps under /m/.",
+   "why": "Epic E1 depends on authentication before ordering, payments, refunds, tracking, dashboards, chatbot, vendor quotes, feature guardrails, and harness can be safely built.",
+   "depends_on": [
+    "E1-S1"
+   ],
+   "files": [
+    "apps/console/src/auth",
+    "apps/console/src/m",
+    "src/modules/roles.ts"
+   ],
+   "steps": [
+    "Copy JWT authentication, role-based permissions, audit logs, and rate limiting patterns from the first example project using the agreed source paths.",
+    "Adapt role names to owner, manager, cashier, waiter, head chef, cook, rider, store keeper, customer where specified.",
+    "Add protected route examples for console and /m team apps.",
+    "Run authentication-related unit tests."
+   ],
+   "acceptance": [
+    "Authentication uses the token type, expiry, storage, and verification method agreed from the first example project.",
+    "Role-based permissions are enforced.",
+    "Audit logs and rate limiting foundations exist.",
+    "Console and team app routes are protected.",
+    "No manager PIN workflow is implemented beyond the foundation unless this story explicitly covers it."
+   ],
+   "test_cases": [
+    "Given an unauthenticated user, when they access a protected route, then they are denied with the agreed authentication failure response.",
+    "Given a user without the required role, when they access a protected route, then they are denied with the agreed authorization failure response."
+   ],
+   "check_cmd": "npm test -- --runInBand auth",
+   "references": [
+    "https://github.com/Abdullah7498/DineFlow",
+    "https://docs.auth0.com/"
+   ],
+   "undo": "Revert the authentication and role files to their prior state or remove newly added protected routes.",
+   "size": "M"
+  },
+  {
+   "id": "E1-S3",
+   "epic": "E1",
+   "title": "Add test-mode payment foundation",
+   "user_story": "As a DineFlow owner, I want payment processing to run only in test mode with environment-held keys, so that UPI QR, card, cash, and mixed payment flows can be built safely before live use.",
+   "inputs": [
+    "UPI ID / merchant account for payments",
+    "Aggregator partner API access if wanted",
+    "Exact test mode flag and environment variable names from the first example project"
+   ],
+   "what": "Reuse the first example project's UPI, statement, payments, and test-mode patterns for UPI QR to own account, status checks, bank statement match, and test-mode payment handling.",
+   "why": "Epic E1 requires test-mode payment rules and no real payment keys in repository before billing, invoices, refunds, and end-to-end payment harness work.",
+   "depends_on": [
+    "E1-S2"
+   ],
+   "files": [
+    "src/modules/upi.ts",
+    "src/modules/statement.ts",
+    "src/modules/payments.ts",
+    "services/utr-ocr"
+   ],
+   "steps": [
+    "Copy UPI QR, status check, bank statement match, and test-mode payment patterns from the first example project using the agreed source paths.",
+    "Configure payment gateway SDK with test mode only and keys through environment variables.",
+    "Add test card and UPI test flow placeholders without real keys.",
+    "Add placeholder GSTIN and FSSAI handling where required.",
+    "Run payment unit and integration tests in test mode."
+   ],
+   "acceptance": [
+    "Payments run in test mode only, using the agreed test mode flag and environment variable names.",
+    "No real payment keys are committed.",
+    "UPI QR and status check patterns are reused from the first example project, with source paths made explicit.",
+    "Test cards and UPI test flows are available for the harness.",
+    "GSTIN and FSSAI remain placeholders until owner supplies real values."
+   ],
+   "test_cases": [
+    "Given test mode is enabled, when a payment is attempted, then no real payment is processed and the test-mode response is returned.",
+    "Given a test card or UPI test flow, when the status check runs, then the expected test result is returned."
+   ],
+   "check_cmd": "npm test -- --runInBand payments",
+   "references": [
+    "https://github.com/Raktim94/nodedr-restaurant-pos",
+    "https://github.com/satisfecho/pos",
+    "https://github.com/avocadopelvis/restaurant-web-app"
+   ],
+   "undo": "Disable payment integration code and remove any test-mode-only configuration changes.",
+   "size": "L",
+   "flags": [
+    "is too big for one day (size L): split it"
+   ]
+  },
+  {
+   "id": "E1-S4",
+   "epic": "E1",
+   "title": "Add order lifecycle and live updates",
+   "user_story": "As a DineFlow restaurant user, I want the order lifecycle and live updates foundation from the first example project, so that POS, kitchen, waiter, cook, customer, and delivery apps can share consistent state.",
+   "inputs": [
+    "Exact order state transitions, event payload names, and notification channels from the first example project"
+   ],
+   "what": "",
+   "why": "",
+   "depends_on": [
+    "E1-S3"
+   ],
+   "files": [],
+   "steps": [],
+   "acceptance": [
+    "Add order lifecycle and live updates is done and shown working"
+   ],
+   "test_cases": [],
+   "check_cmd": "",
+   "references": [],
+   "undo": "",
+   "size": "M",
+   "flags": [
+    "says nothing about what is built",
+    "has fewer than 2 concrete steps",
+    "has no acceptance criteria",
+    "has 0 test case(s); give at least 2 specific inputs with expected results"
+   ]
+  },
+  {
+   "id": "E1-S5",
+   "epic": "E1",
+   "title": "Add refunds, tracking, and dashboard foundations",
+   "user_story": "As a DineFlow manager, I want refund intake, rider tracking, and dashboard foundations from the first example project, so that operations can be monitored and refunds handled with approval workflows.",
+   "inputs": [
+    "Exact refund approval states, rider tracking data fields, and dashboard metrics from the first example project"
+   ],
+   "what": "",
+   "why": "",
+   "depends_on": [
+    "E1-S4"
+   ],
+   "files": [],
+   "steps": [],
+   "acceptance": [
+    "Add refunds, tracking, and dashboard foundations is done and shown working"
+   ],
+   "test_cases": [],
+   "check_cmd": "",
+   "references": [],
+   "undo": "",
+   "size": "M",
+   "flags": [
+    "says nothing about what is built",
+    "has fewer than 2 concrete steps",
+    "has no acceptance criteria",
+    "has 0 test case(s); give at least 2 specific inputs with expected results"
+   ]
+  },
+  {
+   "id": "E1-S6",
+   "epic": "E1",
+   "title": "Add chatbot, vendor quotes, guardrails, and harness",
+   "user_story": "As a DineFlow owner, I want the reusable chatbot, vendor quote, feature guardrail, and end-to-end harness foundations from the first example project, so that operational workflows and release checks can be validated.",
+   "inputs": [
+    "Exact chatbot workflow, vendor quote, feature guardrail, and end-to-end harness scenarios from the first example project"
+   ],
+   "what": "",
+   "why": "",
+   "depends_on": [
+    "E1-S5"
+   ],
+   "files": [],
+   "steps": [],
+   "acceptance": [
+    "Add chatbot, vendor quotes, guardrails, and harness is done and shown working"
+   ],
+   "test_cases": [],
+   "check_cmd": "",
+   "references": [],
+   "undo": "",
+   "size": "M",
+   "flags": [
+    "says nothing about what is built",
+    "has fewer than 2 concrete steps",
+    "has no acceptance criteria",
+    "has 0 test case(s); give at least 2 specific inputs with expected results"
+   ]
+  },
+  {
+   "id": "E1-G1",
+   "epic": "E1",
+   "title": "Load real restaurant details and placeholders",
+   "user_story": "As a DineFlow owner, I want real menu, staff, GSTIN, FSSAI, and address data loaded or placeholder values retained until supplied, so that operations are not blocked by missing demo data.",
+   "inputs": [
+    "Real menu with prices, recipes, prep times; real staff list with skills and shifts; real name, address, GSTIN, FSSAI"
+   ],
+   "what": "Build configuration ingestion for real restaurant details and placeholder fallback values for names, numbers, GSTIN, and FSSAI until owner provides real values.",
+   "why": "Real restaurant details and placeholder handling are required context for billing, kitchen, invoicing, and reporting but lack stories.",
+   "depends_on": [
+    "E1-S1"
+   ],
+   "files": [
+    "src/config",
+    "prisma/schema.prisma",
+    "src/modules/settings"
+   ],
+   "steps": [
+    "Add placeholder config schema.",
+    "Add override ingestion fields.",
+    "Add validation warnings for missing GSTIN/FSSAI."
+   ],
+   "acceptance": [
+    "Placeholder values can be used until owner supplies real data.",
+    "Real details can be loaded later without code change."
+   ],
+   "test_cases": [
+    "Load placeholder GSTIN and FSSAI.",
+    "Attempt invalid GSTIN shows warning."
+   ],
+   "check_cmd": "npm test -- restaurant-details",
+   "references": [
+    "https://"
+   ],
+   "undo": "Reset settings to placeholder defaults.",
+   "size": "M"
+  },
+  {
+   "id": "E2-S1",
+   "epic": "E2",
+   "title": "POS billing screen for order types and table state",
+   "user_story": "As a cashier, I want to create a billing screen from an order with the correct order type and table state, so that the bill starts accurately across dine-in, takeaway, delivery, and online orders.",
+   "inputs": [
+    "Restaurant name",
+    "Address",
+    "GSTIN",
+    "FSSAI licence number",
+    "Menu prices and GST rate",
+    "Whether dine-in tables are indoor or rooftop",
+    "Existing order lifecycle data and table state"
+   ],
+   "what": "Build the cashier POS billing screen that reads the existing order lifecycle and table state, then creates a bill for dine-in, takeaway, delivery, or online orders.",
+   "why": "This is the first billing surface in the epic and depends on the existing order lifecycle and live update foundations.",
+   "depends_on": [
+    "E1-S4"
+   ],
+   "files": [
+    "apps/console/src/modules/pos-billing.ts",
+    "apps/console/src/modules/tables.ts",
+    "apps/console/prisma/schema.prisma"
+   ],
+   "steps": [
+    "Read existing order lifecycle and table state before rendering billing screen.",
+    "Render order type selector for dine-in, takeaway, delivery, and online orders.",
+    "Render table state selector or read-only table state for dine-in billing.",
+    "Create bill from existing order lifecycle data using selected order type and table state.",
+    "Skip table state for takeaway, delivery, and online orders.",
+    "Document Prisma migration step separately from user story if not runnable here."
+   ],
+   "acceptance": [
+    "Cashier can select dine-in, takeaway, delivery, or online order type on the billing screen.",
+    "When dine-in is selected, cashier can see the current table state before billing.",
+    "When takeaway, delivery, or online is selected, table state is not required or is shown as not applicable.",
+    "Bill creation uses existing order lifecycle data for the selected order type.",
+    "Bill payload includes selected order type and, for dine-in, selected table state."
+   ],
+   "test_cases": [
+    "Given a dine-in order for table 12 in ordered state, when the cashier opens billing, then the bill uses dine-in and table 12.",
+    "Given a delivery order, when the cashier opens billing, then the bill uses delivery and skips table state.",
+    "Given a takeaway order, when the cashier opens billing, then the bill uses takeaway and has no table state."
+   ],
+   "check_cmd": "npx jest pos-billing --runInBand",
+   "references": [
+    "https://github.com/Raktim94/nodedr-restaurant-pos",
+    "https://github.com/satisfecho/pos",
+    "https://github.com/avocadopelvis/restaurant-web-app"
+   ],
+   "undo": "Revert the POS billing module and migration changes.",
+   "size": "M"
+  },
+  {
+   "id": "E2-S2",
+   "epic": "E2",
+   "title": "KOT and split bill operations",
+   "user_story": "As a cashier, I want to issue KOTs and split or merge bills, so that restaurant timing and payment handling stay correct.",
+   "inputs": [
+    "Manager PIN policy for splits, merges, and KOT overrides",
+    "Order round data",
+    "Bill item data"
+   ],
+   "what": "Add KOT issuance per order round and bill split/merge operations to the POS billing flow.",
+   "why": "KOTs and split/merge bills are core cashier tasks in the billing and tables epic.",
+   "depends_on": [
+    "E2-S1",
+    "E1-S4"
+   ],
+   "files": [
+    "apps/console/src/modules/kot.ts",
+    "apps/console/src/modules/billing-splits.ts",
+    "apps/console/src/modules/tables.ts"
+   ],
+   "steps": [
+    "Create KOT service using existing order lifecycle events.",
+    "Record KOT for the current order round with timestamp and order identifiers.",
+    "Create split bill operations by item allocation or equal shares.",
+    "Create merge operations for supported tables or bills subject to policy.",
+    "Add audit logging for KOT, split, and merge actions."
+   ],
+   "acceptance": [
+    "Cashier can issue a KOT for an order round.",
+    "KOT issuance records order round, timestamp, and source order context.",
+    "Cashier can split a bill by items or equal shares.",
+    "Split bills are numbered deterministically and item allocations are preserved.",
+    "Cashier can merge tables or bills when supported by policy.",
+    "Merge action is authorized and audit logged when policy requires approval."
+   ],
+   "test_cases": [
+    "Given an order in ordered state, when the cashier issues KOT, then a KOT is recorded for the order round.",
+    "Given a bill of 3 items, when the cashier splits by items, then separate bills are created with the selected item allocations.",
+    "Given a bill of 3 items, when the cashier splits equally, then separate bills are created with equal net amounts after discounts or fees if policy defines."
+   ],
+   "check_cmd": "npx jest kot-splits --runInBand",
+   "references": [
+    "https://github.com/Raktim94/nodedr-restaurant-pos",
+    "https://github.com/satisfecho/pos"
+   ],
+   "undo": "Remove KOT and split/merge billing changes.",
+   "size": "M"
+  },
+  {
+   "id": "E2-S3",
+   "epic": "E2",
+   "title": "Discounts and complimentary items with manager approval",
+   "user_story": "As a cashier, I want to apply discounts or complimentary items with manager approval, so that pricing exceptions are controlled.",
+   "inputs": [
+    "Manager PIN and discount approval policy",
+    "Discount types and limits",
+    "Complimentary item catalog or rules"
+   ],
+   "what": "Add discount and complimentary item application that requires manager PIN approval where required.",
+   "why": "The spec requires discounts and complimentary items to need manager PIN.",
+   "depends_on": [
+    "E2-S2",
+    "E1-S2"
+   ],
+   "files": [
+    "apps/console/src/modules/discounts.ts",
+    "apps/console/src/modules/manager-auth.ts"
+   ],
+   "steps": [
+    "Wire discount validation to manager PIN workflow.",
+    "Define supported discount types, percentage versus amount limits, and tax/fare handling in policy.",
+    "Add complimentary item handling to bill.",
+    "Enforce manager PIN approval for restricted discounts or complimentary items."
+   ],
+   "acceptance": [
+    "Discounts can be applied through POS when policy permits without manager approval or with valid manager PIN approval.",
+    "Complimentary items can be applied through POS when policy permits or with valid manager PIN approval.",
+    "Manager PIN approval is enforced before restricted discount or complimentary item use.",
+    "Discount types, limits, and tax/fare handling follow configured policy."
+   ],
+   "test_cases": [
+    "Given a cashier without manager rights, when they apply a discount, then it is rejected.",
+    "Given manager approval is valid, when the discount is applied, then the bill updates.",
+    "Given an invalid manager PIN, when a restricted discount is attempted, then the action is rejected."
+   ],
+   "check_cmd": "npx jest manager-discounts --runInBand",
+   "references": [
+    "https://github.com/Abdullah7498/DineFlow"
+   ],
+   "undo": "Revert discount and manager approval changes.",
+   "size": "M"
+  },
+  {
+   "id": "E2-S4",
+   "epic": "E2",
+   "title": "GST invoice generation with HSN/SAC and CGST/SGST split",
+   "user_story": "As a cashier, I want to generate a GST invoice with HSN/SAC and CGST/SGST split, so that customer and business tax data is correct.",
+   "inputs": [
+    "Placeholder GSTIN until owner supplies real value",
+    "Placeholder restaurant service GST rate until owner confirms",
+    "HSN/SAC codes for menu items",
+    "Financial-year invoice numbering requirement"
+   ],
+   "what": "Build GST invoice generation with HSN/SAC mapping and CGST/SGST split, including invoice numbering and customer-facing invoice output.",
+   "why": "Billing cannot produce compliant tax data without HSN/SAC mapping, CGST/SGST split, invoice numbering, and customer-facing output.",
+   "depends_on": [
+    "E2-S3",
+    "E1-S2"
+   ],
+   "files": [
+    "apps/console/src/modules/gst-invoice.ts",
+    "apps/console/src/modules/tax.ts",
+    "apps/console/prisma/schema.prisma"
+   ],
+   "steps": [
+    "Map menu items to HSN/SAC codes from configured item tax data.",
+    "Calculate CGST and SGST split using configured restaurant service GST rate and item HSN/SAC data.",
+    "Generate financial-year invoice numbering sequence.",
+    "Render customer-facing GST invoice output with HSN/SAC, CGST/SGST, totals, and invoice number.",
+    "Add invoice generation workflow to billing flow."
+   ],
+   "acceptance": [
+    "Cashier can generate a GST invoice from a bill with mapped HSN/SAC codes.",
+    "Invoice includes HSN/SAC code for each menu item or line item.",
+    "Invoice calculates CGST and SGST split using the configured restaurant service GST rate.",
+    "Invoice applies the configured rounding and total tax behavior.",
+    "Invoice includes a financial-year-based invoice number.",
+    "Invoice provides customer-facing tax and total output."
+   ],
+   "test_cases": [
+    "Given a bill with menu items mapped to HSN/SAC codes and a configured CGST/SGST rate, when the cashier generates a GST invoice, then the invoice includes HSN/SAC and the correct CGST/SGST split.",
+    "Given a financial year boundary, when a new invoice is generated, then the invoice number follows the financial-year sequence."
+   ],
+   "check_cmd": "npx jest gst-invoice --runInBand",
+   "references": [
+    "https://www.gst.gov.in/",
+    "https://services.gst.gov.in/services/login"
+   ],
+   "undo": "Revert GST invoice generation module and migration changes.",
+   "size": "M"
+  },
+  {
+   "id": "E2-S5",
+   "epic": "E2",
+   "title": "POS payment collection with UPI QR, cash, card, and mixed payments",
+   "user_story": "As a cashier, I want to collect UPI QR, cash, card, and mixed payments against a bill, so that orders can be closed correctly.",
+   "inputs": [
+    "Restaurant UPI ID or merchant account",
+    "Payment gateway test credentials",
+    "Bank/UPI test numbers",
+    "Bill amount and payment status"
+   ],
+   "what": "Wire POS payment collection to existing test-mode payment foundation for UPI QR, cash, card, and mixed payments.",
+   "why": "Billing cannot close without payment collection in the required test mode.",
+   "depends_on": [
+    "E2-S4",
+    "E1-S3"
+   ],
+   "files": [
+    "apps/console/src/modules/payments.ts",
+    "apps/console/src/modules/pos-payments.ts"
+   ],
+   "steps": [
+    "Use existing UPI, payment-screenshot, and test-mode modules from the example project.",
+    "Add cash payment recording in POS billing flow.",
+    "Add card payment recording in test mode in POS billing flow.",
+    "Add UPI QR generation and test payment confirmation in POS billing flow.",
+    "Add mixed payment application to a bill.",
+    "Handle partial payment, failed payment, and overpayment behavior defined by policy."
+   ],
+   "acceptance": [
+    "Cashier can record cash payment against a bill.",
+    "Cashier can record card payment in test mode against a bill.",
+    "Cashier can generate UPI QR and confirm test payment against a bill.",
+    "Cashier can apply mixed payment to a bill.",
+    "Mixed payment records cash, card, and UPI components against the bill."
+   ],
+   "test_cases": [
+    "Given a bill amount of 500 INR, when the cashier uses UPI test mode, then payment is confirmed.",
+    "Given cash payment of 300 INR, when applied, then remaining balance is 200 INR.",
+    "Given a bill amount of 500 INR, when a mixed payment of 200 cash and 300 UPI test mode is applied, then bill balance is zero."
+   ],
+   "check_cmd": "npx jest pos-payments --runInBand",
+   "references": [
+    "https://github.com/avocadopelvis/restaurant-web-app",
+    "https://github.com/Raktim94/nodedr-restaurant-pos"
+   ],
+   "undo": "Revert POS payment integration changes.",
+   "size": "M"
+  },
+  {
+   "id": "E2-S6",
+   "epic": "E2",
+   "title": "Day close with cash count and UPI reconciliation",
+   "user_story": "As a cashier, I want to run a day close with cash count and UPI reconciliation, so that end-of-day cash and payment records are accurate.",
+   "inputs": [
+    "Cash count details",
+    "Bank statement or UPI settlement data",
+    "Day end reporting preferences",
+    "UPI payment records"
+   ],
+   "what": "Add day close workflow for cash count, UPI matched against bank statement, and end-of-day payment summary.",
+   "why": "Day close is explicitly in the billing epic and depends on payment records.",
+   "depends_on": [
+    "E2-S5",
+    "E1-S5"
+   ],
+   "files": [
+    "apps/console/src/modules/day-close.ts",
+    "apps/console/src/modules/statement.ts"
+   ],
+   "steps": [
+    "Use existing statement and payment reconciliation modules from the example project.",
+    "Add cash count input and validation at day close.",
+    "Reconcile recorded UPI payments against statement data.",
+    "Generate end-of-day cash and UPI payment summary.",
+    "Run day close workflow and report totals."
+   ],
+   "acceptance": [
+    "Cashier can perform cash count at day close.",
+    "Cash count is validated against expected cash payment totals or configured rules.",
+    "UPI payments can be reconciled against statement data.",
+    "Day close reports cash and UPI totals.",
+    "End-of-day payment summary includes cash, UPI, and other recorded payment totals."
+   ],
+   "test_cases": [
+    "Given UPI test payments of 1000 INR, when day close runs, then UPI total is reconciled.",
+    "Given cash count of 2000 INR against expected cash payments of 2000 INR, when day close runs, then cash count passes reconciliation."
+   ],
+   "check_cmd": "npx jest day-close --runInBand",
+   "references": [
+    "https://github.com/Raktim94/nodedr-restaurant-pos"
+   ],
+   "undo": "Revert day close changes.",
+   "size": "M"
+  },
+  {
+   "id": "E2-S7",
+   "epic": "E2",
+   "title": "Delivery and rider billing surface integration",
+   "user_story": "As a cashier, I want delivery orders to flow into billing with rider pickup and delivery payment handling, so that delivery revenue is captured correctly.",
+   "inputs": [
+    "Delivery zone and rider details",
+    "Delivery payment method preferences",
+    "Delivery order and rider payment data"
+   ],
+   "what": "Build delivery and rider billing surface integration for delivery orders, rider pickup, delivery fee, commission, and refund handling in billing flow.",
+   "why": "Delivery revenue must be captured correctly in billing and rider surfaces.",
+   "depends_on": [
+    "E2-S5",
+    "E2-S6",
+    "E1-S6"
+   ],
+   "files": [
+    "apps/console/src/modules/delivery-billing.ts",
+    "apps/console/src/modules/rider.ts",
+    "apps/console/src/modules/payments.ts"
+   ],
+   "steps": [
+    "Integrate delivery order billing with rider pickup and delivery payment handling.",
+    "Add delivery fee and commission handling to delivery bill.",
+    "Add refund handling for rider or delivery payments when policy requires.",
+    "Wire delivery billing surface to payment and day close flows."
+   ],
+   "acceptance": [
+    "Cashier can bill delivery orders with rider pickup and delivery payment handling.",
+    "Delivery bill includes delivery fee and commission handling according to policy.",
+    "Delivery payment can be recorded and reconciled through existing payment flow.",
+    "Refund handling for delivery payments follows manager approval policy."
+   ],
+   "test_cases": [
+    "Given a delivery order with rider pickup, when the cashier bills the order, then delivery fee and commission are applied.",
+    "Given a delivery payment is made, when it is recorded, then delivery bill payment status updates."
+   ],
+   "check_cmd": "npx jest delivery-billing --runInBand",
+   "references": [
+    "https://github.com/Raktim94/nodedr-restaurant-pos"
+   ],
+   "undo": "Revert delivery billing integration changes.",
+   "size": "M"
+  },
+  {
+   "id": "E2-G1",
+   "epic": "E2",
+   "title": "Configure outlet setup and order zones",
+   "user_story": "As a DineFlow owner, I want the outlet setup configured with one outlet, multi-cuisine family restaurant, indoor and rooftop tables, takeaway counter, and delivery radius, so that orders and billing reflect the real operation.",
+   "inputs": [
+    "Owner-supplied outlet name, address, phone, cuisine type, delivery radius in km, indoor and rooftop table counts"
+   ],
+   "what": "Build outlet setup covering one outlet, multi-cuisine family restaurant, 24 indoor/rooftop tables, takeaway counter, and own delivery within 6 km, plus order zone mapping.",
+   "why": "Outlet setup is prerequisite for table billing, order types, and delivery scope and is not covered by existing stories.",
+   "depends_on": [
+    "E2-S1"
+   ],
+   "files": [
+    "prisma/schema.prisma",
+    "src/modules/outlets",
+    "src/modules/tables",
+    "src/modules/orders"
+   ],
+   "steps": [
+    "Add outlet configuration model and validation.",
+    "Add indoor/rooftop table zoning.",
+    "Add takeaway counter mode.",
+    "Add delivery radius configuration."
+   ],
+   "acceptance": [
+    "Outlet can be configured as one multi-cuisine family restaurant.",
+    "Indoor and rooftop tables are assigned and counted.",
+    "Takeaway counter mode is enabled.",
+    "Delivery radius is set to 6 km."
+   ],
+   "test_cases": [
+    "Create outlet with 24 tables across indoor and rooftop zones.",
+    "Verify takeaway counter appears in order types."
+   ],
+   "check_cmd": "npx prisma validate && npm test -- outlet",
+   "references": [
+    "https://"
+   ],
+   "undo": "Remove outlet-specific configuration and revert to default demo outlet.",
+   "size": "M"
+  },
+  {
+   "id": "E2-G2",
+   "epic": "E2",
+   "title": "Build menu catalog and pricing",
+   "user_story": "As a restaurant operator, I want an about 80-item menu with half/full variants, add-ons, recipes, INR prices, and 5% GST, so that billing and kitchen use one accurate menu source.",
+   "inputs": [
+    "Menu items about 80, half/full variants, add-ons, recipes, INR prices, GST 5%"
+   ],
+   "what": "Implement menu catalog with item variants, add-ons, recipes, INR pricing, and GST rate configuration.",
+   "why": "Menu requirements lack a dedicated story and are central to billing, KOT, invoicing, and reporting.",
+   "depends_on": [
+    "E2-S1",
+    "E2-S4"
+   ],
+   "files": [
+    "src/modules/menu",
+    "src/modules/billing",
+    "src/modules/kitchen"
+   ],
+   "steps": [
+    "Create menu item model.",
+    "Add variants and add-ons.",
+    "Add recipe and prep metadata.",
+    "Configure GST 5%."
+   ],
+   "acceptance": [
+    "80-item menu can be configured.",
+    "Half/full variants and add-ons supported.",
+    "INR prices and 5% GST applied."
+   ],
+   "test_cases": [
+    "Create menu item with half and full variants.",
+    "Add add-on to menu item."
+   ],
+   "check_cmd": "npx prisma validate && npm test -- menu",
+   "references": [
+    "https://"
+   ],
+   "undo": "Delete test menu changes and restore demo menu.",
+   "size": "M"
+  },
+  {
+   "id": "E3-S1",
+   "epic": "E3",
+   "title": "Add kitchen station and cook skill model",
+   "user_story": "As a restaurant manager, I want each cook to have station skills with levels and shifts, so that the kitchen can allocate dishes safely.",
+   "inputs": [
+    "Names of the cooks, their station skills with levels, and shifts",
+    "Kitchen station names and dish-to-station mappings"
+   ],
+   "what": "Create Prisma models and API for kitchen stations, menu item station mapping, standard prep time, required skills, cook skills with levels, and shifts.",
+   "why": "The allocation engine cannot work until it knows which cook can perform which station task.",
+   "depends_on": [
+    "E2-S1"
+   ],
+   "files": [
+    "prisma/schema.prisma",
+    "src/modules/kitchen/types.ts",
+    "src/modules/kitchen/router.ts"
+   ],
+   "steps": [
+    "Create Prisma models for KitchenStation, MenuItem, Cook, CookSkill, and CookShift, including dish-to-menu-item station mapping and required-skills mapping.",
+    "Add API endpoints to create and list kitchen stations, cooks, skill assignments, shifts, menu item station mappings, standard prep times, and required skills.",
+    "Add validation for required skill level and shift times, including concrete initial skill-level bounds and shift storage rules without inventing handover policy.",
+    "Run Prisma migration and generate client."
+   ],
+   "acceptance": [
+    "A cook can have multiple station skills with levels.",
+    "Each menu item maps to one station and has a standard prep time.",
+    "Each dish records required skills.",
+    "Shifts are stored per cook."
+   ],
+   "test_cases": [
+    "Create cook with tandoor skill level 2 and lunch shift: Response returns cook skill and shift",
+    "Create menu item with curry station and standard prep time 12: Response returns station and prep time"
+   ],
+   "check_cmd": "npx prisma migrate dev --name kitchen_station_cook_skill",
+   "references": [
+    "https://www.prisma.io/docs/v7/prisma-orm/quickstart/postgresql"
+   ],
+   "undo": "Remove kitchen-related Prisma models and migration.",
+   "size": "M"
+  },
+  {
+   "id": "E3-S2",
+   "epic": "E3",
+   "title": "Add KOT arrival dish assignment queue",
+   "user_story": "As a head chef, I want a KOT to be split into dishes and assigned to the earliest-capable cook, so that kitchen work starts quickly.",
+   "inputs": [
+    "KOT details from POS order",
+    "Dish station and skill requirements"
+   ],
+   "what": "Build KOT arrival handler that splits order items into dishes and assigns each dish to a cook based on skill, queue, batching, and fairness.",
+   "why": "This is the core kitchen allocation behavior.",
+   "depends_on": [
+    "E3-S1",
+    "E2-S2"
+   ],
+   "files": [
+    "src/modules/kitchen/kot.service.ts",
+    "src/modules/kitchen/kot.router.ts",
+    "src/modules/kitchen/allotment.ts"
+   ],
+   "steps": [
+    "Create KOT service that creates kitchen tickets from order.",
+    "Split ticket items into station dishes, including modifiers, quantity splitting, and menu item mapping.",
+    "Assign each dish using skill, queue, batching, and fairness rules, with batching and fairness policy defined enough for initial implementation and remaining edge cases moved to later story.",
+    "Persist assignments and queue state."
+   ],
+   "acceptance": [
+    "Each dish is assigned to a cook with required skill.",
+    "Batched dishes such as two butter naans can go to same cook.",
+    "Fairness across shift is considered.",
+    "KOT arrival creates cook queue entries."
+   ],
+   "test_cases": [
+    "KOT with two butter naans assigns both to same capable cook: Assignment uses batching rule",
+    "KOT with curry dish assigns to cook with curry skill: Assignment respects required skill"
+   ],
+   "check_cmd": "npm test -- kitchen-kot-assignment",
+   "references": [
+    "https://github.com/Raktim94/nodedr-restaurant-pos"
+   ],
+   "undo": "Delete created KOT and kitchen queue records.",
+   "size": "L",
+   "flags": [
+    "is too big for one day (size L): split it"
+   ]
+  },
+  {
+   "id": "E3-S3",
+   "epic": "E3",
+   "title": "Add cook start and done timing",
+   "user_story": "As a cook, I want to start and mark done for my assigned dishes, so that timing and wait estimates are accurate.",
+   "inputs": [
+    "Cook identity",
+    "Assigned dish and start time"
+   ],
+   "what": "Implement cook app start/done actions with audit records and prevent moving started dishes.",
+   "why": "Every start and done must be recorded for prep learning and wait time.",
+   "depends_on": [
+    "E3-S2"
+   ],
+   "files": [
+    "src/modules/kitchen/cook.service.ts",
+    "src/modules/kitchen/cook.router.ts",
+    "src/modules/kitchen/timing.ts"
+   ],
+   "steps": [
+    "Create start dish endpoint for assigned cook, with cook identity authorization check.",
+    "Create done dish endpoint for started dish, with allowed status transition check.",
+    "Record timestamps and status transitions and audit records.",
+    "Prevent reassignment after start, coordinating status rule with E3-S4."
+   ],
+   "acceptance": [
+    "Cook can start and done assigned dish.",
+    "Started dish cannot be reassigned.",
+    "Start and done timestamps are stored."
+   ],
+   "test_cases": [
+    "Cook starts assigned dish: Start timestamp recorded",
+    "Cook tries to reassign started dish: Reassignment rejected"
+   ],
+   "check_cmd": "npm test -- kitchen-start-done",
+   "references": [
+    "https://github.com/Raktim94/nodedr-restaurant-pos"
+   ],
+   "undo": "Revert dish status to unstarted and clear timing.",
+   "size": "M"
+  },
+  {
+   "id": "E3-S4",
+   "epic": "E3",
+   "title": "Add head chef drag reassignment",
+   "user_story": "As a head chef, I want to drag a dish to another cook, so that I can reallocate work when needed.",
+   "inputs": [
+    "Head chef identity",
+    "Dish id and target cook id"
+   ],
+   "what": "Implement head chef drag-and-drop reassignment that respects unstarted status and updates queues.",
+   "why": "Head chef must resolve bottlenecks manually.",
+   "depends_on": [
+    "E3-S3"
+   ],
+   "files": [
+    "src/modules/kitchen/headchef.router.ts",
+    "src/modules/kitchen/allotment.ts",
+    "apps/console/src/components/KitchenBoard.tsx"
+   ],
+   "steps": [
+    "Add head chef endpoint to reassign unstarted dish using dish id and target cook id.",
+    "Update source and target cook queues.",
+    "Emit live update via existing kitchen realtime mechanism.",
+    "Log reassignment."
+   ],
+   "acceptance": [
+    "Head chef can drag unstarted dish to another cook.",
+    "Started dish cannot be reassigned.",
+    "Queues update immediately."
+   ],
+   "test_cases": [
+    "Head chef drags unstarted dish to available cook: Assignment updates",
+    "Head chef drags started dish: Reassignment rejected"
+   ],
+   "check_cmd": "npm test -- kitchen-head-chef-reassignment",
+   "references": [
+    "https://github.com/Raktim94/nodedr-restaurant-pos"
+   ],
+   "undo": "Restore original cook assignment.",
+   "size": "M"
+  },
+  {
+   "id": "E3-S5",
+   "epic": "E3",
+   "title": "Add cook break and shift queue handover",
+   "user_story": "As a restaurant manager, I want the queue moved when a cook breaks or shifts end, so that no dish waits unfairly.",
+   "inputs": [
+    "Cook id and break or shift end event",
+    "Other available cooks"
+   ],
+   "what": "Implement break handling and shift-end queue handover to remaining cooks.",
+   "why": "Queue continuity is required during shifts.",
+   "depends_on": [
+    "E3-S2",
+    "E3-S4"
+   ],
+   "files": [
+    "src/modules/kitchen/break.service.ts",
+    "src/modules/kitchen/queue.ts"
+   ],
+   "steps": [
+    "Add break state for cook.",
+    "Move active queue to other cooks when break starts.",
+    "Handle shift end handover.",
+    "Notify head chef and cooks."
+   ],
+   "acceptance": [
+    "Break pauses cook queue.",
+    "Queue moves to others.",
+    "Shift end moves queue correctly.",
+    "Started dishes remain with original cook."
+   ],
+   "test_cases": [
+    "Cook goes on break: Queue moves to remaining cooks",
+    "Cook shift ends: Queue handover completes"
+   ],
+   "check_cmd": "npm test -- kitchen-break-shift-handover",
+   "references": [],
+   "undo": "Clear break state and restore queue assignments.",
+   "size": "M",
+   "flags": [
+    "acceptance item is not checkable: \"Shift end moves queue correctly.\" (say what to observe, with a number or exact result)"
+   ]
+  },
+  {
+   "id": "E3-S6",
+   "epic": "E3",
+   "title": "Add live wait time range and queue simulation",
+   "user_story": "As a customer or waiter, I want to see a ready-in range and live updates, so that I know when food will arrive.",
+   "inputs": [
+    "Dish prep times and cook queue state",
+    "Delivery route time and rider position"
+   ],
+   "what": "Implement queue simulation for start and ready times, customer/waiter range display, delivery route addition, and late alerts.",
+   "why": "The live wait time is a core epic requirement.",
+   "depends_on": [
+    "E3-S2",
+    "E3-S3",
+    "E3-S5"
+   ],
+   "files": [
+    "src/modules/kitchen/waittime.ts",
+    "src/modules/kitchen/live.ts",
+    "apps/customer/src/screens/WaitTime.tsx",
+    "apps/waiter/src/screens/DishReadyTime.tsx"
+   ],
+   "steps": [
+    "Implement median prep time learning from last 30 start/done records.",
+    "Run queue simulation on changes.",
+    "Return ready range for dish and order.",
+    "Add delivery route time and rider position.",
+    "Add late alert after more than 5 minutes.",
+    "Add dashboard estimate accuracy report."
+   ],
+   "acceptance": [
+    "Dish shows ready range instead of exact minute.",
+    "Order ready time updates via queue simulation.",
+    "Delivery adds route time and rider position.",
+    "Late alert fires after more than 5 minutes.",
+    "Estimate accuracy is reportable."
+   ],
+   "test_cases": [
+    "Queue simulation returns start and ready times: Expected times calculated",
+    "Customer sees ready in 12-16 min range: Range returned",
+    "Delivery adds route time and rider position: Ready time includes route"
+   ],
+   "check_cmd": "npm test -- kitchen-wait-time-simulation",
+   "references": [
+    "https://dev.to/franklinthaker/real-time-data-with-server-sent-events-sse-in-nodejs-4hba",
+    "https://www.blackslate.io/articles/real-time-communication-with-nodejs-express-websockets"
+   ],
+   "undo": "Disable live wait time endpoints and revert queue timing.",
+   "size": "L",
+   "flags": [
+    "is too big for one day (size L): split it"
+   ]
+  },
+  {
+   "id": "E3-G2",
+   "epic": "E3",
+   "title": "Define staffing roster and skill shifts",
+   "user_story": "As a kitchen manager, I want the full staffing roster with head chef, cooks, riders, store keeper, cashiers, and waiters with skills and shifts, so that assignments and reports use real roles.",
+   "inputs": [
+    "1 head chef, 8 cooks with station skills and shifts, 3 delivery riders, 1 store keeper, 2 cashiers, 6 waiters/captains"
+   ],
+   "what": "Build staff roster model with individual cooks, station skills, shifts, cashiers, waiters, riders, and store keeper roles.",
+   "why": "Staffing requirements are not fully covered and are needed for cook allocation, delivery, billing, and reporting.",
+   "depends_on": [
+    "E3-S1"
+   ],
+   "files": [
+    "src/modules/staff",
+    "src/modules/kitchen",
+    "src/modules/delivery"
+   ],
+   "steps": [
+    "Add staff role model.",
+    "Add station skills.",
+    "Add shifts.",
+    "Add rider and cashier staff records."
+   ],
+   "acceptance": [
+    "Head chef, 8 cooks, 3 riders, store keeper, 2 cashiers, and 6 waiters can be configured.",
+    "Cook station skills and shifts assigned."
+   ],
+   "test_cases": [
+    "Create cook with station skill and shift.",
+    "Create delivery rider assignment record."
+   ],
+   "check_cmd": "npm test -- staff-roster",
+   "references": [
+    "https://"
+   ],
+   "undo": "Remove test staff assignments.",
+   "size": "M"
+  },
+  {
+   "id": "E3-G3",
+   "epic": "E3",
+   "title": "Learn median and spread prep times",
+   "user_story": "As a head chef, I want median and spread of last 30 start/done times calculated with standard time until data, so that cook timing benchmarks are evidence-based.",
+   "inputs": [
+    "Start and done timestamps for last 30 orders"
+   ],
+   "what": "Build prep time learning report calculating median and spread of last 30 start/done times and standard time until sufficient data.",
+   "why": "Prep time learning requirements are not fully covered by E3-S3 and need benchmark calculation.",
+   "depends_on": [
+    "E3-S3"
+   ],
+   "files": [
+    "src/modules/kitchen",
+    "src/modules/reports"
+   ],
+   "steps": [
+    "Query last 30 start/done pairs.",
+    "Calculate median and spread.",
+    "Define standard time threshold."
+   ],
+   "acceptance": [
+    "Median and spread computed from last 30 timings.",
+    "Standard time shown until enough data."
+   ],
+   "test_cases": [
+    "Calculate prep times for 30 orders."
+   ],
+   "check_cmd": "npm test -- prep-time-learning",
+   "references": [
+    "https://"
+   ],
+   "undo": "No persistent change; recalculate report.",
+   "size": "M",
+   "flags": [
+    "has 1 test case(s); give at least 2 specific inputs with expected results"
+   ]
+  },
+  {
+   "id": "E4-S1",
+   "epic": "E4",
+   "title": "Customer wait-time estimate display",
+   "user_story": "As a customer, I want to see an estimated wait time for each dish, so that I know when my food will be ready.",
+   "inputs": [],
+   "what": "Add customer-facing wait-time estimate display for dine-in and takeaway orders, using learned prep medians and queue simulation, with bounded ranges sourced from actual queue state.",
+   "why": "Customers need honest wait ranges before ordering or while waiting for food, and estimates must be bounded and verifiable from real queue state.",
+   "depends_on": [
+    "E3-S6"
+   ],
+   "files": [
+    "apps/customer/src/screens/WaitTimeDisplay.tsx",
+    "src/modules/waitTime.ts",
+    "src/modules/waitTime.test.ts"
+   ],
+   "steps": [
+    "Create wait-time calculation module from learned prep medians and queue simulation.",
+    "Add customer wait-time range display to order status screen.",
+    "Add waiter app display of per-dish ready time.",
+    "Run unit tests for estimate calculation.",
+    "Move any advanced queue simulation tuning to a later story if needed.",
+    "Define independent calculation verification inputs before release.",
+    "Define escalation behavior for unknown prep medians or disconnected queue state before release."
+   ],
+   "acceptance": [
+    "Customer sees a bounded range like ready in 12-16 min for each dish.",
+    "Estimate recalculates on new order, start, done, reassignment, or cook break.",
+    "Waiter app shows same per-dish ready time.",
+    "Estimate is sourced from learned prep medians and current queue state and is independently verifiable from calculation inputs."
+   ],
+   "test_cases": [
+    "Input: prep median 10 min, queue 2 cooks, dish standard 12 min; expected range 12-16 min.",
+    "nInput: cook starts dish; expected estimate updates.",
+    "Input: cook goes on break; expected estimate accounts for break.",
+    "Input: unknown prep median; expected estimate uses fallback or flags unknown state without silently overstating confidence."
+   ],
+   "check_cmd": "npx jest src/modules/waitTime.test.ts",
+   "references": [
+    "https://dev.to/franklinthaker/real-time-data-with-server-sent-events-sse-in-nodejs-4hba"
+   ],
+   "undo": "Remove wait-time calculation module and UI bindings.",
+   "size": "M"
+  },
+  {
+   "id": "E4-S2",
+   "epic": "E4",
+   "title": "Wait-time late alert and accuracy report",
+   "user_story": "As a head chef, I want to get alerted when an order will be late, so that I can adjust the kitchen plan.",
+   "inputs": [],
+   "what": "Add late-order alert when shown wait exceeds actual ready time by more than 5 minutes, plus head chef alert UI.",
+   "why": "Kitchen must react quickly when estimates are wrong.",
+   "depends_on": [
+    "E4-S1"
+   ],
+   "files": [
+    "src/modules/waitTimeAlerts.ts",
+    "apps/kitchen/src/screens/LateAlert.tsx"
+   ],
+   "steps": [
+    "Track shown wait range and actual ready time.",
+    "Trigger alert when lateness exceeds 5 minutes.",
+    "Notify head chef and update customer screen with reason.",
+    "Run alert tests."
+   ],
+   "acceptance": [
+    "Head chef receives alert when predicted wait is more than 5 minutes late.",
+    "Customer screen updates with reason for delay."
+   ],
+   "test_cases": [
+    "Input: shown ready in 12 min, actual ready in 18 min; expected alert triggered.",
+    "Input: shown ready in 12 min, actual ready in 14 min; expected no alert."
+   ],
+   "check_cmd": "npx jest src/modules/waitTimeAlerts.test.ts",
+   "references": [
+    "https://dev.to/franklinthaker/real-time-data-with-server-sent-events-sse-in-nodejs-4hba"
+   ],
+   "undo": "Remove alert rules and notification wiring.",
+   "size": "M"
+  },
+  {
+   "id": "E4-S3",
+   "epic": "E4",
+   "title": "Wait-time accuracy dashboard report",
+   "user_story": "As a restaurant owner, I want to see wait-time estimate accuracy by item, cook, and hour, so that I can improve planning.",
+   "inputs": [],
+   "what": "Add operational report for wait-time accuracy using shown ranges vs actual ready times, aggregated by item, cook, and hour.",
+   "why": "Owner needs to judge estimate quality and training needs.",
+   "depends_on": [
+    "E4-S2"
+   ],
+   "files": [
+    "src/modules/reports/waitTimeAccuracy.ts",
+    "apps/console/src/reports/WaitTimeAccuracy.tsx"
+   ],
+   "steps": [
+    "Aggregate shown range and actual ready time per item, cook, hour.",
+    "Render dashboard report.",
+    "Run report tests."
+   ],
+   "acceptance": [
+    "Owner dashboard shows wait-time estimate accuracy per item, cook, and hour with observable totals and pass/fail checks."
+   ],
+   "test_cases": [
+    "Input: item shown 12-16 min, ready 15 min; expected accuracy calculation marks estimate within range and reports actual ready time.",
+    "Input: item shown 12-16 min, ready 30 min; expected accuracy calculation marks estimate outside range and reports variance."
+   ],
+   "check_cmd": "npx jest src/modules/reports/waitTimeAccuracy.test.ts",
+   "references": [
+    "https://dev.to/franklinthaker/real-time-data-with-server-sent-events-sse-in-nodejs-4hba"
+   ],
+   "undo": "Remove report module and dashboard card.",
+   "size": "M"
+  },
+  {
+   "id": "E4-S4",
+   "epic": "E4",
+   "title": "Online and delivery ordering flow",
+   "user_story": "As a customer, I want to place online pickup or delivery orders, so that I can order from the restaurant.",
+   "inputs": [
+    "Owner must supply restaurant ordering page URL, delivery radius, rider assignment preferences, and aggregator access status if any."
+   ],
+   "what": "Add customer online ordering page/app for pickup or delivery with menu, cart, checkout, and order creation.",
+   "why": "Supports delivery and online orders required by epic goal.",
+   "depends_on": [
+    "E1-S4",
+    "E3-S6"
+   ],
+   "files": [
+    "apps/customer/src/screens/OnlineOrder.tsx",
+    "src/modules/onlineOrders.ts"
+   ],
+   "steps": [
+    "Add online order types pickup and delivery.",
+    "Add menu cart and checkout flow.",
+    "Create order with delivery or pickup type.",
+    "Run integration tests for order creation."
+   ],
+   "acceptance": [
+    "Customer can order pickup or delivery from online page.",
+    "Order created with correct type and status."
+   ],
+   "test_cases": [
+    "Input: delivery order with two items; expected order type delivery and status created.",
+    "Input: pickup order with one item; expected order type pickup and status created."
+   ],
+   "check_cmd": "npx jest src/modules/onlineOrders.test.ts",
+   "references": [
+    "https://github.com/avocadopelvis/restaurant-web-app"
+   ],
+   "undo": "Remove online ordering flow.",
+   "size": "M"
+  },
+  {
+   "id": "E4-S5",
+   "epic": "E4",
+   "title": "Delivery tracking and rider integration",
+   "user_story": "As a delivery customer, I want to track my rider live, so that I know where my order is.",
+   "inputs": [
+    "Owner must supply Traccar server URL, rider app setup, delivery zone, and route planner details."
+   ],
+   "what": "Add delivery tracking using Traccar and route planner with live rider position and ETA.",
+   "why": "Delivery tracking is core to epic goal.",
+   "depends_on": [
+    "E4-S4",
+    "E1-S5"
+   ],
+   "files": [
+    "src/modules/deliveryTracking.ts",
+    "apps/customer/src/screens/DeliveryTracking.tsx"
+   ],
+   "steps": [
+    "Integrate Traccar tracking module.",
+    "Add rider live position and ETA display.",
+    "Run tracking tests."
+   ],
+   "acceptance": [
+    "Customer sees live rider position and ETA for delivery order."
+   ],
+   "test_cases": [
+    "Input: rider moves; expected tracking position updates.",
+    "Input: rider assigned to delivery zone; expected ETA is calculated and displayed."
+   ],
+   "check_cmd": "npx jest src/modules/deliveryTracking.test.ts",
+   "references": [
+    "https://github.com/Raktim94/nodedr-restaurant-pos"
+   ],
+   "undo": "Remove delivery tracking integration.",
+   "size": "M"
+  },
+  {
+   "id": "E4-S6",
+   "epic": "E4",
+   "title": "Customer feedback collection",
+   "user_story": "As a customer, I want to submit feedback for an order, so that the restaurant can improve service.",
+   "inputs": [
+    "Owner must supply feedback channels and whether feedback is optional or required."
+   ],
+   "what": "Add per-order customer feedback capture and storage.",
+   "why": "Feedback is part of epic goal.",
+   "depends_on": [
+    "E4-S4"
+   ],
+   "files": [
+    "src/modules/feedback.ts",
+    "apps/customer/src/screens/Feedback.tsx"
+   ],
+   "steps": [
+    "Add feedback submission endpoint.",
+    "Add customer feedback UI.",
+    "Run feedback tests."
+   ],
+   "acceptance": [
+    "Customer can submit feedback for an order."
+   ],
+   "test_cases": [
+    "Input: order ID and rating; expected feedback saved."
+   ],
+   "check_cmd": "npx jest src/modules/feedback.test.ts",
+   "references": [
+    "https://github.com/satisfecho/pos"
+   ],
+   "undo": "Remove feedback module and UI.",
+   "size": "M",
+   "flags": [
+    "has 1 test case(s); give at least 2 specific inputs with expected results"
+   ]
+  },
+  {
+   "id": "E4-S7",
+   "epic": "E4",
+   "title": "Sales and GST operational report",
+   "user_story": "As a restaurant owner, I want to see sales and GST reports, so that I can manage billing and tax accurately.",
+   "inputs": [
+    "Owner must supply GSTIN placeholder or real value, tax rates, and accounting period preferences."
+   ],
+   "what": "Add sales and GST summary report from orders and invoices.",
+   "why": "Owner dashboard needs sales and GST reporting.",
+   "depends_on": [
+    "E2-S4",
+    "E2-S6"
+   ],
+   "files": [
+    "src/modules/reports/salesGst.ts",
+    "apps/console/src/reports/SalesGst.tsx"
+   ],
+   "steps": [
+    "Aggregate sales by order type and payment method.",
+    "Summarize GST CGST/SGST split and invoice totals.",
+    "Render report in owner dashboard.",
+    "Run tests."
+   ],
+   "acceptance": [
+    "Owner dashboard shows sales and GST summary with exact observable totals and CGST/SGST split for the selected period."
+   ],
+   "test_cases": [
+    "Input: order with CGST/SGST split; expected report totals correct.",
+    "Input: mixed payment order; expected sales summary separates cash, UPI, card, and delivery/takeaway totals correctly."
+   ],
+   "check_cmd": "npx jest src/modules/reports/salesGst.test.ts",
+   "references": [
+    "https://www.gst.gov.in/"
+   ],
+   "undo": "Remove sales/GST report module and dashboard card.",
+   "size": "M"
+  },
+  {
+   "id": "E4-S8",
+   "epic": "E4",
+   "title": "Cook performance and stock usage reports",
+   "user_story": "As a restaurant owner, I want to see cook performance and stock usage reports, so that I can manage kitchen and inventory.",
+   "inputs": [
+    "Owner must supply staff list, menu recipes, and stock count baselines."
+   ],
+   "what": "Add cook performance and stock usage/wastage reports.",
+   "why": "Operational reporting required by epic goal.",
+   "depends_on": [
+    "E3-S3",
+    "E2-S4",
+    "E1-S5"
+   ],
+   "files": [
+    "src/modules/reports/cookStock.ts",
+    "apps/console/src/reports/CookStock.tsx"
+   ],
+   "steps": [
+    "Aggregate cook dish times and prep vs standard.",
+    "Aggregate stock usage and wastage from recipes.",
+    "Render owner dashboard reports.",
+    "Run tests."
+   ],
+   "acceptance": [
+    "Owner dashboard shows cook performance and stock usage/wastage reports."
+   ],
+   "test_cases": [
+    "Input: cook prep time vs standard; expected performance metric correct."
+   ],
+   "check_cmd": "npx jest src/modules/reports/cookStock.test.ts",
+   "references": [
+    "https://github.com/Raktim94/nodedr-restaurant-pos"
+   ],
+   "undo": "Remove cook/stock report modules and dashboard cards.",
+   "size": "M",
+   "flags": [
+    "has 1 test case(s); give at least 2 specific inputs with expected results"
+   ]
+  },
+  {
+   "id": "E4-G2",
+   "epic": "E4",
+   "title": "Add sales breakdown by order dimensions",
+   "user_story": "As a restaurant operator, I want sales reports broken down by hour, item, category, order type, and payment method, so that I can identify demand and revenue patterns.",
+   "inputs": [
+    "Sales transactions with timestamps, item, category, order type, payment method"
+   ],
+   "what": "Implement operational sales report with breakdowns by hour, item, category, order type, and payment method.",
+   "why": "Reports requirements are only partially covered and sales breakdowns are required for demo dashboard.",
+   "depends_on": [
+    "E4-S7"
+   ],
+   "files": [
+    "src/modules/reports",
+    "src/modules/sales"
+   ],
+   "steps": [
+    "Aggregate sales by hour.",
+    "Aggregate by item and category.",
+    "Aggregate by order type and payment method."
+   ],
+   "acceptance": [
+    "Sales report shows hour, item, category, order type, and payment method totals."
+   ],
+   "test_cases": [
+    "Generate sales report for mixed order types."
+   ],
+   "check_cmd": "npm test -- sales-report",
+   "references": [
+    "https://"
+   ],
+   "undo": "Clear generated report cache.",
+   "size": "M",
+   "flags": [
+    "has 1 test case(s); give at least 2 specific inputs with expected results"
+   ]
+  },
+  {
+   "id": "E4-G3",
+   "epic": "E4",
+   "title": "Integrate delivery route planner",
+   "user_story": "As a delivery manager, I want delivery route planner integration for route time and rider live position, so that dispatch uses optimized routes and live rider tracking.",
+   "inputs": [
+    "Route planner API credentials, delivery addresses, rider live coordinates"
+   ],
+   "what": "Integrate delivery route planner for route time estimates and rider live position tracking.",
+   "why": "Route planner integration for delivery route time and rider live position is not clearly covered.",
+   "depends_on": [
+    "E4-S5"
+   ],
+   "files": [
+    "src/modules/delivery",
+    "src/modules/routing",
+    "src/modules/tracking"
+   ],
+   "steps": [
+    "Configure route planner API.",
+    "Calculate route time.",
+    "Subscribe rider live position updates."
+   ],
+   "acceptance": [
+    "Route time can be estimated.",
+    "Rider live position updates flow to tracking."
+   ],
+   "test_cases": [
+    "Calculate route time for delivery order."
+   ],
+   "check_cmd": "npm test -- delivery-routing",
+   "references": [
+    "https://"
+   ],
+   "undo": "Disable route integration and use manual dispatch.",
+   "size": "M",
+   "flags": [
+    "has 1 test case(s); give at least 2 specific inputs with expected results"
+   ]
+  },
+  {
+   "id": "E4-G4",
+   "epic": "E4",
+   "title": "Add table turn time report",
+   "user_story": "As a restaurant manager, I want table turn time report, so that I can measure seating efficiency and improve table usage.",
+   "inputs": [
+    "Table session start, order completion, table release timestamps"
+   ],
+   "what": "Implement operational table turn time report from seating to completion and release.",
+   "why": "Table turn time report is not clearly covered by any story and supports operational reporting.",
+   "depends_on": [
+    "E4-S8"
+   ],
+   "files": [
+    "src/modules/reports",
+    "src/modules/tables"
+   ],
+   "steps": [
+    "Calculate turn time per table.",
+    "Aggregate by shift or day."
+   ],
+   "acceptance": [
+    "Table turn time is calculated and reportable."
+   ],
+   "test_cases": [
+    "Generate table turn time report for demo restaurant."
+   ],
+   "check_cmd": "npm test -- table-turn-time",
+   "references": [
+    "https://"
+   ],
+   "undo": "Clear report data.",
+   "size": "M",
+   "flags": [
+    "has 1 test case(s); give at least 2 specific inputs with expected results"
+   ]
+  }
+ ],
+ "gaps": [
+  "No story explicitly covers stock usage and wastage reporting together, only stock usage is implied in E4-S8.",
+  "No story explicitly covers the requirement that every card has a test run by the harness and completion requires that card's test plus all earlier cards' tests, beyond E1-S6.",
+  "No story explicitly covers owner-optional inputs such as UPI ID/merchant account or aggregator partner API access, though E2-S5 and E4-G3 may partially address payments/routing.",
+  "No story explicitly covers the one-outlet, 24-table indoor/rooftop, takeaway counter, and 6 km delivery zone configuration in a single card.",
+  "No story explicitly covers the full staff list including store keeper, cashiers, and waiters/captains beyond kitchen and delivery roles.",
+  "No story explicitly covers GST at 5% restaurant service with INR prices and HSN/SAC handling in the menu catalog, though E2-G2 and E2-S4 partially cover it."
+ ],
+ "priorArt": [
+  {
+   "repo": "Raktim94/nodedr-restaurant-pos",
+   "url": "https://github.com/Raktim94/nodedr-restaurant-pos",
+   "license": "AGPL-3.0",
+   "stars": 311,
+   "pushed": "2026-11-24",
+   "language": "TypeScript",
+   "cloned": true,
+   "verdict": "reference",
+   "fit": "The repo is a strong domain fit for a restaurant POS with tables, KDS, delivery, GST/UPI billing, inventory, and reports, but its NestJS/Next.js/offline-first stack and broad feature scope differ substantially from the requested Node/React/Prisma build. It is not stale at the last push, but the breadth suggests it may be more platform than the focused demo restaurant needs.",
+   "covers": [
+    "dine-in, takeaway, delivery, and online order types",
+    "table states such as free, seated, ordered, food served, bill asked, paid",
+    "kitchen display and station-based cooking",
+    "GST invoicing and UPI payments",
+    "customer ordering and feedback",
+    "delivery workflow",
+    "sales reports and dashboard"
+   ],
+   "gaps": [
+    "the exact 24-table state machine, six waiter roles, eight station skills, shifts, and 80-item menu may need adaptation",
+    "Traccar Client rider tracking integration is not the stated stack choice",
+    "queue simulation with per-dish start/ready times and estimate accuracy may be present but needs verification",
+    "React Native/Flutter rider and waiter apps are not clearly aligned with Expo/Capacitor approach"
+   ],
+   "risks": [
+    "AGPL-3.0 license requires compliance review and possibly open-sourcing derived work",
+    "NestJS and Next.js backend/frontend stack mismatch with the proposed stack",
+    "offline-first architecture may add unnecessary complexity for the demo",
+    "large migration history and many features could increase onboarding risk",
+    "AGPL-3.0 is copyleft: code copied from it brings its license terms with it (derived work must stay under AGPL-3.0)."
+   ],
+   "how_to_use": "Use it as a technical and product reference for the restaurant domain workflows, KDS queueing, billing, and reporting logic, then build the DineFlow stack-specific backend, apps, and integrations rather than forking it directly.",
+   "path": "<projects>/dineflow/.stitap/design/dineflow-systems-plan-2026-11-25/prior-art/Raktim94__nodedr-restaurant-pos"
+  },
+  {
+   "repo": "satisfecho/pos",
+   "url": "https://github.com/satisfecho/pos",
+   "license": "AGPL-3.0",
+   "stars": 71,
+   "pushed": "2026-11-24",
+   "language": "Python",
+   "cloned": true,
+   "verdict": "reference",
+   "fit": "The repo is a strong restaurant POS/ordering concept and covers much of the operational domain, but it is not a good direct starting point because it uses Python/FastAPI/Angular instead of the required Node.js/TypeScript/React stack and is multi-tenant SaaS-oriented rather than a single demo restaurant. It also appears broad and potentially half-finished relative to the detailed queue, rider tracking, GST, and estimate-accuracy requirements.",
+   "covers": [
+    "order lifecycle with item-level status and partial delivery",
+    "kitchen display with real-time updates",
+    "customer menu and ordering",
+    "table management and QR codes",
+    "sales reports and exports",
+    "payments via Stripe/Revolut plus cash/card terminal",
+    "billing customers and invoices",
+    "tax-inclusive pricing"
+   ],
+   "gaps": [
+    "delivery rider live tracking via Traccar Client",
+    "cook performance and prep-time learning from last 30 start/done times",
+    "queue simulation with recalculation on every change",
+    "customer/waiter delivery-ready time ranges and late alerts",
+    "dashboard estimate accuracy against shown ranges",
+    "GST invoicing summary and Indian GSTIN/FSSAI handling",
+    "React Native/Flutter POS customer rider apps",
+    "Node.js/TypeScript/Prisma backend",
+    "cash handling and restaurant-specific POS workflows",
+    "single-outlet demo restaurant requirements"
+   ],
+   "risks": [
+    "maintenance risk from Python/Angular stack mismatch and unfamiliar FastAPI/SQLModel patterns",
+    "quality risk from broad multi-tenant SaaS scope and many agent-generated or experimental files",
+    "stack risk because the required Node/TypeScript ecosystem is absent",
+    "license risk because AGPL-3.0 may require open-source compliance for a fork or network use if incorporated",
+    "AGPL-3.0 is copyleft: code copied from it brings its license terms with it (derived work must stay under AGPL-3.0)."
+   ],
+   "how_to_use": "Use satisfecho/pos as a reference for order lifecycle, kitchen display, customer menu, tables, reports, and billing concepts, then port only the relevant domain logic into a new Node.js/TypeScript backend rather than forking the Python/Angular codebase.",
+   "path": "<projects>/dineflow/.stitap/design/dineflow-systems-plan-2026-11-25/prior-art/satisfecho__pos"
+  },
+  {
+   "repo": "avocadopelvis/restaurant-web-app",
+   "url": "https://github.com/avocadopelvis/restaurant-web-app",
+   "license": "MIT",
+   "stars": 60,
+   "pushed": "2023-11-22",
+   "language": "HTML",
+   "cloned": true,
+   "verdict": "reference",
+   "fit": "The repo is a Flask/HTML/CSS/JavaScript restaurant web app called Silver Leaf with table booking, online ordering, delivery tracking, and OTP flows, but it does not match the proposed Node/TypeScript/React/Postgres stack and is stale and incomplete for the DineFlow scope.",
+   "covers": [
+    "customer online ordering and cart flow",
+    "table booking/reservation page",
+    "delivery tracking page",
+    "phone OTP/login flow",
+    "basic menu/cart/order templates"
+   ],
+   "gaps": [
+    "no dine-in/takeaway/delivery/POS kitchen workflow",
+    "no table states such as free, seated, ordered, food served, bill asked, paid",
+    "no kitchen stations, cook allocation, queue simulation, or cook performance",
+    "no GST invoicing, payments, or payment test mode",
+    "no waiter captain workflow or POS",
+    "no operational reports, sales analytics, stock usage, or wastage",
+    "no multi-cuisine 80-item menu with variants/add-ons/recipes",
+    "no rider Traccar integration or live route timing",
+    "no React Native/Flutter customer/rider apps",
+    "no PostgreSQL/Prisma architecture"
+   ],
+   "risks": [
+    "major stack mismatch from Flask to Node/TypeScript/React/Postgres",
+    "stale repository with last push in 2023 and incomplete implementation",
+    "SQLite/Authy/Twilio/Google Maps dependencies may not fit DineFlow requirements",
+    "license MIT is acceptable but project maturity is low",
+    "HTML/static templates and Python backend would require substantial rewrite rather than reuse"
+   ],
+   "how_to_use": "Use it only as a reference for customer ordering, cart, table booking, delivery tracking, and OTP UX patterns, then rebuild the core in the required Node/TypeScript/React/Postgres stack rather than forking it.",
+   "path": "<projects>/dineflow/.stitap/design/dineflow-systems-plan-2026-11-25/prior-art/avocadopelvis__restaurant-web-app"
+  }
+ ]
+}

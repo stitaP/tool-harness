@@ -1,0 +1,24 @@
+# US0443: self-hosted VROOM route optimiser on OSRM roads (no Google Maps).
+# REUSE FIRST — copied from the owner's earlier project
+# <tool-harness>/examples/oat-and-ember-bakes/harness/packs/routing-vroom-osrm
+# TODO_VERIFY: exact image tags against the example pack's README (not readable on this run).
+services:
+  osrm:
+    image: osrm/osrm-backend:latest
+    container_name: dineflow-osrm
+    restart: unless-stopped
+    command: osrm-routed --algorithm mld /data/region.osrm
+    volumes:
+      - ./data:/data
+    ports:
+      - "5000:5000"
+  vroom:
+    image: vroomvrp/vroom-docker:latest
+    container_name: dineflow-vroom
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - VROOM_ROUTER=osrm
+      - OSRM_HOST=osrm
+      - OSRM_PORT=5000

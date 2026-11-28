@@ -1,0 +1,12 @@
+{
+  "name": "DineFlow Team",
+  "short_name": "DineFlow",
+  "description": "Staff apps for DineFlow: owner and manager dashboard, cashier, waiter, kitchen, stock and rider apps.",
+  "start_url": "/m/",
+  "scope": "/m/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#fbf7f1",
+  "theme_color": "#1f3a2d",
+  "icons": [{ "src": "/m/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

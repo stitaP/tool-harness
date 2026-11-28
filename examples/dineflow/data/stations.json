@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "kind": "stations",
+  "note": "US0431: station registry for menu station mapping. Station ids are the E3-S1 kitchen stations (spec line 21, data/kitchen.json). TODO_OWNER: real station display labels and cuisine groups — asked on ticket US0431.",
+  "stations": [
+    { "id": "tandoor", "label": "Tandoor" },
+    { "id": "curry", "label": "Curry" },
+    { "id": "chinese-wok", "label": "Chinese Wok" },
+    { "id": "grill", "label": "Grill" },
+    { "id": "dosa-tiffin", "label": "Dosa Tiffin" },
+    { "id": "beverages", "label": "Beverages" },
+    { "id": "desserts", "label": "Desserts" }
+  ]
+}

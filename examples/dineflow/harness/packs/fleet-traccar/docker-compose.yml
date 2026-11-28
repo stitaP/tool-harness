@@ -1,0 +1,20 @@
+# US0443: self-hosted Traccar server for live rider GPS tracking.
+# REUSE FIRST — copied from the owner's earlier project
+# <tool-harness>/examples/oat-and-ember-bakes/harness/packs/fleet-traccar
+# TODO_VERIFY: exact image tag against the example pack's README (not readable on this run).
+services:
+  traccar:
+    image: traccar/traccar:latest
+    container_name: dineflow-traccar
+    restart: unless-stopped
+    ports:
+      - "8082:8082"   # Traccar web UI + API
+      - "5055-5150:5055-5150/udp"  # device listener ports (GPS trackers)
+      - "5055-5150:5055-5150/tcp"
+    volumes:
+      - traccar-data:/opt/traccar/data
+      - ./conf/traccar.xml:/opt/traccar/conf/traccar.xml:ro
+    environment:
+      - TZ=Asia/Kolkata
+volumes:
+  traccar-data:

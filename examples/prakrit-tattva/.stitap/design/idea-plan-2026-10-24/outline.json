@@ -1,0 +1,654 @@
+{
+ "overview": {
+  "title": "PrakritTattva Design System and Backend Foundation",
+  "summary": "A comprehensive build plan for the PrakritTattva platform focusing on the design system foundation and backend infrastructure. This includes implementing CSS design tokens, base styles, and components for a consistent UI system, alongside the core backend services for user management, authentication, and staff console functionality.",
+  "stack": [
+   "CSS3",
+   "vanilla JavaScript",
+   "Node.js",
+   "JWT",
+   "SQLite",
+   "Express.js",
+   "HTML5",
+   "CSS Variables",
+   "BEM Methodology",
+   "DOM API",
+   "ES6 Modules",
+   "ESLint",
+   "jsdom",
+   "Node.js built-in test runner"
+  ],
+  "test_strategy": "Use Node.js built-in test runner for backend functionality, jsdom for DOM manipulation testing, and ESLint for code quality checks. Frontend components will be tested through DOM rendering verification.",
+  "epics": [
+   {
+    "id": "E1",
+    "title": "Design System Foundation",
+    "goal": "Implement the complete CSS design system with tokens, base styles, and reusable components",
+    "sections": [
+     0,
+     1
+    ]
+   },
+   {
+    "id": "E2",
+    "title": "Home Page and Layout Components",
+    "goal": "Build the main page structure with header, footer, and key content sections",
+    "sections": [
+     2,
+     3
+    ]
+   },
+   {
+    "id": "E3",
+    "title": "Backend Authentication and User Management",
+    "goal": "Establish secure authentication system with JWT-based stateless auth and role-based access control",
+    "sections": [
+     4,
+     5
+    ]
+   },
+   {
+    "id": "E4",
+    "title": "Staff Console Infrastructure",
+    "goal": "Create the foundation for staff console with session management, API client, and role-aware navigation",
+    "sections": [
+     6
+    ]
+   },
+   {
+    "id": "E5",
+    "title": "Customer Account and Support System",
+    "goal": "Implement customer authentication, account management, and help desk functionality",
+    "sections": [
+     7
+    ]
+   }
+  ]
+ },
+ "notes": [
+  {
+   "index": 0,
+   "heading": "PrakritTattva: Backend + Staff Console Context (read in phases 12–20) … Phase 01: Design System › 1. `css/tokens.css`",
+   "summary": "The build team needs to create the design system foundation including CSS tokens, base styles, utilities, and components for buttons, badges, forms, and rating. This involves implementing the exact CSS variables and styling rules defined in the design tokens and CSS rules sections.",
+   "goals": [
+    "Implement the complete design system with CSS tokens for colors, fonts, spacing, radius, and shadows",
+    "Create base CSS styles with typography, reset, and layout rules",
+    "Build utility classes and component styles for buttons, badges, forms, and rating elements",
+    "Generate a styleguide.html page to showcase all design elements"
+   ],
+   "requirements": [
+    "Create css/tokens.css with exact hex color values and CSS variables from design tokens",
+    "Implement CSS variables for font sizes using clamp() functions",
+    "Define all spacing variables from --space-1 to --space-16",
+    "Create all radius variables (--radius-sm, --radius-md, --radius-lg, --radius-pill)",
+    "Implement shadow variables (--shadow-sm, --shadow-md)",
+    "Set up layout variables (--container-max, --header-height, --transition)",
+    "Ensure no ID selectors in CSS files",
+    "Use only CSS variables for colors throughout the design system",
+    "Create styleguide.html page that displays all components",
+    "Follow BEM naming convention for CSS classes"
+   ],
+   "constraints": [
+    "No CSS frameworks or external dependencies",
+    "Only vanilla JavaScript with ES modules",
+    "No build step or TypeScript",
+    "Hex colors must appear only in tokens.css",
+    "No style=\"\" attributes in HTML",
+    "No onclick attributes in HTML",
+    "No window., document., or localStorage in js/lib, js/data, or js/components files",
+    "Files must be in specific folders: css/components, css/pages, js/data, js/lib, js/components, js/pages"
+   ],
+   "technologies": [
+    "CSS3",
+    "vanilla JavaScript",
+    "Node.js built-in test runner",
+    "Google Fonts (Lora for headings, DM Sans for body)",
+    "jsdom for testing"
+   ],
+   "unknowns": [
+    "Exact implementation details for the styleguide.html page structure",
+    "Specific requirements for the CSS file header comments beyond the example format",
+    "Whether additional CSS files beyond the specified 20 are needed for the design system"
+   ],
+   "components": [
+    {
+     "name": "css/tokens.css",
+     "purpose": "Defines all CSS custom properties for colors, fonts, spacing, radius, shadows, and layout"
+    },
+    {
+     "name": "css/base.css",
+     "purpose": "Contains CSS reset, typography rules, links, focus styles, and reduced motion handling"
+    },
+    {
+     "name": "css/utilities.css",
+     "purpose": "Provides helper classes with !important overrides for layout and display"
+    },
+    {
+     "name": "css/components/buttons.css",
+     "purpose": "Styles for button elements including primary, secondary, ghost variants and sizing"
+    },
+    {
+     "name": "css/components/badges.css",
+     "purpose": "Styling for badge elements used for status indicators and tags"
+    },
+    {
+     "name": "css/components/forms.css",
+     "purpose": "Form field styling including inputs, selects, textareas, and validation states"
+    },
+    {
+     "name": "css/components/rating.css",
+     "purpose": "Styling for rating components with star icons and visual feedback"
+    },
+    {
+     "name": "styleguide.html",
+     "purpose": "Page displaying all design elements for reference and testing"
+    }
+   ]
+  },
+  {
+   "index": 1,
+   "heading": "Phase 01: Design System › 2. `css/base.css`: reset and typography … Phase 04: Layout (Header, Footer, Page Shells) › 1. `js/components/header.js`",
+   "summary": "The build team needs to implement CSS base styles, utilities, and component styles for a design system including resets, typography, buttons, badges, forms, and rating components. They also need to create a header component with navigation links and cart count functionality.",
+   "goals": [
+    "Create base CSS reset and typography styles",
+    "Implement utility classes with !important declarations",
+    "Build button, badge, form, and rating component styles",
+    "Create swatch styles for color palette display",
+    "Develop a styleguide page showcasing all components",
+    "Implement header component with navigation and cart count"
+   ],
+   "requirements": [
+    "Write CSS rules in specified order for base.css",
+    "Create utility classes with !important declarations in utilities.css",
+    "Implement button styles with BEM naming and modifiers",
+    "Build badge styles with color modifiers",
+    "Create form field patterns with error handling",
+    "Develop rating component with star and count display",
+    "Generate swatch styles for all 16 color tokens",
+    "Create styleguide page with all components",
+    "Implement header component with navigation links",
+    "Render header with cart count and active state",
+    "Update cart count in header DOM",
+    "Initialize header with event listeners"
+   ],
+   "constraints": [
+    "Use CSS variables for colors and spacing",
+    "Maintain consistent naming conventions",
+    "Follow BEM methodology for CSS classes",
+    "Ensure accessibility with focus states",
+    "Support reduced motion preferences",
+    "Use only CSS features supported by target browsers"
+   ],
+   "technologies": [
+    "CSS",
+    "CSS Variables",
+    "BEM Methodology",
+    "CSS Custom Properties",
+    "JavaScript ES6 Modules",
+    "DOM API",
+    "CSS Media Queries",
+    "Accessibility Standards"
+   ],
+   "unknowns": [
+    "Exact CSS variable names and values for color tokens",
+    "Specific implementation details for JavaScript DOM manipulation",
+    "Whether to use specific CSS frameworks or pure CSS",
+    "Exact requirements for JavaScript module structure",
+    "Implementation details for accessibility features"
+   ],
+   "components": [
+    {
+     "name": "css/base.css",
+     "purpose": "Reset and typography styles for consistent base styling"
+    },
+    {
+     "name": "css/utilities.css",
+     "purpose": "Utility classes with !important declarations for layout and display control"
+    },
+    {
+     "name": "css/components/buttons.css",
+     "purpose": "Button component styles with BEM naming and modifier classes"
+    },
+    {
+     "name": "css/components/badges.css",
+     "purpose": "Badge component styles for displaying status or tags"
+    },
+    {
+     "name": "css/components/forms.css",
+     "purpose": "Form field component styles with error handling and validation states"
+    },
+    {
+     "name": "css/components/rating.css",
+     "purpose": "Rating component styles for displaying star ratings"
+    },
+    {
+     "name": "css/pages/content.css",
+     "purpose": "Swatch styles for color palette display in styleguide"
+    },
+    {
+     "name": "styleguide.html",
+     "purpose": "Developer page showcasing all design system components"
+    },
+    {
+     "name": "js/components/header.js",
+     "purpose": "Header component with navigation links and cart count functionality"
+    }
+   ]
+  },
+  {
+   "index": 2,
+   "heading": "Phase 04: Layout (Header, Footer, Page Shells) › 1. `js/components/header.js` › `renderHeader` markup (exact classes; icons from `icon()`) … Phase 06: Home Page, Part B (Trust, Why Us, Video, Testimonials, Blog, CTA) › 2. Add to `js/data/content.js` (keep `heroSlides`)",
+   "summary": "Build the header and footer components with exact classes and icons, add content data for the home page, and implement the page shell structure.",
+   "goals": [
+    "Implement the header with announcement bar, logo, search, and cart functionality",
+    "Create the footer with 5 columns including shop categories, help links, cities served, newsletter, and payment methods",
+    "Add content data for home page sections including hero slides, why us items, testimonials, and blog posts",
+    "Set up the HTML page shell with proper structure and page-specific metadata"
+   ],
+   "requirements": [
+    "Build links from NAV_LINKS and categories using .map().join('') with escapeHtml for labels",
+    "The link whose key === active gets aria-current='page' (only one)",
+    "Cart aria-label = `Cart, ${pluralize(cartCount, 'item')}`",
+    "Implement updateCartCount(root, n) to set cart-count text and cart link aria-label",
+    "Implement initHeader(root) to toggle mobile nav on .nav-toggle click",
+    "Add content data for heroSlides, whyUs, testimonials, and blogPosts in js/data/content.js",
+    "Use exact class names and icon() function for header markup",
+    "Implement footer structure with 5 columns and newsletter form with validation"
+   ],
+   "constraints": [
+    "No hex colors in CSS",
+    "No ID selectors allowed (style .main-nav, never #mobile-nav)",
+    "Mobile nav default display is none",
+    "Desktop nav media query min-width 1024px",
+    "Use CSS variables for colors, spacing, and fonts"
+   ],
+   "technologies": [
+    "JavaScript ES6 modules",
+    "HTML5 semantic elements",
+    "CSS custom properties",
+    "DOM APIs for event handling",
+    "ESLint for code quality",
+    "Node.js for testing"
+   ],
+   "unknowns": [
+    "Exact icon function implementation details",
+    "Implementation of escapeHtml function",
+    "Exact content for whyUs items",
+    "Exact content for testimonials",
+    "Exact blog post data structure and content",
+    "Implementation of pluralize function",
+    "Implementation of isValidEmail function",
+    "Exact CSS variables values for --container-max, --header-height, etc."
+   ],
+   "components": [
+    {
+     "name": "renderHeader",
+     "purpose": "Render the header with announcement bar, logo, search form, and cart link"
+    },
+    {
+     "name": "renderFooter",
+     "purpose": "Render the footer with 5 columns including shop categories, help links, cities served, newsletter, and payment methods"
+    },
+    {
+     "name": "renderHero",
+     "purpose": "Render the hero carousel with slides and navigation controls"
+    },
+    {
+     "name": "renderCategoryGrid",
+     "purpose": "Render category tiles in a grid layout"
+    },
+    {
+     "name": "renderProductRail",
+     "purpose": "Render a product rail section with title and product cards"
+    }
+   ]
+  },
+  {
+   "index": 3,
+   "heading": "Phase 06: Home Page, Part B (Trust, Why Us, Video, Testimonials, Blog, CTA) › 3. Add to `js/components/sections.js` … Phase 09: Cart, Checkout, Order Success › 2. `js/lib/order.js`",
+   "summary": "Build team needs to implement home page sections including trust indicators, why-us features, video feature, testimonials, blog cards, and CTA band. Also implement the cart, checkout, and order success pages with order management functionality.",
+   "goals": [
+    "Render all 10 home page sections in correct order",
+    "Implement trust indicators, why-us features, video feature, testimonials, blog cards, and CTA band",
+    "Implement cart, checkout, and order success pages with order management"
+   ],
+   "requirements": [
+    "Add trust strip section with certification placeholders and delivery information",
+    "Implement why-us section using renderFeatureGrid with whyUs data",
+    "Add video feature section with play icon SVG",
+    "Create testimonials section using renderTestimonials with testimonials data",
+    "Build blog section with blog cards using first 3 blog posts",
+    "Add CTA band with discount code and call-to-action button",
+    "Mount components in correct order in index.html",
+    "Implement order management in js/lib/order.js with buildOrder function",
+    "Add Indian states data in js/data/states.js"
+   ],
+   "constraints": [
+    "Home page sections must appear in specific order",
+    "All aria-labelledby attributes must point to existing IDs",
+    "Play icon must be inline SVG with specific attributes",
+    "CSS must follow specified design patterns",
+    "No real payment processing required"
+   ],
+   "technologies": [
+    "JavaScript ES6 modules",
+    "HTML5 semantic elements",
+    "CSS custom properties",
+    "SVG inline markup",
+    "localStorage for cart data",
+    "DOM manipulation with data-mount attributes"
+   ],
+   "unknowns": [
+    "Exact data structure for whyUs, testimonials, and blogPosts",
+    "Specific product data needed for cart functionality",
+    "Implementation details for buildOrder function in js/lib/order.js",
+    "How to handle missing or invalid data in render functions"
+   ],
+   "components": [
+    {
+     "name": "renderFeatureGrid",
+     "purpose": "Render feature grid items with icons, titles, and text"
+    },
+    {
+     "name": "renderTestimonials",
+     "purpose": "Render testimonial blocks with quotes, ratings, and author information"
+    },
+    {
+     "name": "renderBlogCards",
+     "purpose": "Render blog card items with images, titles, excerpts, and links"
+    }
+   ]
+  },
+  {
+   "index": 4,
+   "heading": "Phase 09: Cart, Checkout, Order Success › 3. `js/components/formUtils.js`: reused by checkout and contact … Phase 12: Backend Foundation › 3. `server/auth.js`",
+   "summary": "Build team needs to implement formUtils.js for reusable form handling logic and server/auth.js for authentication and authorization functionality. These components are shared across checkout and contact forms, and handle user authentication in the backend.",
+   "goals": [
+    "Implement reusable form utilities for checkout and contact forms",
+    "Create authentication and authorization system for backend user management"
+   ],
+   "requirements": [
+    "Export readForm function that processes form elements into a plain object with proper value types",
+    "Export applyErrors function that applies validation errors to form fields with proper accessibility attributes",
+    "Implement authenticate function that verifies JWT tokens against stored users",
+    "Implement requireUser and requireRole functions for route protection",
+    "Create publicUser function that strips passwordHash from user objects"
+   ],
+   "constraints": [
+    "Must use existing form field patterns from Phase 01",
+    "Authentication tokens must be verified using provided secret",
+    "User roles must be validated against defined ROLES array",
+    "All authentication functions must be synchronous",
+    "PasswordHash must be excluded from public user data"
+   ],
+   "technologies": [
+    "JavaScript ES6 modules",
+    "JWT token verification",
+    "Node.js synchronous file operations",
+    "HTTP error handling"
+   ],
+   "unknowns": [
+    "Exact implementation details for token verification process",
+    "Specific error handling requirements for authentication failures",
+    "Whether additional middleware functions are needed for authentication",
+    "How the secret key is managed and stored in environment variables"
+   ],
+   "components": [
+    {
+     "name": "formUtils.js",
+     "purpose": "Reusable form handling utilities for reading form data and applying validation errors"
+    },
+    {
+     "name": "server/auth.js",
+     "purpose": "Authentication and authorization system for user roles and permissions"
+    }
+   ]
+  },
+  {
+   "index": 5,
+   "heading": "Phase 12: Backend Foundation › 4. `server/users.js` … Phase 16: Staff Console Foundation (API client, Session, Shell, Login, Dashboard) › 6. Admin HTML (all 8 console pages share this head; create login and index now, the rest in later phases)",
+   "summary": "Build the backend foundation for staff console including user management, authentication, and admin console pages with JWT-based stateless auth and role-based access control.",
+   "goals": [
+    "Implement staff-only console with sign-in functionality",
+    "Enable role-aware sidebar navigation and dashboard views",
+    "Create admin-only endpoints for user management and staff operations",
+    "Establish JWT-based authentication and authorization system"
+   ],
+   "requirements": [
+    "Create user validation functions that check name, email, and password requirements",
+    "Implement user creation with email uniqueness checks and password hashing",
+    "Build JWT-based authentication system with role-based access control",
+    "Develop admin-only endpoints for user management operations",
+    "Create inventory management with stock updates and audit logging",
+    "Implement order processing with server-side validation and stock checks",
+    "Build support ticket system with role-based visibility and status tracking",
+    "Establish staff console with login, session management, and role-aware navigation",
+    "Create API client wrapper with proper error handling and authentication",
+    "Implement dashboard statistics with role-specific data display"
+   ],
+   "constraints": [
+    "JWT secret must be at least 32 characters",
+    "Email addresses must be unique and validated",
+    "Password must be at least 8 characters",
+    "Admin role is required for user management operations",
+    "Inventory stock must remain non-negative",
+    "Order quantities must be valid integers within allowed ranges",
+    "Ticket messages must be between 10-5000 characters",
+    "Stock log entries must have valid reasons under 200 characters"
+   ],
+   "technologies": [
+    "JavaScript (ES Modules)",
+    "Node.js",
+    "JWT (JSON Web Tokens)",
+    "SQLite or similar database",
+    "Express.js or similar HTTP server framework",
+    "HTML/CSS/JavaScript for admin console UI",
+    "OpenSSL for JWT secret generation",
+    "URLSearchParams for query string building"
+   ],
+   "unknowns": [
+    "Exact database schema for store operations",
+    "Specific implementation details for authentication middleware",
+    "Implementation of the store.js module",
+    "Router implementation details",
+    "Exact error handling patterns for HTTP errors",
+    "Specific CSS class names and styling conventions",
+    "Implementation of the cart.js library exports",
+    "Exact URL patterns for API endpoints",
+    "Specific implementation of the fetch API wrapper"
+   ],
+   "components": [
+    {
+     "name": "server/users.js",
+     "purpose": "Handle user validation, creation, and management with role-based access control"
+    },
+    {
+     "name": "server/inventory.js",
+     "purpose": "Manage inventory data and stock levels with audit logging"
+    },
+    {
+     "name": "server/seed.js",
+     "purpose": "Initialize admin user and seed initial data for the application"
+    },
+    {
+     "name": "server/app.js",
+     "purpose": "Create the main application server with routing and middleware"
+    },
+    {
+     "name": "server/index.js",
+     "purpose": "Entry point for starting the server with environment configuration"
+    },
+    {
+     "name": "server/routes/auth.js",
+     "purpose": "Handle authentication routes including registration, login, and user context"
+    },
+    {
+     "name": "server/routes/users.js",
+     "purpose": "Manage user operations with admin-only endpoints for user management"
+    },
+    {
+     "name": "server/routes/inventory.js",
+     "purpose": "Handle inventory updates, stock checks, and audit logging"
+    },
+    {
+     "name": "server/routes/orders.js",
+     "purpose": "Process orders with server-side validation, stock checks, and order status management"
+    },
+    {
+     "name": "server/routes/tickets.js",
+     "purpose": "Manage support tickets with role-based access and status tracking"
+    },
+    {
+     "name": "js/admin/api.js",
+     "purpose": "API client wrapper for making authenticated requests to the backend"
+    },
+    {
+     "name": "js/admin/session.js",
+     "purpose": "Session management for staff authentication and role-based access"
+    },
+    {
+     "name": "js/admin/views/common.js",
+     "purpose": "Common UI rendering utilities for admin views"
+    },
+    {
+     "name": "js/admin/views/layout.js",
+     "purpose": "Admin shell layout and login form rendering"
+    },
+    {
+     "name": "js/admin/views/dashboard.js",
+     "purpose": "Dashboard statistics and role-specific data display"
+    }
+   ]
+  },
+  {
+   "index": 6,
+   "heading": "Phase 16: Staff Console Foundation (API client, Session, Shell, Login, Dashboard) › 7. Page scripts (side effects allowed) … Phase 20: Customer Account, Help Desk, and Connecting the Storefront › 4. Checkout → API (`js/pages/checkout.js`)",
+   "summary": "Build team needs to implement the staff console foundation including API client, session management, shell, login functionality, and dashboard. This involves creating page scripts for admin booting, login handling, and dashboard rendering with role-based access control.",
+   "goals": [
+    "Create staff console API client with session management",
+    "Implement login functionality with role validation",
+    "Build admin shell with role-based navigation",
+    "Develop dashboard with role-specific data loading",
+    "Add CSS styling for admin interface"
+   ],
+   "requirements": [
+    "Implement session storage for staff tokens",
+    "Create API client with fetch implementation and unauthorized handler",
+    "Build admin shell with user role access control",
+    "Render dashboard with role-specific data loading",
+    "Add CSS patterns for admin layout and components",
+    "Implement login form with role validation",
+    "Add logout functionality with redirect to login page"
+   ],
+   "constraints": [
+    "Use sessionStorage for staff tokens",
+    "Implement role-based access control for admin pages",
+    "Maintain compatibility with existing storefront CSS patterns",
+    "Ensure mobile-first responsive design",
+    "Handle unauthorized access by redirecting to login page"
+   ],
+   "technologies": [
+    "JavaScript ES modules",
+    "fetch API",
+    "sessionStorage",
+    "CSS custom properties",
+    "BEM methodology",
+    "HTML5 semantic elements",
+    "DOM manipulation"
+   ],
+   "unknowns": [
+    "Exact role definitions for STAFF_ROLES",
+    "Implementation details of createSession and createApi functions",
+    "Specific error handling behavior for API calls",
+    "How to handle the redirect logic in bootAdmin function",
+    "Specific implementation of renderAdminShell function"
+   ],
+   "components": [
+    {
+     "name": "js/pages/admin/boot.js",
+     "purpose": "Initialize admin session and API client with token management and unauthorized redirect handling"
+    },
+    {
+     "name": "login.js",
+     "purpose": "Handle staff login with role validation and token persistence"
+    },
+    {
+     "name": "dashboard.js",
+     "purpose": "Render admin dashboard with role-based data loading and user greeting"
+    },
+    {
+     "name": "css/admin.css",
+     "purpose": "Apply styling patterns for admin interface including grid layouts, navigation, tables, and status badges"
+    }
+   ]
+  },
+  {
+   "index": 7,
+   "heading": "Phase 20: Customer Account, Help Desk, and Connecting the Storefront › 5. Contact form → ticket (`js/pages/contact.js`) … Phase 20: Customer Account, Help Desk, and Connecting the Storefront › Hermes prompt",
+   "summary": "This part implements the contact form to ticket functionality, account authentication components, and support ticket handling. It defines the frontend pages and components needed for customer account access, order history display, and help desk interactions.",
+   "goals": [
+    "Allow customers to submit contact form messages that become support tickets",
+    "Provide customer account authentication and order history display",
+    "Enable customers to raise support requests through a ticket form",
+    "Support staff can reply to tickets from the admin console"
+   ],
+   "requirements": [
+    "Contact form validation must pass before creating a ticket via api.createTicket",
+    "After ticket creation, display thank you message with ticket number and reset form",
+    "Handle API errors appropriately with status 0 showing network error message",
+    "Sign-in form must validate email and password fields",
+    "Register form must validate name, email, and password (minimum 8 characters)",
+    "Order history must display empty state or list of orders with status badges and metadata",
+    "Ticket form must validate guest inputs and logged-in user context",
+    "Support page must render ticket list for signed-in users",
+    "Support page must show ticket details and reply form for specific ticket ID",
+    "Account page must show authentication forms when signed out or account details when signed in"
+   ],
+   "constraints": [
+    "Pages must use standard storefront shell from Phase 04",
+    "Account and support pages should not be added to sitemap.xml",
+    "Storefront pages must not load admin.css, only copy needed styles",
+    "Must run tests in phase 20 and pass full test suite (220 tests)"
+   ],
+   "technologies": [
+    "JavaScript ES6 modules",
+    "API endpoints for login, register, createTicket, getTicket, replyTicket, myOrders",
+    "Customer authentication with JWT tokens",
+    "Frontend form validation",
+    "DOM rendering functions",
+    "CSS for responsive layouts"
+   ],
+   "unknowns": [
+    "Exact structure of api.login, api.register, api.createTicket, api.getTicket, api.replyTicket, api.myOrders methods",
+    "Implementation details of applyErrors function",
+    "Specific format of formatDate function",
+    "How renderStatusBadge function works",
+    "Exact structure of renderThread and renderReplyForm functions",
+    "How bootPage function works",
+    "What onUnauthorized does"
+   ],
+   "components": [
+    {
+     "name": "js/pages/contact.js",
+     "purpose": "Handles contact form submission and ticket creation"
+    },
+    {
+     "name": "js/components/account.js",
+     "purpose": "Renders authentication forms, account header, and order history"
+    },
+    {
+     "name": "js/components/support.js",
+     "purpose": "Renders support ticket forms and validation logic"
+    },
+    {
+     "name": "js/pages/account.js",
+     "purpose": "Manages account page rendering with authentication and order history"
+    },
+    {
+     "name": "js/pages/support.js",
+     "purpose": "Handles support page rendering including ticket forms and replies"
+    }
+   ]
+  }
+ ]
+}

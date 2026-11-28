@@ -1,0 +1,5 @@
+{"kind":"prep-time","itemId":"TODO_OWNER-item-1","cookId":"C1","dishId":"seed-dish-001","startedAt":"2026-11-27T10:00:00.000Z","doneAt":"2026-11-27T10:11:00.000Z","minutes":11,"at":"2026-11-27T10:11:00.000Z"}
+{"kind":"prep-time","itemId":"TODO_OWNER-item-1","cookId":"C1","dishId":"seed-dish-002","startedAt":"2026-11-27T10:20:00.000Z","doneAt":"2026-11-27T10:29:00.000Z","minutes":9,"at":"2026-11-27T10:29:00.000Z"}
+{"kind":"prep-time","itemId":"TODO_OWNER-item-1","cookId":"C1","dishId":"seed-dish-003","startedAt":"2026-11-27T10:40:00.000Z","doneAt":"2026-11-27T10:52:00.000Z","minutes":12,"at":"2026-11-27T10:52:00.000Z"}
+{"kind":"prep-time","itemId":"TODO_OWNER-item-1","cookId":"C2","dishId":"seed-dish-004","startedAt":"2026-11-27T11:00:00.000Z","doneAt":"2026-11-27T11:08:00.000Z","minutes":8,"at":"2026-11-27T11:08:00.000Z"}
+{"kind":"prep-time","itemId":"TODO_OWNER-item-1","cookId":"C2","dishId":"seed-dish-005","startedAt":"2026-11-27T11:15:00.000Z","doneAt":"2026-11-27T11:26:00.000Z","minutes":11,"at":"2026-11-27T11:26:00.000Z"}

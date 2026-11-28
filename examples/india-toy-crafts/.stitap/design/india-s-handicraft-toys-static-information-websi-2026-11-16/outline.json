@@ -1,0 +1,152 @@
+{
+ "overview": {
+  "title": "India's Handicraft Toys",
+  "summary": "A static, offline-capable information website for people seeking accessible details about India's traditional handicraft toy industries, built with plain HTML, CSS, and vanilla JavaScript for artisans, educators, and craft enthusiasts.",
+  "stack": [
+   "HTML",
+   "CSS",
+   "vanilla JavaScript",
+   "Python standard library"
+  ],
+  "test_strategy": "No build step or framework; validate by opening index.html directly, checking static file paths, running local server via Python standard library if needed, and manually checking offline behavior, links, accessibility, and content sources before build completion.",
+  "epics": [
+   {
+    "id": "E1",
+    "title": "Project foundation and core static setup",
+    "goal": "Set up the static site structure, base HTML, CSS, and JavaScript without build tools or external dependencies.",
+    "sections": [
+     0
+    ]
+   },
+   {
+    "id": "E2",
+    "title": "Craft overview and introduction content",
+    "goal": "Create the main introduction covering India's handicraft toy industries and the craft categories.",
+    "sections": [
+     0
+    ]
+   },
+   {
+    "id": "E3",
+    "title": "Wooden and lacquerware toys pages",
+    "goal": "Build pages for wooden and lacquerware toys with craft details, materials, techniques, and clusters.",
+    "sections": [
+     0
+    ]
+   },
+   {
+    "id": "E4",
+    "title": "Clay and terracotta toys pages",
+    "goal": "Build pages for clay and terracotta toys with craft details, materials, techniques, and clusters.",
+    "sections": [
+     0
+    ]
+   },
+   {
+    "id": "E5",
+    "title": "Puppets and other toy types pages",
+    "goal": "Build pages for puppets and other cloth, fibre, or material toys.",
+    "sections": [
+     0
+    ]
+   },
+   {
+    "id": "E6",
+    "title": "Industry facts and sector information",
+    "goal": "Add sector facts, GI status, artisan clusters, and latest information.",
+    "sections": [
+     0
+    ]
+   },
+   {
+    "id": "E7",
+    "title": "Sources, about, and content completion",
+    "goal": "Add sourced information pages and project background while excluding background from build epics.",
+    "sections": [
+     0
+    ]
+   }
+  ]
+ },
+ "notes": [
+  {
+   "index": 0,
+   "heading": "India's Handicraft Toys — static information website … India's Handicraft Toys — static information website › Checks",
+   "summary": "The document describes a static, offline-capable website for India's Handicraft Toys built with plain HTML, CSS, and a little vanilla JavaScript, with no build step, frameworks, or external CDNs. It lists required pages, content areas, accessibility and testing needs, and research questions that must be answered with cited sources before build completion.",
+   "goals": [
+    "Deliver a static website that introduces India's traditional handicraft toy industries, including crafts, materials, techniques, artisans, GI status, and latest sector facts.",
+    "Create an offline-working site that opens directly from index.html and serves students, tourists, buyers, and gift shops a reliable overview with sources."
+   ],
+   "requirements": [
+    "The site must be static using plain HTML, CSS, and little vanilla JavaScript with no build step, no frameworks, and no external CDNs.",
+    "The site must open straight from index.html and work offline.",
+    "The site must introduce traditional handicraft toy industries of India, including what each craft is, where made, materials and techniques, artisans and clusters, GI status, and latest sector facts.",
+    "The site must cover wooden and lacquerware toys, clay and terracotta toys, cloth/fibre/other toys, and sector facts with sourced information."
+   ],
+   "constraints": [
+    "No build step, no frameworks, no external CDNs.",
+    "Plain HTML, CSS, and little vanilla JavaScript only.",
+    "Must work offline and open directly from index.html.",
+    "Responsive from phone 360px to desktop width.",
+    "Accessible colour contrast and visible focus states required.",
+    "Images optional and must use locally made CSS, emoji, or SVG illustrations; no hotlinking images.",
+    "tests/check_site.py must use Python standard library only."
+   ],
+   "technologies": [
+    "HTML",
+    "CSS",
+    "vanilla JavaScript",
+    "Python standard library"
+   ],
+   "unknowns": [
+    "Which Indian handicraft toys hold a Geographical Indication (GI) tag and in which year each was registered, including Channapatna, Etikoppaka, Kondapalli, Varanasi wooden lacquerware, Thanjavur dolls, Krishnanagar clay dolls, Nirmal, and Asharikandi."
+   ],
+   "components": [
+    {
+     "name": "index.html",
+     "purpose": "Home page with hero, special features, craft family cards, and latest facts strip."
+    },
+    {
+     "name": "crafts.html",
+     "purpose": "Filterable grid of all crafts by material and state, with summary cards."
+    },
+    {
+     "name": "wooden.html",
+     "purpose": "Detail section for wooden and lacquerware toy craft families."
+    },
+    {
+     "name": "clay.html",
+     "purpose": "Detail section for clay and terracotta toy craft families."
+    },
+    {
+     "name": "puppets.html",
+     "purpose": "Detail section for puppet toy craft families."
+    },
+    {
+     "name": "industry.html",
+     "purpose": "Sector facts, schemes, and timeline of recent developments with sourced figures."
+    },
+    {
+     "name": "sources.html",
+     "purpose": "Every source used, grouped by page, with check dates."
+    },
+    {
+     "name": "about.html",
+     "purpose": "Purpose of the site and how facts were gathered."
+    },
+    {
+     "name": "css/style.css",
+     "purpose": "Shared responsive stylesheet with accessible contrast and focus states."
+    },
+    {
+     "name": "js/filter.js",
+     "purpose": "Shared crafts grid filtering that works with keyboard and has no console errors."
+    },
+    {
+     "name": "tests/check_site.py",
+     "purpose": "Python standard library only site checks for pages, links, assets, headings, titles, meta descriptions, and sources."
+    }
+   ]
+  }
+ ]
+}

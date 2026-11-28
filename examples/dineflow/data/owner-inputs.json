@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "kind": "owner-inputs",
+  "note": "Owner-provided inputs only. Spec line 29: every name, number, GSTIN and FSSAI number in the demo is a placeholder; real ones come only from the owner. Every value below is a TODO_OWNER placeholder, not a real value.",
+  "restaurant": {
+    "name": "TODO_OWNER: restaurant trade name",
+    "ownerName": "TODO_OWNER: restaurant owner full name",
+    "contact": {
+      "phone": "TODO_OWNER: owner contact phone number",
+      "email": "TODO_OWNER: owner contact email address",
+      "address": "TODO_OWNER: restaurant address"
+    },
+    "gstin": "TODO_OWNER: GSTIN",
+    "fssai": "TODO_OWNER: FSSAI license number"
+  },
+  "staff": [
+    {
+      "name": "TODO_OWNER: real staff member name",
+      "role": "TODO_OWNER: one of owner, manager, cashier, waiter, head_chef, cook, store_keeper, rider",
+      "shift": "TODO_OWNER: shift timing for the demo restaurant",
+      "phone": "TODO_OWNER: staff contact phone number"
+    }
+  ],
+  "demoPlaceholders": {
+    "note": "Demo placeholder data (spec line 29) is NOT stored in this file; it belongs to demo seed data only. Owner inputs and demo placeholders stay separated."
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "TODO_OWNER-item-1": {
+    "windows": [
+      { "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "06:00", "to": "23:00" }
+    ],
+    "photo": "media/TODO_OWNER-item-1.jpg"
+  }
+}

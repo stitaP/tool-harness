@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f3a2d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="DineFlow Cashier">
+<title>DineFlow Cashier POS</title>
+<style>
+  :root { --bg:#f4f6f4; --card:#fff; --ink:#1c2420; --muted:#6b7a72; --pri:#1f6a43; --line:#dfe6e1; --warn:#a33; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:var(--pri); color:#fff; padding:10px 14px; display:flex; align-items:center; gap:10px; }
+  header h1 { font-size:17px; margin:0; flex:1; }
+  header .who { font-size:12px; opacity:.85; }
+  main { max-width:960px; margin:0 auto; padding:12px; display:grid; gap:12px; grid-template-columns:1fr; }
+  @media (min-width:760px){ main { grid-template-columns:1fr 1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px; }
+  .card h2 { margin:0 0 8px; font-size:15px; }
+  .seg { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px; }
+  .seg button { border:1px solid var(--line); background:#fff; border-radius:8px; padding:7px 10px; cursor:pointer; }
+  .seg button.on { background:var(--pri); color:#fff; border-color:var(--pri); }
+  label { display:block; font-size:12px; color:var(--muted); margin:6px 0 2px; }
+  input, select { width:100%; padding:7px 8px; border:1px solid var(--line); border-radius:8px; font:inherit; }
+  .btn { border:1px solid var(--line); background:#fff; border-radius:8px; padding:8px 12px; cursor:pointer; font:inherit; }
+  .btn.pri { background:var(--pri); color:#fff; border-color:var(--pri); }
+  .btn.wide { width:100%; margin-top:10px; }
+  .items { display:flex; flex-direction:column; gap:6px; margin:8px 0; }
+  .row { display:flex; align-items:center; gap:6px; }
+  .row .sp { flex:1; }
+  .row input.qty { width:64px; }
+  .row input.price { width:90px; }
+  .muted { color:var(--muted); }
+  .small { font-size:12px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:5px 6px; border-bottom:1px solid var(--line); }
+  .badge { display:inline-block; padding:1px 8px; border-radius:99px; font-size:11px; background:#e8efe9; color:var(--pri); }
+  .badge.warn { background:#f7e7e7; color:var(--warn); }
+  #toast { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); display:flex; flex-direction:column; gap:6px; z-index:9; }
+  .toast { background:#223; color:#fff; padding:8px 14px; border-radius:8px; font-size:13px; }
+  .toast.err { background:var(--warn); }
+  .tot { font-weight:600; }
+</style>
+</head>
+<body>
+<header>
+  <h1>DineFlow Cashier POS</h1>
+  <span class="who" id="who"></span>
+</header>
+<main>
+  <section class="card" id="capture">
+    <h2>New order</h2>
+    <div class="seg" id="typeSeg">
+      <button data-type="dine-in">Dine-in</button>
+      <button data-type="takeaway" class="on">Takeaway</button>
+      <button data-type="delivery">Delivery</button>
+      <button data-type="online">Online</button>
+    </div>
+    <label for="tableId">Table (dine-in only)</label>
+    <select id="tableId"></select>
+    <label>Items</label>
+    <div class="items" id="items"></div>
+    <button class="btn" id="addItem">+ Add item</button>
+    <div class="row" style="margin-top:8px">
+      <label for="deliveryFee" style="margin:0">Delivery fee (INR, delivery only)</label>
+      <span class="sp"></span>
+      <input id="deliveryFee" type="number" min="0" step="1" value="50" style="width:90px">
+    </div>
+    <button class="btn pri wide" id="place">Create order + bill</button>
+  </section>
+
+  <section class="card">
+    <h2>Bills</h2>
+    <div id="bills"><p class="muted small">No bills yet.</p></div>
+  </section>
+
+  <section class="card">
+    <h2>Table map</h2>
+    <div id="tables"><p class="muted small">Loading…</p></div>
+  </section>
+</main>
+<div id="toast"></div>
+<script>
+// US0412: cashier POS screen — takeaway / delivery / online counter orders with
+// basic bill creation, plus the dine-in table map from US0411. Plain HTML/JS,
+// talks to the console server POS API and listens to the SSE live channel.
+// Reuse: the shell pattern (fetch /api/…, SSE live updates) follows
+// apps/console/public/app.js (US0404) and the m/ team shell.
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+let ORDER_TYPE = 'takeaway';
+let ITEM_SEQ = 0;
+
+function toast(m, k = '') {
+  const t = document.createElement('div');
+  t.className = 'toast ' + k;
+  t.textContent = m;
+  $('#toast').appendChild(t);
+  setTimeout(() => t.remove(), k === 'err' ? 4800 : 2600);
+}
+
+async function api(path, body) {
+  const r = await fetch('/api/' + path, body === undefined
+    ? {}
+    : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  return r.json();
+}
+
+// ---------- order capture ----------
+function addItemRow(item) {
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.dataset.seq = String(++ITEM_SEQ);
+  row.innerHTML = `
+    <input class="name" placeholder="item id (e.g. idli)" value="${esc(item?.itemId ?? '')}">
+    <input class="qty" type="number" min="1" step="1" value="${item?.quantity ?? 1}" title="quantity">
+    <input class="price" type="number" min="0" step="0.01" value="${item?.unitPrice ?? ''}" placeholder="price" title="unit price (INR)">
+    <button class="btn" title="remove">✕</button>`;
+  row.querySelector('button').onclick = () => row.remove();
+  $('#items').appendChild(row);
+}
+
+function readItems() {
+  return $$('#items .row').map((row) => {
+    const itemId = row.querySelector('.name').value.trim();
+    if (!itemId) return null;
+    const quantity = Number(row.querySelector('.qty').value);
+    const unitPrice = row.querySelector('.price').value === '' ? undefined : Number(row.querySelector('.price').value);
+    return { itemId, quantity, ...(unitPrice === undefined ? {} : { unitPrice }) };
+  }).filter(Boolean);
+}
+
+function wireCapture() {
+  $$('#typeSeg button').forEach((b) => {
+    b.onclick = () => {
+      ORDER_TYPE = b.dataset.type;
+      $$('#typeSeg button').forEach((x) => x.classList.toggle('on', x === b));
+      $('#tableId').disabled = ORDER_TYPE !== 'dine-in';
+    };
+  });
+  $('#addItem').onclick = () => addItemRow();
+  $('#place').onclick = async () => {
+    const items = readItems();
+    if (!items.length) return toast('Add at least one item', 'err');
+    const body = { type: ORDER_TYPE, items, by: 'cashier' };
+    if (ORDER_TYPE === 'dine-in') {
+      body.tableId = $('#tableId').value;
+      if (!body.tableId) return toast('Pick a table for a dine-in order', 'err');
+      const j = await api('orders', body);
+      if (j.status !== 'ok') return toast(j.message || 'order failed', 'err');
+      toast(`Dine-in order ${j.order.id} placed, bill not created yet (table flow)`);
+    } else {
+      const fee = $('#deliveryFee').value;
+      if (ORDER_TYPE === 'delivery' && fee !== '') body.deliveryFee = Number(fee);
+      const j = await api('orders/counter', body);
+      if (j.status !== 'ok') return toast(j.message || 'order failed', 'err');
+      toast(`${ORDER_TYPE} order ${j.order.id} created — bill ${j.bill.id} total ₹${j.bill.total}`);
+    }
+    loadBills();
+    loadTables();
+  };
+}
+
+// ---------- bills ----------
+async function loadBills() {
+  const j = await api('bills');
+  const bills = j.bills || [];
+  $('#bills').innerHTML = bills.length
+    ? `<table><tr><th>Bill</th><th>Type</th><th>Items</th><th>Subtotal</th><th>Delivery</th><th>Total</th><th>Status</th></tr>` +
+      bills.map((b) => `<tr>
+        <td>${esc(b.id)}</td>
+        <td><span class="badge">${esc(b.type)}</span></td>
+        <td>${b.items.map((i) => `${i.quantity}x ${esc(i.name)}`).join(', ')}</td>
+        <td>₹${b.subtotal}</td>
+        <td>${b.deliveryFee ? '₹' + b.deliveryFee : '—'}</td>
+        <td class="tot">₹${b.total}</td>
+        <td><span class="badge ${b.status === 'open' ? 'warn' : ''}">${esc(b.status)}</span></td>
+      </tr>`).join('') + '</table>'
+    : '<p class="muted small">No bills yet.</p>';
+}
+
+// ---------- table map (US0411) ----------
+async function loadTables() {
+  const j = await api('tables');
+  const tables = j.tables || [];
+  $('#tables').innerHTML = tables.length
+    ? `<table><tr><th>Table</th><th>Area</th><th>Seats</th><th>State</th></tr>` +
+      tables.map((t) => `<tr><td>${esc(t.id)}</td><td>${esc(t.area)}</td><td>${t.seats}</td>
+        <td><span class="badge ${t.state === 'free' ? '' : 'warn'}">${esc(t.state)}</span></td></tr>`).join('') + '</table>'
+    : '<p class="muted small">No tables configured.</p>';
+  const sel = $('#tableId');
+  const keep = sel.value;
+  sel.innerHTML = tables.map((t) => `<option value="${esc(t.id)}">${esc(t.id)} (${esc(t.state)})</option>`).join('');
+  if (keep) sel.value = keep;
+}
+
+// ---------- live updates over the SSE channel (US0403/US0404) ----------
+function wireLive() {
+  if (!('EventSource' in window)) return;
+  const es = new EventSource('/events');
+  for (const name of ['order.created', 'kot.created', 'bill.created', 'table.updated']) {
+    es.addEventListener(name, () => { loadBills(); loadTables(); });
+  }
+}
+
+async function boot() {
+  try {
+    const me = await api('auth/me');
+    $('#who').textContent = me.user ? `${me.user.name} · cashier` : 'cashier';
+  } catch { $('#who').textContent = 'cashier'; }
+  addItemRow();
+  wireCapture();
+  await loadTables();
+  await loadBills();
+  wireLive();
+}
+boot();
+</script>
+</body>
+</html>

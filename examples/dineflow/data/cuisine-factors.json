@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "kind": "cuisine-factors",
+  "note": "US0438 TODO_OWNER: real per-cuisine recipe scaling factors (e.g. how much more spice/oil a Chinese-wok dish needs vs the base recipe) — asked on ticket US0438. All values start at 1.0 (no scaling) until the owner supplies them.",
+  "factors": {
+    "indian": 1.0,
+    "chinese": 1.0,
+    "italian": 1.0,
+    "continental": 1.0,
+    "default": 1.0
+  }
+}

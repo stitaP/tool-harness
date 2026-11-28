@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "kind": "menu",
+  "note": "US0431: menu items with station mapping and per-order-type availability. TODO_OWNER: real menu item names, descriptions and INR prices (spec line 25: about 80 items with variants/add-ons) — asked on ticket US0431; placeholder items only until the owner supplies them.",
+  "items": [
+    {
+      "id": "TODO_OWNER-item-1",
+      "name": "TODO_OWNER menu item 1 name",
+      "description": "TODO_OWNER menu item 1 description",
+      "price": 0,
+      "stationId": "curry",
+      "availability": { "dine-in": true, "takeaway": true, "delivery": true, "online": true }
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "kind": "delivery-config",
+  "radiusKm": 6,
+  "restaurant": {
+    "lat": "TODO_OWNER",
+    "lng": "TODO_OWNER"
+  }
+}

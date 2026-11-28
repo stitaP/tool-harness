@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "kind": "menu-options",
+  "note": "US0432: menu item variants and add-ons. TODO_OWNER: real variant choices/prices (half/full), add-on names/prices and which items support them (spec line 25) — asked on ticket US0432; placeholder options only until the owner supplies them.",
+  "variants": [
+    {
+      "id": "TODO_OWNER-variant-half",
+      "itemId": "TODO_OWNER-item-1",
+      "name": "half",
+      "priceInr": 175,
+      "available": true
+    },
+    {
+      "id": "TODO_OWNER-variant-full",
+      "itemId": "TODO_OWNER-item-1",
+      "name": "full",
+      "priceInr": 350,
+      "available": true
+    }
+  ],
+  "addons": [
+    {
+      "id": "TODO_OWNER-addon-extra-cheese",
+      "name": "Extra cheese",
+      "priceInr": 50,
+      "appliesTo": ["TODO_OWNER-item-1"],
+      "maxPerItem": 2
+    }
+  ]
+}
