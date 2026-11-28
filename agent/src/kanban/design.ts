@@ -81,6 +81,8 @@ export interface DesignOptions {
   lean?: boolean;
   /** resume an unfinished run but write every epic's stories again (outline and research are kept) */
   replan?: boolean;
+  /** keep the finished run's own stories (not its gap stories) and redo only the coverage review and the gap stories */
+  regap?: boolean;
   signal?: AbortSignal;
   onProgress?: (p: DesignProgress) => void;
 }
@@ -238,12 +240,29 @@ export async function outlineChunk(deps: DesignDeps, title: string, c: Chunk, to
 
 /** The bullet points of a design part (questions left out): the document's own requirement lines. */
 export function partBullets(text: string): string[] {
-  return text.split("\n").map((l) => /^\s*(?:[-*+]|\d+[.)])\s+(.+)$/.exec(l)?.[1]?.trim() ?? "").filter((x) => x.length > 12 && !/\?$/.test(x));
+  const out: string[] = [];
+  for (const l of text.split("\n")) {
+    const b = /^\s*(?:[-*+]|\d+[.)])\s+(.+)$/.exec(l)?.[1]?.trim();
+    if (b) { out.push(b); continue; }
+    const row = tableRow(l);
+    if (row) out.push(row);
+  }
+  return out.filter((x) => x.length > 12 && !/\?$/.test(x));
+}
+/** A table row as one requirement line ("Waiter (captain): Waiter app (phone) — Table map, take orders …"). Measured (DineFlow
+ * plan, Flint 40B): the eight stakeholder apps were table rows, never became requirements, and four apps got no card. Header and
+ * separator rows are skipped: a data row has a cell of 6+ words. */
+function tableRow(line: string): string {
+  if ((line.match(/\|/g) ?? []).length < 2 || /-->|==>|-\.->/.test(line)) return "";   // a Mermaid edge label is not a row
+  const cells = line.split("|").map((c) => c.trim()).filter(Boolean);
+  if (cells.length < 2 || cells.every((c) => /^:?-{2,}:?$/.test(c))) return "";
+  if (!cells.some((c) => c.split(/\s+/).length >= 6)) return "";
+  return `${cells[0]}: ${cells.slice(1).join(" — ")}`;
 }
 /** Notes plus every bullet point of their part, so the epics, prior-art judging and the final coverage check see each line the
  * document lists even when the model's notes kept only some (measured: 4 of the owner's 15 requirement lines). */
 export function withBullets(notes: ChunkNotes[], chunks: Chunk[]): ChunkNotes[] {
-  return notes.map((n) => ({ ...n, requirements: uniq([...n.requirements, ...partBullets(chunks[n.index]?.text ?? "")]).slice(0, 40) }));
+  return notes.map((n) => ({ ...n, requirements: uniq([...n.requirements, ...partBullets(chunks[n.index]?.text ?? "")]).slice(0, 60) }));
 }
 
 function digest(notes: ChunkNotes[], budget: number): string {
@@ -548,7 +567,7 @@ function findingsText(fs: Finding[], budget: number): string {
   return s || "(no research findings)";
 }
 
-export async function planEpic(deps: DesignDeps, ov: Overview, epic: EpicPlan, chunks: Chunk[], notes: ChunkNotes[], fs: Finding[], prior: StoryPlan[], budget: number, perEpic: number, signal?: AbortSignal, art = ""): Promise<StoryPlan[]> {
+export async function planEpic(deps: DesignDeps, ov: Overview, epic: EpicPlan, chunks: Chunk[], notes: ChunkNotes[], fs: Finding[], prior: StoryPlan[], budget: number, perEpic: number, signal?: AbortSignal, art = "", own = ""): Promise<StoryPlan[]> {
   const secIdx = epic.sections.length ? epic.sections : notes.map((n) => n.index);
   // the epic's own parts in full while they fit, then the notes of the rest
   let spec = ""; const specBudget = Math.floor(budget * 0.55);
@@ -569,12 +588,14 @@ export async function planEpic(deps: DesignDeps, ov: Overview, epic: EpicPlan, c
     "- Where the spec says one part wins over another (for example owner requirements that replace a plan's recommendation), follow the part that wins, even when it is marked context only.",
     "- Use the research findings for versions, commands and APIs; put the URLs you relied on in references.",
     "- Where PRIOR ART below already does part of this epic, build on it: a step says what to take from which repo (respect its license), and the repo URL goes in references. Do not plan work the chosen repo already does.",
+    "- REUSE FIRST: where OWN EARLIER PROJECTS below already has tested code for part of a story, the story builds on it: its first step copies that file into this project (or imports it) and adapts names, roles, prices and data paths; put the source path in references. Never plan a rewrite of something an earlier project already built and tested.",
     "- steps are concrete actions (create file X, run command Y). acceptance items are checkable facts. test_cases are specific inputs and expected results.",
     "- check_cmd is ONE shell command run from the project folder that exits 0 only when the story is done (a test file, a build, a script). Empty string if no command can check it.",
     `- depends_on uses story ids from this epic or the earlier stories listed below. Story ids look like ${epic.id}-S1, ${epic.id}-S2 …`,
     'JSON shape: {"stories": [{"id": "E1-S1", "title": "imperative, under 80 chars", "user_story": "As a …, I want …, so that …", "inputs": ["what the owner must supply"], "what": "what is built", "why": "why it matters for the goal", "depends_on": [], "files": ["path/to/file"], "steps": ["…"], "acceptance": ["…"], "test_cases": ["…"], "check_cmd": "…", "references": ["https://…"], "undo": "how to roll it back", "size": "S|M|L"}]}',
     "", "EARLIER STORIES (already planned):", earlier || "(none)",
     "", "RESEARCH FINDINGS:", findingsText(fs, Math.floor(budget * 0.2)),
+    "", "OWN EARLIER PROJECTS (tested code by this owner; copy and adapt):", own || "(none)",
     "", "PRIOR ART (downloaded repos):", art || "(none)",
     "", "SPEC FOR THIS EPIC:", spec, retry,
   ].join("\n"), STORY_TOKENS, signal);
@@ -670,12 +691,45 @@ export async function fixStories(deps: DesignDeps, ov: Overview, epic: EpicPlan,
 }
 
 /** New stories for requirements nobody covers; each is placed in the epic it belongs to. */
+/** Gap stories in batches of 6: measured (DineFlow, Flint 40B) 25 gaps in one 5 k-token reply gave 15 stories, four of them
+ * "fix story ordering" notes and several repeats of existing stories, while stock purchases and Telegram/WhatsApp updates got none. */
+const GAP_BATCH = 6;
 export async function fillGaps(deps: DesignDeps, ov: Overview, gaps: string[], stories: StoryPlan[], fs: Finding[], budget: number, signal?: AbortSignal): Promise<StoryPlan[]> {
+  const out: StoryPlan[] = [];
+  for (let i = 0; i < gaps.length; i += GAP_BATCH) {
+    if (signal?.aborted) break;
+    const part = await fillGapBatch(deps, ov, gaps.slice(i, i + GAP_BATCH), [...stories, ...out], fs, budget, signal).catch((e) => { if (signal?.aborted) throw e; return [] as StoryPlan[]; });
+    for (const s of part) {
+      if (metaStory(s.title)) continue;
+      if ([...stories, ...out].some((x) => sameStory(x.title, s.title))) continue;
+      const n = out.filter((x) => x.epic === s.epic).length + stories.filter((x) => x.epic === s.epic && /-G\d+$/.test(x.id)).length + 1;
+      s.id = `${s.epic}-G${n}`;
+      out.push(s);
+    }
+  }
+  return out;
+}
+/** A "story" about the plan itself (reorder, resequence stories), not something to build. */
+export function metaStory(title: string): boolean {
+  return /\b(stor(y|ies)|ticket)\b.*\b(order|ordering|sequence|dependenc)/i.test(title) || /^(fix|correct|clarify)\b.*\b(ordering|sequence)\b/i.test(title);
+}
+const stem = (t: string) => new Set([...words(t)].map((w) => w.replace(/ies$/, "y").replace(/([^s])s$/, "$1")).filter((w) => !["add", "build", "create", "implement", "configure"].includes(w)));
+/** Two titles that name the same work (word overlap of 60 % or more, plural and verb words ignored). */
+export function sameStory(a: string, b: string): boolean {
+  const x = stem(a), y = stem(b);
+  if (!x.size || !y.size) return false;
+  let k = 0; for (const w of x) if (y.has(w)) k++;
+  return k / (x.size + y.size - k) >= 0.6;
+}
+async function fillGapBatch(deps: DesignDeps, ov: Overview, gaps: string[], stories: StoryPlan[], fs: Finding[], budget: number, signal?: AbortSignal): Promise<StoryPlan[]> {
   if (!gaps.length) return [];
-  const j = await askJson(deps, [`Project: ${ov.title}. ${ov.summary}`, "EPICS:", ...ov.epics.map((e) => `- ${e.id} ${e.title}: ${cut(e.goal, 240)}`),
-    "The plan review found requirements that no story covers. Write the missing stories (one day each). Put each in the epic whose goal it serves (\"epic\": \"E4\") and give it an id like E4-G1; the gaps belong to different epics, so do not put them all in one. depends_on may name existing story ids.",
+  const j = await askJson(deps, [`Project: ${ov.title}. ${ov.summary}`,
+    // measured (DineFlow): without the stack the gap stories used Jest workspaces and controllers while the plan says node --test
+    `Stack: ${ov.stack.join(", ") || "see the existing stories"}. How work is checked: ${ov.test_strategy || "as in the existing stories"}. Use this stack and write check_cmd the way the existing stories do.`,
+    "EPICS:", ...ov.epics.map((e) => `- ${e.id} ${e.title}: ${cut(e.goal, 240)}`),
+    "The plan review found requirements that no story covers. Write the missing stories (one day each). Put each in the epic whose goal it serves (\"epic\": \"E4\") and give it an id like E4-G1; the gaps belong to different epics, so do not put them all in one. depends_on may name existing story ids. Write only things to build (a screen, an app, a service, a report), never a note about the plan or its order; skip a gap that an existing story already builds.",
     `JSON shape: {"stories": [${STORY_SHAPE.replace('"id": "E1-S1",', '"id": "E2-G1", "epic": "E2",')}]}`, "", "UNCOVERED:", ...gaps.map((g) => `- ${g}`), "",
-    "EXISTING STORIES:", stories.map((s) => `${s.id} ${s.title}`).join("\n").slice(0, 6000), "", "RESEARCH FINDINGS:", findingsText(fs, Math.floor(budget * 0.2))].join("\n"), 5000, signal);
+    "EXISTING STORIES:", stories.map((s) => `${s.id} ${s.title}${s.check_cmd ? ` (check: ${s.check_cmd})` : ""}`).join("\n").slice(0, 8000), "", "RESEARCH FINDINGS:", findingsText(fs, Math.floor(budget * 0.2))].join("\n"), STORY_TOKENS, signal);
   const epics = new Set(ov.epics.map((e) => e.id));
   const n = new Map<string, number>();
   return (Array.isArray(j.stories) ? j.stories : []).slice(0, Math.max(3, gaps.length * 2)).map((x: any) => {
@@ -720,13 +774,60 @@ export function salvageList(key: string) {
   };
 }
 
-export async function reviewPlan(deps: DesignDeps, ov: Overview, notes: ChunkNotes[], stories: StoryPlan[], budget: number, signal?: AbortSignal): Promise<string[]> {
-  const reqs = uniq(notes.flatMap((n) => n.requirements)).join("\n").slice(0, Math.floor(budget * 0.5));
-  const plan = stories.map((s) => `${s.id} ${s.title}`).join("\n").slice(0, Math.floor(budget * 0.4));
+/** The coverage review. Uncovered requirements (gaps) become new stories; duplicates, contradictions and ordering mistakes
+ * (problems) only go to the report: measured (DineFlow, Flint 40B) mixing them made "Fix payment story ordering" cards. */
+export async function reviewPlan(deps: DesignDeps, ov: Overview, notes: ChunkNotes[], stories: StoryPlan[], budget: number, signal?: AbortSignal): Promise<{ gaps: string[]; problems: string[] }> {
+  // each requirement must be matched to the story that builds it: measured (DineFlow, Flint 40B) a plain "list what no story
+  // covers" came back as the first 30 requirements word for word, built or not, and every one became a repeat story
+  const reqs: string[] = [];
+  let room = Math.floor(budget * 0.45);
+  for (const r of uniq(notes.flatMap((n) => n.requirements))) { if (r.length + 8 > room) break; room -= r.length + 8; reqs.push(r); }
+  if (!reqs.length) return { gaps: [], problems: [] };
+  const plan = stories.map((s) => `${s.id} ${s.title}: ${cut(s.what, 140)}`).join("\n").slice(0, Math.floor(budget * 0.4));
+  const ids = new Set(stories.map((s) => s.id));
   const j = await askJson(deps, [`Project: ${ov.title}. Check the story list against the requirements of the design.`,
-    "List requirements that NO story covers, stories that contradict the design, and ordering mistakes. Be specific and short; an empty list is fine.",
-    'JSON shape: {"gaps": ["…"]}', "", "REQUIREMENTS:", reqs || "(none listed)", "", "STORIES:", plan].join("\n"), 4000, signal, salvageList("gaps"));
-  return strs(j.gaps, 25).map((x) => cut(x, 300));
+    'covered: for EVERY numbered requirement, the id of the one story that builds it, or "none" when no story does (an app or screen the design names needs a story that builds that app or screen).',
+    "problems: stories that contradict the design, stories that repeat another story (name both ids), and ordering mistakes. Short; an empty list is fine.",
+    'JSON shape: {"covered": {"R1": "E2-S3", "R2": "none"}, "problems": ["…"]}', "",
+    "REQUIREMENTS:", ...reqs.map((r, i) => `R${i + 1} ${r}`), "", "STORIES:", plan].join("\n"), 3000, signal, salvageCovered);
+  const map: Record<string, unknown> = j?.covered && typeof j.covered === "object" ? j.covered : {};
+  if (!Object.keys(map).length) throw new Error("the review named no story for any requirement");
+  const named = (i: number) => String(map[`R${i + 1}`] ?? "none").split(/[,\s]+/).filter((x) => ids.has(x));
+  // measured (DineFlow, Flint 40B): asked to name a story, the model named one for all but 2 of 72 requirements, among them
+  // "Waiter app" -> the cashier's table story and "Telegram/WhatsApp updates" -> the app shell. Two checks the model cannot
+  // talk past: an app or screen the design names needs a story whose title names it, and a named story must share some of the
+  // requirement's distinctive words.
+  const byId = new Map(stories.map((s) => [s.id, s]));
+  const df = new Map<string, number>(); for (const r of reqs) for (const w of stem(r)) df.set(w, (df.get(w) ?? 0) + 1);
+  const rare = (r: string) => [...stem(r.replace(/https?:\/\/\S+|`[^`]*`/g, " "))].filter((w) => (df.get(w) ?? 0) <= Math.max(2, reqs.length * 0.15));
+  const gaps = reqs.filter((r, i) => {
+    const got = named(i);
+    if (!got.length) return true;
+    if (missingScreen(r, stories)) return true;
+    if (RULE.test(r)) return false;
+    const rw = rare(r); if (rw.length < 5) return false;   // a short line is left to the model
+    const sw = new Set(got.flatMap((id) => { const s = byId.get(id)!; return [...stem(`${s.title} ${s.what} ${s.acceptance.join(" ")}`)]; }));
+    return rw.filter((w) => sw.has(w)).length / rw.length < 0.22;
+  });
+  return { gaps: gaps.map((x) => cut(x, 300)), problems: strs(j?.problems, 15).map((x) => cut(x, 300)) };
+}
+/** Build rules and owner inputs, not things to build: the word check is not applied to them. */
+const RULE = /^(no |do not|never|every card|reuse first|test mode|real |tests with)/i;
+const UI = /\b(apps?|board|dashboard|display|screen|page|kiosk)\b/i;
+const UI_WORDS = new Set(["app", "board", "dashboard", "display", "screen", "page", "kiosk", "web", "desktop", "phone", "tablet", "client", "manager"]);
+/** A design line "Who: Some app (device) — what they do" (a table row) names an app; true when no story title names that app
+ * (one of its words plus app/board/screen …). */
+export function missingScreen(req: string, stories: StoryPlan[]): boolean {
+  const m = /^([^:]{2,60}):\s*([^—]{2,80}?)\s+—\s/.exec(req);
+  if (!m || !UI.test(m[2])) return false;
+  const names = [...stem(`${m[1]} ${m[2].replace(/\(.*?\)/g, " ")}`)].filter((w) => !UI_WORDS.has(w));
+  if (!names.length) return false;
+  return !stories.some((s) => UI.test(s.title) && names.some((w) => stem(s.title).has(w)));
+}
+/** A review reply cut off inside "covered": keep the complete "R7": "E2-S3" pairs. */
+export function salvageCovered(raw: string): any {
+  const pairs = [...raw.matchAll(/"(R\d+)"\s*:\s*"([^"]*)"/g)];
+  return pairs.length ? { covered: Object.fromEntries(pairs.map((m) => [m[1], m[2]])) } : undefined;
 }
 
 // ── 5. board ──────────────────────────────────────────────────────
@@ -828,6 +929,13 @@ export function unfinishedRun(root: string, name: string, markdown: string | und
   return best?.dir;
 }
 
+/** Tested modules from the owner's earlier projects (shared capability index, example projects) that match this text. */
+export async function ownReuse(rt: Runtime, project: string, text: string, title: string, max = 10): Promise<string> {
+  const { matchCapabilities } = await import("./capabilities.js");
+  const caps = (await rt.kanban.capabilitiesAt(project)).filter((c) => c.kind === "module" && /^example:|^module:[^/]+\//.test(c.id) && !String(c.source).includes("/tests/") && !/\.test\./.test(String(c.source)));
+  return matchCapabilities(text, caps, { title, max, min: 8 }).map(({ cap }) => `- ${(cap.how ?? cap.source).replace(/^copy (or vendor )?/, "").replace(/ (into|\().*$/s, "")}: ${(cap.summary || cap.name).slice(0, 160)}`).join("\n");
+}
+
 export async function designToBoard(rt: Runtime, o: DesignOptions, depsIn: DesignDeps = defaultDeps(rt)): Promise<DesignResult> {
   const K = rt.kanban;
   // every model call is timed, so the run can say how long the rest will take at the speed this model really has
@@ -853,7 +961,7 @@ export async function designToBoard(rt: Runtime, o: DesignOptions, depsIn: Desig
   if (src.markdown.trim().length < 200) throw new Error(`the design is too short to plan from (${src.markdown.trim().length} characters)`);
   const designRoot = join(project, ".stitap", "design");
   // --replan reworks the latest run of this design even when it finished (its outline, research and prior art are kept)
-  const same = o.fresh ? undefined : unfinishedRun(designRoot, slug(src.title), src.markdown, !!o.replan);
+  const same = o.fresh ? undefined : unfinishedRun(designRoot, slug(src.title), src.markdown, !!o.replan || !!o.regap);
   // --replan after the design text changed: the newest run of the same name keeps its research and prior art, but the outline is
   // read again from the new text (measured: adding the owner's requirements made --replan start over and lose ~2 h of research)
   const changed = !same && o.replan && !o.fresh ? unfinishedRun(designRoot, slug(src.title), undefined, true) : undefined;
@@ -954,8 +1062,12 @@ export async function designToBoard(rt: Runtime, o: DesignOptions, depsIn: Desig
 
   // 4. plan
   const perEpic = Math.max(2, Math.min(15, o.storiesPerEpic ?? (lean ? 2 : cfg.stories_per_epic ?? 8)));
-  let stories: StoryPlan[] = o.replan ? [] : saved<StoryPlan[]>("plan-partial.json") ?? [];
-  if (o.replan) say("plan", "Writing every epic's stories again (--replan); outline and research are kept");
+  // --regap: the epics' own stories as the last run checked them; its gap stories are dropped and written again
+  const keptStories = o.regap ? (saved<{ stories?: StoryPlan[] }>("plan.json")?.stories ?? []).filter((x) => !/-G\d+(-\d+)?$/.test(x.id)) : undefined;
+  if (o.regap && !keptStories?.length) throw new Error(`--regap needs a finished run (plan.json) in ${relative(project, dir)}`);
+  if (keptStories) say("plan", `${keptStories.length} checked stories reused (--regap); only the coverage review and the gap stories run again`);
+  let stories: StoryPlan[] = keptStories ?? (o.replan ? [] : saved<StoryPlan[]>("plan-partial.json") ?? []);
+  if (o.replan && !keptStories) say("plan", "Writing every epic's stories again (--replan); outline and research are kept");
   const planned0 = new Set(stories.map((x) => x.epic));
   if (planned0.size) say("plan", `Stories of ${[...planned0].join(", ")} reused from the unfinished run`);
   estimate(ov.epics.filter((e) => !planned0.has(e.id)).length + ov.epics.length * (lean ? 0 : 2) + (lean ? 0 : 3), "planning and checking");
@@ -963,7 +1075,10 @@ export async function designToBoard(rt: Runtime, o: DesignOptions, depsIn: Desig
     stop();
     if (planned0.has(e.id)) continue;   // an epic that got no stories last time is planned again
     say("plan", `Writing stories for ${e.id} ${e.title}`, i, ov.epics.length);
-    stories.push(...await planEpic(deps, ov, e, chunks, notes, findings, stories, budget, perEpic, sig, art).catch(soft("plan", `${e.id}: no stories`, [] as StoryPlan[])));
+    // the owner's earlier projects first: modules from the shared capability index and the example projects that match this epic
+    const own = await ownReuse(rt, o.project, `${e.title} ${e.goal} ${e.sections.map((k) => `${chunks[k]?.heading ?? ""} ${(notes[k]?.requirements ?? []).join(" ")}`).join(" ")}`, e.title).catch(() => "");
+    if (own) say("plan", `${e.id}: ${own.split("\n").length} tested module(s) from earlier projects offered for reuse`);
+    stories.push(...await planEpic(deps, ov, e, chunks, notes, findings, stories, budget, perEpic, sig, art, own).catch(soft("plan", `${e.id}: no stories`, [] as StoryPlan[])));
     save("plan-partial.json", stories);
   }
   // an epic without stories would leave a hole in the board (measured: a timed-out content epic was silently skipped):
@@ -983,7 +1098,7 @@ export async function designToBoard(rt: Runtime, o: DesignOptions, depsIn: Desig
     for (const u of urls) { if (sig?.aborted) break; if (!(await deps.probe(u))) dead.add(u); }
     for (const s of stories) s.references = s.references.filter((u) => !dead.has(u));
   }
-  for (const [i, e] of ov.epics.entries()) {
+  for (const [i, e] of (keptStories ? [] : ov.epics).entries()) {
     stop();
     const mine = stories.filter((s) => s.epic === e.id);
     if (!mine.length) continue;
@@ -992,7 +1107,14 @@ export async function designToBoard(rt: Runtime, o: DesignOptions, depsIn: Desig
     const bad = mine.map((s) => ({ story: s, problems: uniq([...checkStory(s, which), ...(critique.get(s.id) ?? [])]) })).filter((b) => b.problems.length);
     if (!bad.length) continue;
     say("check", `${e.id}: rewriting ${bad.length} story(ies) with problems`);
-    const redone = await fixStories(deps, ov, e, bad, findings, budget, sig).catch(soft("check", `${e.id}: rewrite failed`, [] as StoryPlan[]));
+    // one reply for many stories can run past the output limit and come back as cut-off JSON (GridSight E2, 2026-11-28):
+    // then rewrite them three at a time, so one bad reply loses at most three fixes
+    let redone = await fixStories(deps, ov, e, bad, findings, budget, sig).catch(() => null as StoryPlan[] | null);
+    if (!redone && bad.length > 3) {
+      say("check", `${e.id}: rewrite in one reply failed; rewriting ${bad.length} stories three at a time`);
+      redone = [];
+      for (let k = 0; k < bad.length; k += 3) redone.push(...await fixStories(deps, ov, e, bad.slice(k, k + 3), findings, budget, sig).catch(soft("check", `${e.id}: rewrite of ${bad.slice(k, k + 3).map((x) => x.story.id).join(", ")} failed`, [] as StoryPlan[])));
+    } else if (!redone) { say("check", `${e.id}: rewrite failed`); redone = []; }
     for (const b of bad) {
       const r = redone.find((x) => x.id === b.story.id);
       const cand = r ? { ...r, depends_on: r.depends_on.length ? r.depends_on : b.story.depends_on, references: r.references.filter((u) => !dead.has(u)) } : b.story;
@@ -1009,17 +1131,21 @@ export async function designToBoard(rt: Runtime, o: DesignOptions, depsIn: Desig
   stop();
   if (!lean) say("review", "Checking the plan against the design's requirements");
   let reviewError = "";
-  let gaps = lean ? [] as string[] : await reviewPlan(deps, ov, notes, stories, budget, sig).catch((e) => { if (sig?.aborted) throw e; reviewError = errMsg(e); say("review", `Plan review failed: ${reviewError}`); return [] as string[]; });
+  let gaps: string[] = [], problems: string[] = [];
+  if (!lean) ({ gaps, problems } = await reviewPlan(deps, ov, notes, stories, budget, sig).catch((e) => { if (sig?.aborted) throw e; reviewError = errMsg(e); say("review", `Plan review failed: ${reviewError}`); return { gaps: [] as string[], problems: [] as string[] }; }));
   let added = 0;
-  if (gaps.length) {
-    say("review", `Writing stories for ${gaps.length} uncovered requirement(s)`);
+  // two rounds at most: what the first round's stories still leave uncovered gets one more try
+  for (let round = 0; round < 2 && gaps.length; round++) {
+    say("review", `Writing stories for ${gaps.length} uncovered requirement(s)${round ? " (second round)" : ""}`);
     const extra = await fillGaps(deps, ov, gaps, stories, findings, budget, sig).catch(soft("review", "Gap stories failed", [] as StoryPlan[]));
     for (const x of extra) { const f = checkStory(x, which); if (f.length) x.flags = f; }
-    added = extra.length;
-    if (extra.length) { stories = orderByEpic([...stories, ...extra], ov); gaps = await reviewPlan(deps, ov, notes, stories, budget, sig).catch(soft("review", "Second plan review failed", gaps)); }
+    added += extra.length;
+    if (!extra.length) break;
+    stories = orderByEpic([...stories, ...extra], ov);
+    ({ gaps, problems } = await reviewPlan(deps, ov, notes, stories, budget, sig).catch(soft("review", "Second plan review failed", { gaps, problems })));
   }
   const flagged = stories.filter((s) => s.flags?.length).length;
-  writeFileSync(join(dir, "plan.json"), JSON.stringify({ overview: ov, stories, gaps, priorArt: arts }, null, 1));
+  writeFileSync(join(dir, "plan.json"), JSON.stringify({ overview: ov, stories, gaps, problems, priorArt: arts }, null, 1));
 
   // 5. board: MF### per epic (main feature), US###n per story under it
   stop();
@@ -1055,6 +1181,7 @@ export async function designToBoard(rt: Runtime, o: DesignOptions, depsIn: Desig
     "## Prior art", ...(arts.length ? arts.map((a) => `- ${a.repo} (${a.license}, ${a.stars}★): **${a.verdict}** — ${a.how_to_use || a.fit || a.error || ""}`) : ["- none"]), "",
     "## Story check", `${fixed} story(ies) rewritten by the check, ${added} added for uncovered requirements, ${flagged} still flagged for review${dead.size ? `, ${dead.size} dead reference link(s) removed` : ""}.`, "",
     "## Requirements still uncovered (check before approving)", ...(gaps.length ? gaps.map((g) => `- ${g}`) : reviewError ? [`- UNKNOWN: the coverage review failed (${reviewError}). Check every requirement by hand, or run again with --replan.`] : lean ? ["- not checked (--lean)"] : ["- none"]), "",
+    ...(problems.length ? ["## Plan problems (repeats, order, contradictions: edit before approving)", ...problems.map((p) => `- ${p}`), ""] : []),
     "## Stories", ...stories.map((s) => `- ${byId.get(s.id)?.key} ${s.title}${s.depends_on.length ? ` (after ${s.depends_on.map((d) => byId.get(d)?.key).join(", ")})` : ""}${s.flags?.length ? " ⚑" : ""}`),
   ].join("\n");
   writeFileSync(join(dir, "report.md"), report);

@@ -233,6 +233,17 @@ export async function startServer(rt: Runtime, opts: { host?: string; port?: num
         res.end(html);
         return;
       }
+      // swarm live view: one lane per agent, the file each one is writing now (the page gets the token to read its event stream)
+      if (req.method === "GET" && (p === "/swarm" || p === "/swarm/")) {
+        const file = join(uiDir(), "swarm.html");
+        if (!existsSync(file)) { res.writeHead(404).end("swarm view not found"); return; }
+        const board = url.searchParams.get("board") ?? "";
+        const ev = `/api/swarm/events?token=${encodeURIComponent(token)}${board ? `&board=${encodeURIComponent(board)}` : ""}`;
+        const html = readFileSync(file, "utf8").replace("<script>", `<script>window.__SWARM_EVENTS=${JSON.stringify(ev)};`);
+        res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "DENY", "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'" });
+        res.end(html);
+        return;
+      }
       if (p === "/favicon.ico") { res.writeHead(204).end(); return; }
       if (p === "/api/health") return json(res, 200, { ok: true, version: VERSION });
       // token hand-off to the stitaP web app on an allow-listed origin
@@ -575,6 +586,25 @@ export async function startServer(rt: Runtime, opts: { host?: string; port?: num
       }
       if (p === "/api/rag/search" && req.method === "GET") return json(res, 200, { hits: rt.rag.search(url.searchParams.get("q") ?? "", 8) });
       if (p === "/api/kanban") return json(res, 200, rt.kanban.list());
+      if (p === "/api/swarm/events" && req.method === "GET") {
+        // the swarm timeline of a board's project (<project>/.stitap/swarm.jsonl) as server-sent events, then new lines as they come
+        const K = rt.kanban; const bref = url.searchParams.get("board");
+        const bid = bref ? (K.boards.list({ archived: "all" }).find((b) => b.name === bref || b.id === bref)?.id) : K.boards.activeId();
+        const cwd = K.list(undefined, bid).find((c) => c.cwd)?.cwd;
+        if (!cwd) return json(res, 404, { error: "no project folder for that board" });
+        const file = join(cwd, ".stitap", "swarm.jsonl");
+        res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
+        let pos = 0;
+        const pump = () => {
+          if (!existsSync(file)) return;
+          const size = statSync(file).size; if (size <= pos) return;
+          const text = readFileSync(file).subarray(pos).toString("utf8"); const nl = text.lastIndexOf("\n"); if (nl < 0) return;
+          pos += Buffer.byteLength(text.slice(0, nl + 1));
+          for (const l of text.slice(0, nl).split("\n")) if (l.trim()) res.write(`data: ${l}\n\n`);
+        };
+        pump(); const t = setInterval(pump, 800); req.on("close", () => clearInterval(t));
+        return;
+      }
       if (p === "/api/kanban/board" && req.method === "GET") return json(res, 200, boardSummary(rt, url.searchParams.get("board") ?? undefined));
       if (p === "/api/kanban/live" && req.method === "GET") {
         const K = rt.kanban, max = rt.cfg.data.kanban.max_attempts ?? 5;

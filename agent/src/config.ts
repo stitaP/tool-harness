@@ -15,9 +15,11 @@ export interface AgentDef {
   instructions?: string;               // appended to the system prompt
   tool_profile?: "slm" | "standard" | "full";
   tools?: string[];                    // exact tool allow-list (overrides tool_profile)
-  model?: { name?: string; base_url?: string; provider?: string; temperature?: number };
+  model?: { name?: string; base_url?: string; provider?: string; temperature?: number; api_key_env?: string; max_output_tokens?: number; context_window?: number; request_timeout?: number; extra_body?: Record<string, unknown> };
   personality?: string;
   max_iterations?: number;             // steps per turn
+  /** swarm member (kanban swarm): what the Manager may give it and how many cards it works at once */
+  swarm?: { strengths?: string[]; max_parallel?: number; manager?: boolean; enabled?: boolean };
 }
 
 export interface ModelConfig {

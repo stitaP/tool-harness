@@ -5,13 +5,15 @@
  * to worker sessions in goal mode; interrupted cards (power cut, crash) are put back on the queue by recover().
  */
 import { isLocal } from "./hybrid.js";
-import { execFile, spawnSync } from "node:child_process";
+import { execFile, spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { buildPage, wikiBlock, readPage } from "./wiki.js";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, chmodSync } from "node:fs";
 import { hollowCheck, namePattern, testFilesMatching } from "./hollow.js";
 import { missingImages } from "./images.js";
 import { toolShims } from "../tools/backends.js";
 import { cardWords, factsBlock, projectShape } from "./facts.js";
-import { duplicateExports, exampleCaps, exampleRoots, globalIndexPath, harvestCard, loadIndex, matchCapabilities, packCaps, projectIndexPath, projectModuleCaps, readyToolsBlock, saveIndex, storeCaps, type Capability } from "./capabilities.js";
+import { capWords, duplicateExports, exampleCaps, exampleRoots, globalIndexPath, harvestCard, loadIndex, matchCapabilities, packCaps, projectIndexPath, projectModuleCaps, readyToolsBlock, saveIndex, storeCaps, type Capability } from "./capabilities.js";
 import { memoryBlock, readVault, remember, vaultLeaks, type BoardMemory } from "./memory.js";
 import { compileErrors } from "../tools/afteredit.js";
 import { cardDoctor, commandExists, expandNpmCheck, failureSignature, outsidePathHint, progressSignature } from "./doctor.js";
@@ -172,12 +174,83 @@ export function checkPathsOf(cwd: string, testCmd: string): string[] {
   return [...new Set([...missingCheckPaths(cwd, testCmd), ...words.filter((w) => existsSync(join(cwd, w)))])];
 }
 
-function run(cmd: string, args: string[], cwd: string, timeoutMs = 20_000, extraEnv: Record<string, string> = {}): Promise<{ code: number; out: string }> {
+function run(cmd: string, args: string[], cwd: string, timeoutMs = 20_000, extraEnv: Record<string, string> = {}): Promise<{ code: number; out: string; timedOut?: boolean }> {
+  // its own process group, so a timeout kills the whole tree: killing only the shell left hung `node --test` children
+  // running for hours (DineFlow US0403)
   return new Promise((res) => {
-    execFile(cmd, args, { cwd, timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024, env: { ...process.env, GIT_TERMINAL_PROMPT: "0", NO_COLOR: "1", ...extraEnv } }, (err: any, stdout, stderr) => {
-      res({ code: err ? (typeof err.code === "number" ? err.code : 1) : 0, out: `${stdout ?? ""}${stderr ?? ""}`.trim() });
-    });
+    const child = spawn(cmd, args, { cwd, detached: true, env: { ...process.env, GIT_TERMINAL_PROMPT: "0", NO_COLOR: "1", ...extraEnv } });
+    let out = "", size = 0, timedOut = false;
+    const add = (b: Buffer) => { if (size < 16 * 1024 * 1024) { out += b.toString(); size += b.length; } };
+    child.stdout?.on("data", add); child.stderr?.on("data", add);
+    const timer = setTimeout(() => { timedOut = true; try { process.kill(-child.pid!, "SIGKILL"); } catch { try { child.kill("SIGKILL"); } catch { /* gone */ } } }, timeoutMs);
+    child.on("error", (e) => { clearTimeout(timer); res({ code: 1, out: `${out}${errMsg(e)}`.trim() }); });
+    child.on("close", (code) => { clearTimeout(timer); res({ code: timedOut ? 1 : code ?? 1, out: out.trim(), ...(timedOut ? { timedOut: true } : {}) }); });
   });
+}
+/**
+ * A fingerprint of the work in the folder (tracked changes and untracked files), so the no-progress stop counts real
+ * edits as progress: US0412 was stopped after 46 min of edits to orders.ts and server.mjs because its check kept
+ * saying the same last file was missing.
+ */
+export async function workFingerprint(cwd: string): Promise<string> {
+  const d = await run("git", ["diff", "HEAD"], cwd, 20_000);
+  const u = await run("git", ["ls-files", "--others", "--exclude-standard"], cwd, 20_000);
+  const h = createHash("sha1").update(d.out);
+  for (const f of u.out.split("\n").filter((x) => x && !x.startsWith(".stitap/"))) { try { const st = statSync(join(cwd, f)); h.update(`${f}:${st.size}:${st.mtimeMs}`); } catch { /* gone */ } }
+  return h.digest("hex").slice(0, 12);
+}
+
+/** Files named in a card's "REUSE FIRST" section (absolute paths; a folder counts by its code files). */
+export function reuseFirstSources(body: string): { path: string }[] {
+  const m = body.match(/\nREUSE FIRST[^\n]*\n([\s\S]*?)\n\s*\n/);
+  if (!m) return [];
+  const out: string[] = [];
+  for (const line of m[1].split("\n")) for (const p of line.match(/\/[^\s,()]+/g) ?? []) {
+    try {
+      if (statSync(p).isDirectory()) for (const f of readdirSync(p)) { if (/\.(m?[jt]s|py)$/.test(f)) out.push(join(p, f)); }
+      else if (/\.(m?[jt]s|py|html|css)$/.test(p)) out.push(p);
+    } catch { /* not there */ }
+  }
+  return [...new Set(out)].map((path) => ({ path }));
+}
+
+/** Every name the test files import from the module node complained about, that the module does not export. */
+export function missingExportsHint(cwd: string, paths: string[], out: string): string {
+  const m = out.match(/requested module '([^']+)' does not provide an export named '(\w+)'/);
+  if (!m) return "";
+  const spec = m[1];
+  const files: string[] = [];
+  for (const p of paths) {
+    try { const st = statSync(join(cwd, p)); if (st.isDirectory()) { for (const f of readdirSync(join(cwd, p))) if (/\.(m?[jt]s)$/.test(f)) files.push(join(p, f)); } else files.push(p); } catch { /* gone */ }
+  }
+  const wanted = new Set<string>(); let modPath = "";
+  for (const f of files) {
+    let t = ""; try { t = readFileSync(join(cwd, f), "utf8"); } catch { continue; }
+    for (const im of t.matchAll(/import\s*\{([^}]*)\}\s*from\s*["']([^"']+)["']/g)) {
+      if (im[2] !== spec) continue;
+      modPath ||= resolve(cwd, f, "..", spec);
+      for (const n of im[1].split(",")) { const name = n.trim().split(/\s+as\s+/)[0].replace(/^type\s+/, ""); if (name) wanted.add(name); }
+    }
+  }
+  if (!modPath || !wanted.size) return "";
+  let src = ""; try { src = readFileSync(modPath, "utf8"); } catch { return ""; }
+  const have = new Set<string>();
+  for (const x of src.matchAll(/export\s+(?:default\s+)?(?:async\s+)?(?:function\*?|const|let|var|class|interface|type|enum)\s+(\w+)/g)) have.add(x[1]);
+  for (const x of src.matchAll(/export\s*\{([^}]*)\}/g)) for (const n of x[1].split(",")) { const name = n.trim().split(/\s+as\s+/).pop(); if (name) have.add(name); }
+  const missing = [...wanted].filter((n) => !have.has(n));
+  if (!missing.length) return "";
+  return `MISSING EXPORTS — the test imports ${missing.length} name(s) that ${relative(cwd, modPath)} does not export: ${missing.join(", ")}. ` +
+    `Node reports only the first one. Add and export ALL of them in ${relative(cwd, modPath)} (implement each to match how the test uses it), or remove them from the test only if the card does not need them; then run the check again.`;
+}
+
+/** What to tell a worker whose check was killed for running too long. */
+export function checkTimeoutHint(cmd: string, seconds: number): string {
+  const node = /\bnode\b[^;&|]*--test\b/.test(cmd);
+  return `CHECK TIMED OUT — \`${cmd}\` was still running after ${seconds} s and was killed, so it fails even if every test printed above passed. ` +
+    "A test never finished: something keeps waiting (an open server or socket, an unread or uncancelled stream, an SSE connection, a timer or interval, an awaited promise that never resolves). " +
+    (node ? "In node --test: give each test a time limit (`test(name, { timeout: 5000 }, fn)`) so the stuck one fails by name; close servers with `server.closeAllConnections()` before `server.close()`; " +
+      "cancel stream readers (`await reader.cancel()`) and abort fetches; clear timers; note `reader.read()` takes no callback, it returns a promise. " : "") +
+    "Run the check yourself with a short limit, find the test that does not finish, and fix that test or the code it waits on.";
 }
 const tail = (s: string, n = 4000) => (s.length > n ? `…${s.slice(-n)}` : s);
 
@@ -191,6 +264,17 @@ export function badShell(cmd: string): string | null {
 }
 
 export class KanbanBoard {
+  /** background work started by a finished card (capability wiki pages); shutdown waits for it */
+  private pending = new Set<Promise<unknown>>();
+  /** wiki pages of worktree cards, written once their work is merged into the main checkout */
+  private afterMerge = new Map<string, () => void>();
+  private pendingAbort = new AbortController();
+  private working = new Set<Promise<unknown>>();
+  /** Card sessions still finishing (after their runners were interrupted at shutdown), waited for at most `ms`. */
+  async settleWork(ms = 15_000): Promise<void> { let t: ReturnType<typeof setTimeout> | undefined; await Promise.race([Promise.allSettled([...this.working]), new Promise((r) => { t = setTimeout(r, ms); })]); clearTimeout(t); }
+  async drain(): Promise<void> { while (this.pending.size) await Promise.allSettled([...this.pending]); }
+  /** cancel background work still running (its open model request would keep the process alive after shutdown) */
+  abortPending(): void { this.pendingAbort.abort(); this.pendingAbort = new AbortController(); }
   private active = new Set<string>();
   /** named boards, the active board, saving/restoring, and links between tickets on any board */
   readonly boards: Boards;
@@ -455,7 +539,14 @@ export class KanbanBoard {
     await this.syncCommits(c.id).catch(() => 0);
     const problems: string[] = [];
     if (!this.need(c.id).commits?.length) problems.push(`no commit message starts with ${c.key}. Commit the work as "${c.key}: …". If the files were already complete before this ticket, record that with: git commit --allow-empty -m "${c.key}: already done by <KEY>"`);
-    const mine = [...new Set([...(c.files ?? []), ...this.ownTestFiles(c)])];
+    // files the worker wrote in its session count too, not only the ones the card lists: the reopened US0405 copied
+    // apps/console/auth.mjs and apps/console/public/m/ and was marked done with them untracked
+    let written: string[] = [];
+    try {
+      written = this.sessionCalls(c).filter((k) => ["write_file", "patch"].includes(k.name)).map((k) => String(k.args.path ?? k.args.file ?? ""))
+        .filter(Boolean).map((f) => relative(cwd, resolve(cwd, f))).filter((f) => !f.startsWith("..") && !f.startsWith(".stitap/") && existsSync(join(cwd, f)));
+    } catch { /* no session */ }
+    const mine = [...new Set([...(c.files ?? []), ...this.ownTestFiles(c), ...written])];
     if (mine.length) {
       const r = await run("git", ["status", "--porcelain", "--", ...mine], cwd);
       const dirty = r.code === 0 ? r.out.split("\n").filter(Boolean).map((l) => l.replace(/^\s*\S+\s+/, "")) : [];
@@ -601,6 +692,16 @@ export class KanbanBoard {
     if (!c.test_cmd) throw new Error(`${c.key ?? c.id} has no test_cmd`);
     const cwd = this.cwdOf(c);
     const r = await run("/bin/sh", ["-c", c.test_cmd], cwd, (this.cfg.test_timeout_s ?? 600) * 1000, { PATH: checkPath(cwd) });
+    // node stops at the FIRST missing export ("does not provide an export named X"), so a model fixes one name per run, or
+    // none: list every name the check's test files import from that module and the module lacks (DineFlow US0417 missed six
+    // and spent hours on the first)
+    if (r.code !== 0 && /does not provide an export named/.test(r.out)) {
+      const hint = missingExportsHint(cwd, checkPathsOf(cwd, c.test_cmd ?? ""), r.out);
+      if (hint) r.out += `\n\n${hint}`;
+    }
+    // the check never finished and was killed: say so, or the worker sees only the tests that passed and "exit 1" (US0403
+    // on DineFlow: an SSE test kept a stream open, the check hung for 10 minutes each try, and two attempts saw only "✔ …")
+    if (r.timedOut) r.out += `\n\n${checkTimeoutHint(c.test_cmd, this.cfg.test_timeout_s ?? 600)}`;
     // a failing npm-script check: show what npm really ran (a doubled argument or a placeholder script is then visible)
     if (r.code !== 0) { const ran = expandNpmCheck(cwd, c.test_cmd); if (ran) r.out += `\n\nThe check ran: \`${ran}\` (npm expands the script from package.json and adds the words after \`--\`).`; }
     if (r.code !== 0) { const hint = outsidePathHint(cwd, r.out); if (hint) r.out += `\n\n${hint}`; }
@@ -621,6 +722,19 @@ export class KanbanBoard {
         r.out += `\n\nHOLLOW CHECK — the check passed but proves nothing:\n${hollow.map((x) => `- ${x}`).join("\n")}\n` +
           "A check must fail when the work is missing or broken. Make it test the real thing (read the file and check its content, run the code, or call the service). " +
           "If the service cannot run on this machine, do not fake a pass: make that part of the check fail with a clear message and comment on this card that it needs the service.";
+      }
+    }
+    // reuse first (kanban.reuse_required: block | warn | off): a card whose READY TOOLS hold a tested module from an earlier
+    // project (an example project or another of the owner's projects) must build on it — copy and adapt, or import —
+    // instead of writing the same thing again. DineFlow US0401/US0402 matched cookie-company modules and used none.
+    if (r.code === 0 && (this.cfg as any).reuse_required !== "off") {
+      const miss = await this.reuseMissing(c, cwd);
+      if (miss.length) {
+        const text = `REUSE MISSING — ready, tested code from earlier projects covers this card, and none of it was used:\n${miss.map((m) => `- ${m.id}: ${m.summary}\n  source: ${m.path}`).join("\n")}\n` +
+          "Copy the source into this project (keep its structure, change names, data paths and settings for this project) or import it, then make the check pass again. " +
+          "If it truly does not fit, put one line `NO REUSE: <the reason>` (at least 6 words) at the top of the card's main file; a person reads that reason.";
+        if ((this.cfg as any).reuse_required === "warn") this.comment(c.id, text, "system");
+        else { r.code = 1; r.out += `\n\n${text}`; }
       }
     }
     // pinned container images must exist on their registry: a model invents names and versions (kartoza/vroom:0.24.0) and
@@ -746,6 +860,43 @@ export class KanbanBoard {
     return "ready";
   }
 
+  /**
+   * Strong copy-from matches (modules from example projects or other projects) that the card's files do not build on.
+   * Used = a changed file imports it, or shares at least a fifth of its meaningful lines; `NO REUSE: <reason>` in a card
+   * file opts out (logged on the card).
+   */
+  async reuseMissing(c: Card, cwd: string): Promise<{ id: string; summary: string; path: string }[]> {
+    const min = Number((this.cfg as any).reuse_min_score ?? 18);
+    const strong = (c.reuse ?? []).filter((r) => r.kind === "module" && /^example:|^module:[^/]+\//.test(r.id) && r.score >= min && r.hits.length >= 4 && /^copy /.test(r.how ?? ""))
+      .map((r) => ({ id: r.id, summary: r.summary.slice(0, 160), path: (r.how ?? "").replace(/^copy (or vendor )?/, "").replace(/ (into|\().*$/s, "").trim() }))
+      .filter((r) => r.path.startsWith("/") && existsSync(r.path) && resolve(r.path).indexOf(resolve(cwd) + "/") !== 0).slice(0, 2);
+    // sources a person or the design named on the card (a "REUSE FIRST" list of absolute paths): at least one must be used
+    const named = reuseFirstSources(c.body ?? "").filter((x) => resolve(x.path).indexOf(resolve(cwd) + "/") !== 0);
+    if (!strong.length && !named.length) return [];
+    const st = await run("git", ["status", "--porcelain", "--untracked-files=all"], cwd);
+    const log = c.key ? await run("git", ["log", "--all", "-i", `--grep=^${c.key}\\b`, "--name-only", "--format="], cwd) : { code: 1, out: "" };
+    const changed = [...new Set([...(c.files ?? []), ...st.out.split("\n").map((l) => l.slice(3).trim()), ...(log.code === 0 ? log.out.split("\n") : [])].map((f) => f.trim()).filter((f) => f && /\.(m?[jt]s|py|html|css|json)$/.test(f)))];
+    const texts = changed.map((f) => { try { return readFileSync(join(cwd, f), "utf8"); } catch { return ""; } }).filter(Boolean);
+    if (!texts.length) return [];
+    const optOut = texts.map((t) => t.match(/NO REUSE:\s*(.+)/)?.[1] ?? "").find((x) => x.trim().split(/\s+/).length >= 6);
+    if (optOut) { if (!(c.comments ?? []).some((k) => k.text.includes(optOut.trim()))) this.comment(c.id, `Worker chose not to reuse ${strong.map((m) => m.id).join(", ")}: ${optOut.trim()}`, "system"); return []; }
+    const lines = (t: string) => new Set(t.split("\n").map((l) => l.trim().replace(/\s+/g, " ")).filter((l) => l.length >= 20 && !/^(\/\/|\*|\/\*|#|import |export \{|\}|\)|return;)/.test(l)));
+    const mine = new Set(texts.flatMap((t) => [...lines(t)]));
+    const all = texts.join("\n");
+    const unused = (m: { path: string }): boolean | null => {
+      const base = m.path.replace(/.*\//, "").replace(/\.\w+$/, "");
+      if (new RegExp(`from ['"][^'"]*${base.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(\\.\\w+)?['"]`).test(all)) return false;
+      let src: Set<string>; try { src = lines(readFileSync(m.path, "utf8")); } catch { return null; }
+      if (src.size < 5) return null;   // too small to tell copied from not
+      let same = 0; for (const l of src) if (mine.has(l)) same++;
+      return same / src.size < 0.2;
+    };
+    const out = strong.filter((m) => unused(m) === true);
+    const judged = named.map((m) => unused(m)).filter((u) => u !== null);
+    if (judged.length && judged.every((u) => u === true)) out.push({ id: "REUSE FIRST on this card", summary: `none of the ${named.length} named source(s) was used`, path: named.map((x) => x.path).join(", ") });
+    return out;
+  }
+
   /** The card doctor for this card (see doctor.ts). */
   doctor(c: Card): string[] {
     const cwd = this.cwdOf(c);
@@ -785,6 +936,18 @@ export class KanbanBoard {
     all.push(...projectModuleCaps(cwd));
     const byId = new Map<string, Capability>();
     for (const x of all) byId.set(x.id, { ...byId.get(x.id), ...x });
+    // a module with a current wiki page matches on what the page says it does and how it is used, not only on its file
+    // name and top comment (tracking.ts had six keywords and lost to a health-check script on a Traccar card)
+    if ((this.cfg as any).wiki !== false) {
+      const idx = this.globalIndex();
+      for (const [id, x] of byId) {
+        if (x.kind !== "module") continue;
+        const page = readPage(idx, x, cwd);
+        if (!page) continue;
+        const words = capWords(page.split(/\n## (?:CHECK|GOTCHAS)/)[0].slice(0, 2500));
+        byId.set(id, { ...x, keywords: [...new Set([...x.keywords, ...words])].slice(0, 80), wiki: true } as Capability);
+      }
+    }
     return [...byId.values()];
   }
 
@@ -817,7 +980,8 @@ export class KanbanBoard {
   private harvest(c: Card, by: string): void {
     try {
       const cwd = this.cwdOf(c);
-      const caps = harvestCard(cwd, c, by);
+      // who built it: a swarm agent's name stays on the module (the wiki and the Manager's track record use it)
+      const caps = harvestCard(cwd, c, by === "worker" && c.assignee && !isLocal(c) ? `worker:${c.assignee}` : by);
       const calls = this.sessionCalls(c);
       const usedIds = new Set<string>();
       for (const k of calls) {
@@ -834,6 +998,23 @@ export class KanbanBoard {
       saveIndex(projectIndexPath(home), caps, { touch: [...usedIds] });
       const here = resolve(home);
       saveIndex(this.globalIndex(), caps.map((x) => ({ ...x, id: `module:${here.replace(/.*\//, "")}/${x.source}`, project: here })));
+      // write the capability wiki pages for the modules this card built (never fails the card)
+      if (caps.length && (this.cfg as any).wiki !== false) {
+        const prov = this.rt.providerFor("");
+        const signal = this.pendingAbort.signal;
+        const chat = async (system: string, user: string, maxTokens: number) => (await prov.chat({ messages: [{ role: "system", content: system }, { role: "user", content: user }] as any, maxTokens, temperature: 0.2, stream: true, tier: "strong", signal })).content ?? "";
+        const cardText = `${c.key}: ${c.title}\n${c.summary ?? ""}\nAcceptance:\n${(c.acceptance ?? []).join("\n")}\nFailures on the way: ${(c.comments ?? []).filter((k) => /failed|missing|timed out|stuck/i.test(k.text)).map((k) => k.text.slice(0, 200)).slice(-4).join(" | ")}`;
+        const global = caps.map((x) => ({ ...x, id: `module:${here.replace(/.*\//, "")}/${x.source}`, project: here }));
+        const write = () => {
+          const job = Promise.all(global.map((g) => buildPage(chat, this.globalIndex(), g, { cwd: here, card: cardText, test: c.test_cmd }).catch(() => null)))
+            .then((ps) => { const n = ps.filter(Boolean).length; if (n) this.comment(c.id, `Wrote ${n} capability wiki page(s) so later cards can reuse this work from a short page.`, "system"); }).catch(() => { });
+          // shutdown waits for it: closing the database first crashed `kanban run` after US0429 ("database is not open")
+          this.pending.add(job); void job.finally(() => this.pending.delete(job));
+        };
+        // a card in a worktree: its files reach the main checkout (where the page's source path points) only when merged;
+        // written now, every page found no source and was silently dropped
+        if (c.worktree) this.afterMerge.set(c.id, write); else write();
+      }
       if (caps.length) this.comment(c.id, `Recorded ${caps.length} reusable module(s) in the capability index: ${caps.map((x) => `${x.source} (${(x.exports ?? []).slice(0, 4).join(", ")})`).join("; ")}. Later cards find them as READY TOOLS; \`capability call\` runs their functions.`, "system");
     } catch (e) { log.warn(`kanban: harvest failed: ${errMsg(e)}`); }
   }
@@ -927,8 +1108,12 @@ export class KanbanBoard {
   ready(): Card[] {
     const all = this.list();   // only the active board is worked
     const done = new Set(this.listAll("done").map((c) => c.id));   // ...but a dependency may be finished on any board
-    return all.filter((c) => c.status === "ready" && c.type !== "epic" && !this.active.has(c.id) && c.depends_on.every((d) => done.has(d)) && isLocal(c));
+    return all.filter((c) => c.status === "ready" && c.type !== "epic" && !this.active.has(c.id) && c.depends_on.every((d) => done.has(d)) && (isLocal(c) || this.isSwarmAgent(c.assignee)));
   }
+  /** a card assigned to a swarm agent (config agents.<name>.swarm) is worked here, as that agent */
+  isSwarmAgent(name?: string): boolean { const a = name ? (this.rt.cfg.data.agents ?? {})[name] : undefined; return !!a?.swarm && a.swarm.enabled !== false; }
+  /** cards each agent is working now */
+  activeByAgent(): Record<string, number> { const out: Record<string, number> = {}; for (const id of this.active) { const c = this.get(id); const a = c?.assignee && this.isSwarmAgent(c.assignee) ? c.assignee : "local"; out[a] = (out[a] ?? 0) + 1; } return out; }
 
   /** Hybrid mode: the keys of open cards assigned to an external worker, which the commit hook also accepts. */
   writeExternalKeys(gitDir: string): void {
@@ -980,10 +1165,19 @@ export class KanbanBoard {
     if (!this.cfg.enabled || this.paused) return 0;
     // finished cards that ran in a worktree are merged first, so the next cards start from their work
     for (const c of this.listAll("done").filter((x) => x.worktree)) await this.mergeCardWorktree(c.id).catch((e) => log.warn(`kanban worktree merge ${c.key}: ${errMsg(e)}`));
-    const slots = Math.max(0, this.cfg.workers - this.active.size);
-    const cards = this.ready().slice(0, slots);
-    for (const c of cards) void this.work(c.id);
-    return cards.length;
+    // swarm: at most kanban.workers cards at once (never more than 30), and each agent within its own max_parallel
+    const total = Math.min(30, Math.max(1, this.cfg.workers));
+    let slots = Math.max(0, total - this.active.size);
+    const busy = this.activeByAgent(); const picked: Card[] = [];
+    for (const c of this.ready()) {
+      if (slots <= 0) break;
+      const agent = c.assignee && this.isSwarmAgent(c.assignee) ? c.assignee : "local";
+      const cap = agent === "local" ? total : Number(this.rt.cfg.data.agents?.[agent]?.swarm?.max_parallel ?? 2);
+      if ((busy[agent] ?? 0) >= cap) continue;
+      busy[agent] = (busy[agent] ?? 0) + 1; slots--; picked.push(c);
+    }
+    for (const c of picked) { const w = this.work(c.id).catch((e) => log.warn(`kanban work ${c.key}: ${errMsg(e)}`)); this.working.add(w); void w.finally(() => this.working.delete(w)); }
+    return picked.length;
   }
 
   /** Each attempt must try something different, and from the second one on it must look things up on the web. */
@@ -1064,6 +1258,14 @@ export class KanbanBoard {
       c.body,
       facts,
       readyToolsBlock((c.reuse ?? []).map((r) => ({ cap: { id: r.id, kind: r.kind as any, name: r.id, summary: r.summary, keywords: [], source: r.id, how: r.how }, hits: r.hits }))),
+      // the capability wiki: short pages on how to reuse the strongest matched modules (kanban.wiki: false turns it off)
+      (this.cfg as any).wiki === false ? "" : wikiBlock(this.globalIndex(), (c.reuse ?? []).filter((r) => r.kind === "module").map((r) => ({ id: r.id, kind: "module" as const, name: r.id, summary: r.summary, keywords: [], source: r.id.replace(/^(module|example):/, ""), how: r.how })), { cwd: this.cwdOf(c) }),
+      (() => {
+        if ((this.cfg as any).reuse_required === "off") return "";
+        const min = Number((this.cfg as any).reuse_min_score ?? 18);
+        const req = (c.reuse ?? []).filter((r) => r.kind === "module" && /^example:|^module:[^/]+\//.test(r.id) && r.score >= min && r.hits.length >= 4 && /^copy /.test(r.how ?? "")).slice(0, 2);
+        return req.length ? `REUSE REQUIRED: ${req.map((r) => r.id).join(" and ")} ${req.length === 1 ? "is" : "are"} tested code from an earlier project that covers this card. Start by reading ${req.length === 1 ? "it" : "them"}, then copy into this project and adapt (or import). The check fails if the card's files neither import nor copy ${req.length === 1 ? "it" : "them"}, unless a card file starts with \`NO REUSE: <reason>\`.` : "";
+      })(),
       (() => { const d = this.doctor(c); return d.length ? `CARD DOCTOR (problems the harness found in this card — handle them first):\n${d.map((x) => `- ${x}`).join("\n")}` : ""; })(),
       c.spec ? (factsGiven ? `Specification file: ${c.spec}. The facts above are the parts of it this card needs. You may open or search it at most ${Number((this.cfg as any).spec_reads ?? 2)} times for this card, and only for something the card needs that is not above; after that the harness refuses further reads of it.` : this.specIsLarge(c) ? `Specification file: ${c.spec}. It is long: do not read all of it. Search it (search_files or grep) for the names and headings this card mentions, read those parts, and follow its file names, names and choices exactly.` : `Specification file: ${c.spec} (read it once before writing code; use the file names, names and structure it gives. Where it names nothing, such as export names, choose clear names yourself: do not search for them).`) : "",
       c.section ? `Your part of the spec: section "${c.section}". Do ONLY this section; other sections are separate cards.` : "",
@@ -1124,7 +1326,7 @@ export class KanbanBoard {
       // facts from the spec are in the prompt: the worker may still open the spec, but only a few times (cfg kanban.spec_reads)
       const specMeta = c.spec && /^FACTS FROM THE SPEC/m.test(prompt) ? { spec_file: resolve(this.cwdOf(c), c.spec), spec_read_budget: Number((this.cfg as any).spec_reads ?? 2) } : {};
       const r = await this.rt.runHeadless({ prompt: prompt + state, meta: { ...specMeta, ...(c.files?.length ? { card_files: c.files } : {}), ...(c.test_cmd ? { check_paths: checkPathsOf(this.cwdOf(c), c.test_cmd) } : {}), stall_minutes: Number((this.cfg as any).stall_minutes ?? 45) },
-        ...(c.test_cmd || c.files?.length ? { probe: async () => { const q = await this.quickCheck(c.id); return q.done ? "DONE" : progressSignature(q.reason); } } : {}), source: "kanban", title: `kanban: ${c.key ?? ""} ${c.title}`.trim(), goal: `${c.title}\n${c.body}`, cwd: this.cwdOf(c), onSession: (sid) => { c = this.update(c.id, { session_id: sid }, { by: "worker" }); }, ...(c.test_cmd || c.files?.length ? { check: () => this.quickCheck(c.id) } : {}), ...(c.tools?.length ? { tools: c.tools } : this.cfg.worker_web === false ? { tools: this.rt.tools.active(this.rt).filter((t) => t.toolset !== "web" && t.toolset !== "browser").map((t) => t.name) } : {}), approvalMode: this.rt.cfg.data.cron.approval_mode, maxMinutes: Number((this.cfg as any).attempt_minutes ?? 180), ...(this.cfg.worker_tier && this.cfg.worker_tier !== "auto" ? { tier: this.cfg.worker_tier } : {}), ...(c.kind && this.cfg.tier_by_kind?.[c.kind] ? { prefer: this.cfg.tier_by_kind[c.kind] } : {}) });
+        ...(c.test_cmd || c.files?.length ? { probe: async () => { const q = await this.quickCheck(c.id); return q.done ? "DONE" : `${progressSignature(q.reason)} | work ${await workFingerprint(this.cwdOf(c))}`; } } : {}), source: "kanban", title: `kanban: ${c.key ?? ""} ${c.title}`.trim(), goal: `${c.title}\n${c.body}`, cwd: this.cwdOf(c), onSession: (sid) => { c = this.update(c.id, { session_id: sid }, { by: "worker" }); if (c.assignee && this.isSwarmAgent(c.assignee)) { try { this.rt.applyAgent(sid, c.assignee); } catch (e) { log.warn(`swarm agent ${c.assignee}: ${errMsg(e)}`); } } }, ...(c.test_cmd || c.files?.length ? { check: () => this.quickCheck(c.id) } : {}), ...(c.tools?.length ? { tools: c.tools } : this.cfg.worker_web === false ? { tools: this.rt.tools.active(this.rt).filter((t) => t.toolset !== "web" && t.toolset !== "browser").map((t) => t.name) } : {}), approvalMode: this.rt.cfg.data.cron.approval_mode, maxMinutes: Number((this.cfg as any).attempt_minutes ?? 180), ...(this.cfg.worker_tier && this.cfg.worker_tier !== "auto" ? { tier: this.cfg.worker_tier } : {}), ...(c.kind && this.cfg.tier_by_kind?.[c.kind] ? { prefer: this.cfg.tier_by_kind[c.kind] } : {}) });
       c = this.update(c.id, { session_id: r.sessionId, result: r.final.slice(0, 8000) }, { by: "worker" });
       await this.endGit(c);
       if (this.stopped.delete(c.id)) {
@@ -1189,6 +1391,7 @@ export class KanbanBoard {
       await removeWorktree(w, { deleteBranch: true, force: !ch.ahead });
       this.update(c.id, { worktree: undefined }, { by: "system" });
       this.comment(c.id, ch.ahead ? `Merged ${ch.ahead} commit(s) from ${w.branch} into ${w.base}; worktree removed.` : "Worktree removed (no commits to merge).", "system");
+      const pages = this.afterMerge.get(c.id); if (pages) { this.afterMerge.delete(c.id); pages(); }
       await this.syncCommits(c.id).catch(() => 0);
     } catch (e) {
       this.comment(c.id, `Could not merge ${w.branch} into ${w.base}: ${errMsg(e)}. The worktree stays at ${w.path}; resolve it, then run /kanban merge ${c.key ?? c.id}`, "system");

@@ -171,6 +171,8 @@ export interface DesignOptions {
     lean?: boolean;
     /** resume an unfinished run but write every epic's stories again (outline and research are kept) */
     replan?: boolean;
+    /** keep the finished run's own stories (not its gap stories) and redo only the coverage review and the gap stories */
+    regap?: boolean;
     signal?: AbortSignal;
     onProgress?: (p: DesignProgress) => void;
 }
@@ -226,7 +228,7 @@ export declare function findPriorArt(deps: DesignDeps, ov: Overview, notes: Chun
     maxMb: number;
 }, say: (m: string, d?: number, t?: number) => void, signal?: AbortSignal): Promise<PriorArt[]>;
 export declare function priorArtMarkdown(ov: Overview, arts: PriorArt[], project: string): string;
-export declare function planEpic(deps: DesignDeps, ov: Overview, epic: EpicPlan, chunks: Chunk[], notes: ChunkNotes[], fs: Finding[], prior: StoryPlan[], budget: number, perEpic: number, signal?: AbortSignal, art?: string): Promise<StoryPlan[]>;
+export declare function planEpic(deps: DesignDeps, ov: Overview, epic: EpicPlan, chunks: Chunk[], notes: ChunkNotes[], fs: Finding[], prior: StoryPlan[], budget: number, perEpic: number, signal?: AbortSignal, art?: string, own?: string): Promise<StoryPlan[]>;
 /** Unique ids, dependencies that exist and point backwards (no cycles), at least one acceptance item. Returns the stories in a valid order. */
 export declare function normalizePlan(stories: StoryPlan[]): StoryPlan[];
 /** Rule checks a person would make when reading a story; each problem is one short sentence. */
@@ -238,8 +240,11 @@ export declare function fixStories(deps: DesignDeps, ov: Overview, epic: EpicPla
     story: StoryPlan;
     problems: string[];
 }[], fs: Finding[], budget: number, signal?: AbortSignal): Promise<StoryPlan[]>;
-/** New stories for requirements nobody covers; each is placed in the epic it belongs to. */
 export declare function fillGaps(deps: DesignDeps, ov: Overview, gaps: string[], stories: StoryPlan[], fs: Finding[], budget: number, signal?: AbortSignal): Promise<StoryPlan[]>;
+/** A "story" about the plan itself (reorder, resequence stories), not something to build. */
+export declare function metaStory(title: string): boolean;
+/** Two titles that name the same work (word overlap of 60 % or more, plural and verb words ignored). */
+export declare function sameStory(a: string, b: string): boolean;
 /** The epic a gap story belongs to. Measured with Flint 40B: the model put all 21 gap stories in E2, among them vendor bidding,
  * payments and fleet tracking. The model's choice stands unless another epic (its title, goal and stories) shares clearly more
  * words with the story; a story with no valid epic goes to the epic it shares most words with. */
@@ -249,12 +254,24 @@ export declare function orderByEpic(stories: StoryPlan[], ov: Overview): StoryPl
 /** A reply cut off inside a list of strings ({"gaps": ["a", "b", "c…): keep the complete strings (measured: the coverage review was
  * dropped whole because its long list was cut at the token cap, and the report then said "none"). */
 export declare function salvageList(key: string): (raw: string) => any;
-export declare function reviewPlan(deps: DesignDeps, ov: Overview, notes: ChunkNotes[], stories: StoryPlan[], budget: number, signal?: AbortSignal): Promise<string[]>;
+/** The coverage review. Uncovered requirements (gaps) become new stories; duplicates, contradictions and ordering mistakes
+ * (problems) only go to the report: measured (DineFlow, Flint 40B) mixing them made "Fix payment story ordering" cards. */
+export declare function reviewPlan(deps: DesignDeps, ov: Overview, notes: ChunkNotes[], stories: StoryPlan[], budget: number, signal?: AbortSignal): Promise<{
+    gaps: string[];
+    problems: string[];
+}>;
+/** A design line "Who: Some app (device) — what they do" (a table row) names an app; true when no story title names that app
+ * (one of its words plus app/board/screen …). */
+export declare function missingScreen(req: string, stories: StoryPlan[]): boolean;
+/** A review reply cut off inside "covered": keep the complete "R7": "E2-S3" pairs. */
+export declare function salvageCovered(raw: string): any;
 export declare function storyBody(s: StoryPlan, ov: Overview, epic: EpicPlan, specRel: string, fs: Finding[]): string;
 export declare function defaultDeps(rt: Runtime): DesignDeps;
 /** The newest run folder of this design that did not finish (no report.md) and was made from the same text: it is resumed.
  * finishedToo also accepts finished runs (--replan); markdown undefined accepts any text (--replan after the design changed). */
 export declare function unfinishedRun(root: string, name: string, markdown: string | undefined, finishedToo?: boolean): string | undefined;
+/** Tested modules from the owner's earlier projects (shared capability index, example projects) that match this text. */
+export declare function ownReuse(rt: Runtime, project: string, text: string, title: string, max?: number): Promise<string>;
 export declare function designToBoard(rt: Runtime, o: DesignOptions, depsIn?: DesignDeps): Promise<DesignResult>;
 export interface DesignJob {
     id: string;
