@@ -31,6 +31,23 @@ pip install stitap-harness                                                      
 - **Tool Store:** the 367 tools below, reachable from the agent — [docs/tool-store.md](docs/tool-store.md) ·
   [docs/tool-catalog.md](docs/tool-catalog.md)
 
+## Agent swarm: many models build one app at the same time
+
+`harness kanban swarm` puts a team of AI models on one kanban board. Each agent is a different model with its own API
+key and its own strengths (interfaces, back end, machine learning, tests, docs). A Manager hands every card to the agent
+best suited to it and moves cards away from an agent that stops answering. Up to 30 cards are built at once, each in its
+own git worktree. A card counts as done only when its own tests pass and every finished card's tests still pass.
+
+```bash
+harness -p swarm kanban swarm --probe        # check each agent's endpoint
+harness -p swarm kanban swarm                # build the board with the swarm
+harness -p swarm kanban swarm build apps/*    # several apps one after another: design → approve → swarm → videos
+harness -p swarm serve                       # then open /swarm: one lane per agent, the file each one is writing right now
+node media/swarm/record.mjs <project>        # narrated time-lapse video of the build (VERTICAL=1 for a 9:16 reel)
+```
+
+How it works, the config and the timeline format are in [docs/swarm.md](docs/swarm.md).
+
 ## Contents
 
 1. [Why a harness for SLMs?](#1-why-a-harness-for-slms)

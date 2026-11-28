@@ -46,11 +46,16 @@ function fakeChat(log) {
     else if (/no story covers/.test(u)) j = { stories: [{ id: "E1-G1", epic: "E1", title: "Delete a note", what: "delete", why: "cleanup", depends_on: ["E1-S1"], files: ["js/store.js"], steps: ["add deleteNote", "test it"], acceptance: ["a deleted note is gone after reload"], test_cases: ["delete 'a': list is empty"], check_cmd: "node --test tests/store.test.js", references: [], undo: "", size: "S" }] };
     else if (/The design cites this source/.test(u)) j = { topic: "IndexedDB API", answer: "IndexedDB stores structured data in the browser.", facts: ["asynchronous API"] };
     else if (/EPIC E1/.test(u)) j = { stories: [
-      { id: "E1-S1", title: "Create the notes store", what: "IndexedDB store", why: "persist", depends_on: [], files: ["js/store.js"], steps: ["write js/store.js"], acceptance: ["notes survive reload"], test_cases: ["save then load returns the note"], check_cmd: "node --test tests/store.test.js", references: ["https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API"], undo: "delete js/store.js", size: "S" },
+      { id: "E1-S1", title: "Create the notes store", what: "IndexedDB store, so everything works without a network", why: "persist", depends_on: [], files: ["js/store.js"], steps: ["write js/store.js"], acceptance: ["notes survive reload"], test_cases: ["save then load returns the note"], check_cmd: "node --test tests/store.test.js", references: ["https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API"], undo: "delete js/store.js", size: "S" },
       { id: "E1-S2", title: "Load notes on start", what: "load", why: "reload", depends_on: ["E1-S1", "E9-S9", "E1-S3"], files: [], steps: ["call load"], acceptance: [], test_cases: [], check_cmd: "n/a", references: [], undo: "", size: "M" },
       { id: "E1-S2", title: "Duplicate id story", what: "dup", why: "", depends_on: ["E1-S2"], files: [], steps: [], acceptance: ["x"], test_cases: [], check_cmd: "", references: [], undo: "", size: "S" }] };
     else if (/EPIC E2/.test(u)) j = { stories: [{ id: "E2-S1", title: "Search notes", what: "search", why: "find", depends_on: ["E1-S1"], files: ["js/search.js"], steps: ["write search"], acceptance: ["case-insensitive"], test_cases: ["'Milk' finds 'milk'"], check_cmd: "node --test tests/search.test.js", references: [], undo: "", size: "S" }] };
-    else if (/Check the story list/.test(u)) j = { gaps: /Delete a note/.test(u) ? [] : ["No story covers deleting notes."] };
+    else if (/Check the story list/.test(u)) {
+      // the review matches each numbered requirement to a story; the search rule has none until the gap story ("Delete a note"
+      // in this fake) is on the list
+      const all = [...u.split("STORIES:")[1].matchAll(/^(E\d+-[SG]\d+)/gm)].map((m) => m[1]).join(", "), gap = /Delete a note/.test(u);
+      j = { covered: Object.fromEntries([...u.matchAll(/^R(\d+) (.*)$/gm)].map((m) => [`R${m[1]}`, /case-insensitive/.test(m[2]) && !gap ? "none" : all])) };
+    }
     else j = {};
     return { content: JSON.stringify(j) };
   };
@@ -519,4 +524,35 @@ test("design: gap stories go to the epic they serve; --replan finds the last run
   writeFileSync(join(d, "source.md"), "# Plan v1"); writeFileSync(join(d, "report.md"), "done");
   assert.equal(unfinishedRun(root, "plan", "# Plan v2", true), undefined);
   assert.equal(unfinishedRun(root, "plan", undefined, true), d);
+});
+
+test("design: table rows are requirements; gap stories skip plan notes and repeats", async () => {
+  const { partBullets, metaStory, sameStory } = await D();
+  const table = "Who | App | What they do in it |\n--- | --- | --- |\nWaiter (captain) | Waiter app (phone) | Table map, take orders at the table, send KOTs, mark served. |\nCook | Cook app | Only my queue, in order; start and done per dish. |";
+  assert.deepEqual(partBullets(table), [
+    "Waiter (captain): Waiter app (phone) — Table map, take orders at the table, send KOTs, mark served.",
+    "Cook: Cook app — Only my queue, in order; start and done per dish.",
+  ]);
+  assert.ok(metaStory("Fix payment story ordering after GST invoice"));
+  assert.ok(metaStory("Fix automatic allotment story ordering"));
+  assert.ok(!metaStory("Waiter app: table map and order taking"));
+  assert.ok(!metaStory("Online order status updates by Telegram and WhatsApp"));
+  assert.ok(sameStory("Add day close cash and UPI bank reconciliation", "Day close cash and UPI reconciliation in POS"));
+  assert.ok(sameStory("Add recipe ingredient stock deduction", "Add recipes and stock deduction"));
+  assert.ok(!sameStory("Stock app: purchases, counts, wastage and expiry", "Add recipes and stock deduction"));
+});
+
+test("design review: a cut-off coverage reply keeps its complete pairs", async () => {
+  const { salvageCovered } = await D();
+  assert.deepEqual(salvageCovered('{"covered": {"R1": "E2-S3", "R2": "none", "R3": "E1-'), { covered: { R1: "E2-S3", R2: "none" } });
+  assert.equal(salvageCovered("nothing"), undefined);
+});
+
+test("design review: an app the design names needs a story titled for it", async () => {
+  const { missingScreen } = await D();
+  const st = (title) => ({ id: "x", title, what: "", acceptance: [] });
+  const waiter = "Waiter (captain): Waiter app (phone) — Table map, take orders at the table, send KOTs, mark served.";
+  assert.equal(missingScreen(waiter, [st("Cashier dine-in order and table state capture")]), true);
+  assert.equal(missingScreen(waiter, [st("Build waiter table order app")]), false);
+  assert.equal(missingScreen("Kitchen stations: tandoor, curry, grill and desserts.", []), false);
 });

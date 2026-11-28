@@ -709,12 +709,28 @@ export class Runtime extends EventEmitter {
         }
     }
     async shutdown() {
+        // a finished card may still be writing its capability wiki pages: let that finish before the database closes (at most 3 min)
+        // then cancel what is left: an open request to a slow remote model kept `kanban run` alive 7+ min after US0435 was done
+        try {
+            if (this.kanban?.drain) {
+                let t;
+                await Promise.race([this.kanban.drain(), new Promise((r) => { t = setTimeout(r, 90_000); })]);
+                clearTimeout(t);
+                this.kanban.abortPending?.();
+            }
+        }
+        catch { /* no board */ }
         for (const t of this.tickers)
             clearInterval(t);
         this.tickers = [];
         for (const r of this.runners.values())
             r.interrupt(true);
         this.processes.killAll();
+        // an interrupted card session still records its result: let it finish before the database closes
+        try {
+            await this.kanban?.settleWork?.();
+        }
+        catch { /* no board */ }
         this.mcp.closeAll();
         stopAllLsp();
         await closeBrowsers();

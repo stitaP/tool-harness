@@ -94,3 +94,54 @@ test("done: a chat cannot close a ticket with nothing to check (no test_cmd, fil
     await assert.rejects(tool.handler({ action: "create", title: "Header Component Implementation", type: "task" }, ctx), /needs a main feature/);
   } finally { await t.close(); }
 });
+
+test("reuse required: a card that ignores a strong copy-from module fails; copying or NO REUSE passes", async () => {
+  const t = await setup("kanban:\n  enforce_commit_keys: false\n");
+  try {
+    const K = t.rt.kanban;
+    const other = join(t.home, "older-project"); mkdirSync(join(other, "src"), { recursive: true });
+    const srcText = Array.from({ length: 12 }, (_, i) => `  const step${i} = computeTheThing(order, settings, ${i});`).join("\n");
+    writeFileSync(join(other, "src/notify.ts"), `export function notify(order, settings) {\n${srcText}\n}\n`);
+    mkdirSync(join(t.work, "src"), { recursive: true });
+    writeFileSync(join(t.work, "src/updates.ts"), "export function updates(order) {\n  return sendSomethingCompletelyDifferent(order.id, 'telegram channel');\n}\n");
+    const c = story(K, { title: "Order updates", cwd: t.work, files: ["src/updates.ts"] });
+    K.update(c.key, { reuse: [{ id: "module:older-project/src/notify.ts", kind: "module", summary: "Order updates on free channels", how: `copy or vendor ${join(other, "src/notify.ts")} (built in another project; its check: none)`, score: 25, hits: ["order", "updat", "telegram", "channel"] }] });
+    assert.equal((await K.reuseMissing(K.get(c.key), t.work)).length, 1);
+    writeFileSync(join(t.work, "src/updates.ts"), `export function updates(order, settings) {\n${srcText}\n}\n`);
+    assert.equal((await K.reuseMissing(K.get(c.key), t.work)).length, 0);
+    writeFileSync(join(t.work, "src/updates.ts"), "// NO REUSE: the older notifier sends email only and this card needs SMS\nexport const x = 1;\n");
+    assert.equal((await K.reuseMissing(K.get(c.key), t.work)).length, 0);
+    assert.ok(K.get(c.key).comments.some((k) => /chose not to reuse/.test(k.text)));
+  } finally { await t.close(); }
+});
+
+test("reuse required: a card's REUSE FIRST list must be used (one of them is enough)", async () => {
+  const t = await setup("kanban:\n  enforce_commit_keys: false\n");
+  try {
+    const K = t.rt.kanban;
+    const other = join(t.home, "older"); mkdirSync(other, { recursive: true });
+    const body = Array.from({ length: 10 }, (_, i) => `  const field${i} = hashPassword(user.password, salt, ${i});`).join("\n");
+    writeFileSync(join(other, "auth.mjs"), `export function register(user, salt) {\n${body}\n}\n`);
+    writeFileSync(join(other, "pay.ts"), "export const unrelated = 1;\n");
+    mkdirSync(join(t.work, "src"), { recursive: true });
+    writeFileSync(join(t.work, "src/roles.ts"), "export const ROLES = ['owner', 'cashier', 'waiter', 'cook'];\n");
+    const c = story(K, { title: "Roles", cwd: t.work, files: ["src/roles.ts"] });
+    K.update(c.key, { body: `USER STORY\nx\n\nREUSE FIRST (tested code)\n- ${join(other, "auth.mjs")} (accounts)\n- ${join(other, "pay.ts")}\n\nSTEPS\n1. x\n` });
+    const miss = await K.reuseMissing(K.get(c.key), t.work);
+    assert.equal(miss.length, 1); assert.match(miss[0].id, /REUSE FIRST/);
+    writeFileSync(join(t.work, "src/auth.mjs"), `export function register(user, salt) {\n${body}\n}\n`);
+    K.update(c.key, { files: ["src/roles.ts", "src/auth.mjs"] });
+    assert.equal((await K.reuseMissing(K.get(c.key), t.work)).length, 0);
+  } finally { await t.close(); }
+});
+
+test("check output lists every missing export, not only node's first one", async () => {
+  const { missingExportsHint } = await import(dist("kanban/board.js"));
+  const { mkdtempSync } = await import("node:fs"); const { tmpdir } = await import("node:os");
+  const d = mkdtempSync(join(tmpdir(), "mex-"));
+  mkdirSync(join(d, "src"), { recursive: true }); mkdirSync(join(d, "tests"), { recursive: true });
+  writeFileSync(join(d, "src/pay.ts"), "export function record() {}\nexport const TEST_MODE = true;\n");
+  writeFileSync(join(d, "tests/pay.test.mjs"), "import { record, billTotal, isPaid as paid, TEST_MODE } from '../src/pay.ts';\n");
+  const h = missingExportsHint(d, ["tests/pay.test.mjs"], "SyntaxError: The requested module '../src/pay.ts' does not provide an export named 'billTotal'");
+  assert.match(h, /2 name\(s\)/); assert.match(h, /billTotal, isPaid/); assert.match(h, /src\/pay\.ts/);
+});
