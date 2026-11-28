@@ -115,7 +115,20 @@ export class OpenAIProvider {
         catch { /* not llama.cpp, or not up yet: keep the configured value */ }
         return this.contextWindow;
     }
+    /**
+     * A reasoning model (Flint, Qwen3 thinking, DeepSeek-R1 style) spends output tokens on its reasoning before the answer.
+     * A caller with a small cap (the goal judge asks for 300 tokens) then gets reasoning and no answer (finish_reason length):
+     * that reply is retried once with room for both, so callers need not know which models reason.
+     */
     async chat(req) {
+        const r = await this.chatOnce(req);
+        const cap = req.maxTokens;
+        if (cap && r.finishReason === "length" && !r.content.trim() && !r.toolCalls.length && (r.reasoning ?? "").trim() && !req.signal?.aborted) {
+            return this.chatOnce({ ...req, maxTokens: cap + Math.max(2048, cap) });
+        }
+        return r;
+    }
+    async chatOnce(req) {
         void this.detectContext(); // the server may have restarted with another size
         const stream = req.stream !== false;
         const body = {
@@ -136,11 +149,20 @@ export class OpenAIProvider {
             body.stop = req.stop;
         if (req.effort)
             applyEffort(body, req.effort, this.o.baseUrl);
-        if (req.json)
+        if (req.thinkingBudget !== undefined && req.thinkingBudget >= 0 && isLocalHttp(this.o.baseUrl))
+            body.thinking_budget_tokens = req.thinkingBudget;
+        if (req.schema)
+            body.response_format = { type: "json_schema", json_schema: { name: req.schema.name, schema: req.schema.schema, strict: true } };
+        else if (req.json)
             body.response_format = { type: "json_object" };
         if (stream && !this.noStreamOptions)
             body.stream_options = { include_usage: true };
-        const res = await this.post(body, req.signal);
+        const idle = {};
+        // local TokenWing/llama-server: name the chat so --cache-disk restores its saved prompt state (never sent to remote APIs)
+        const res = await this.post(body, req.signal, idle, req.conversation && isLocalHttp(this.o.baseUrl) ? { "X-Conversation-Id": req.conversation } : undefined);
+        // a remote server streams steadily once it starts; a local CPU server may pause for a long prefill
+        const idleMs = isLocalHttp(this.o.baseUrl) ? (this.o.timeoutMs ?? 600_000) : Math.min(this.o.timeoutMs ?? 600_000, 240_000);
+        idle.arm?.(this.o.timeoutMs ?? 600_000); // the first piece may take long (queue, prefill); gaps after it may not
         if (!res.ok) {
             const text = await res.text().catch(() => "");
             if (res.status === 400 && body.stream_options && /stream_options/i.test(text)) {
@@ -148,21 +170,48 @@ export class OpenAIProvider {
                 return this.chat(req);
             }
             if (res.status === 400 && body.response_format && /response_format/i.test(text)) {
-                return this.chat({ ...req, json: false });
+                return this.chat({ ...req, json: false, schema: undefined });
             }
             throw classifyHttpError(res.status, text, res.headers.get("retry-after"));
         }
-        const out = stream ? await this.readStream(res, req) : await this.readJson(res);
+        let out;
+        try {
+            out = stream ? await this.readStream(res, req, () => idle.arm?.(idleMs)) : await this.readJson(res);
+        }
+        catch (e) {
+            if (idle.timedOut?.())
+                throw new ProviderError(`model server stopped sending for ${Math.round(idleMs / 1000)} s in the middle of an answer`, "server");
+            throw e;
+        }
+        finally {
+            idle.clear?.();
+        }
         return this.finish(out, req);
     }
-    async post(body, signal) {
+    /**
+     * `idle` gets a re-armable timer: the request timeout covers the wait for the answer to start, and while it streams
+     * each piece re-arms it, so a long but steady answer is not cut off. With one fixed timeout over the whole stream, a
+     * remote model writing a long file was cut at 600 s and retried from scratch three times (DineFlow US0414, 2026-11-26).
+     */
+    async post(body, signal, idle, extraHeaders) {
         const url = this.o.baseUrl.replace(/\/+$/, "") + "/chat/completions";
-        const headers = { "content-type": "application/json", ...this.o.headers };
+        const headers = { "content-type": "application/json", ...this.o.headers, ...extraHeaders };
         if (this.o.apiKey)
             headers.authorization = `Bearer ${this.o.apiKey}`;
         const timeoutMs = this.o.timeoutMs ?? 600_000;
-        const timeout = AbortSignal.timeout(timeoutMs);
-        const sig = signal ? AbortSignal.any([signal, timeout]) : timeout;
+        const ctl = new AbortController();
+        let timer, timedOut = false;
+        // not unref'd: while a slow remote model is still thinking, this timer is what keeps a CLI process alive (with unref the
+        // process exited mid-request: "unsettled top-level await", kanban goldfish 2026-11-27)
+        const arm = (ms) => { clearTimeout(timer); timer = setTimeout(() => { timedOut = true; ctl.abort(); }, ms); };
+        arm(timeoutMs);
+        if (idle) {
+            idle.arm = arm;
+            idle.clear = () => clearTimeout(timer);
+            idle.timedOut = () => timedOut;
+        }
+        const timeout = { get aborted() { return timedOut; } };
+        const sig = signal ? AbortSignal.any([signal, ctl.signal]) : ctl.signal;
         try {
             // Node's fetch (undici) aborts any response whose headers take longer than 300 s, regardless of
             // our own timeout. A local model on CPU can spend longer than that on prompt prefill, so plain-HTTP
@@ -193,13 +242,14 @@ export class OpenAIProvider {
             timings: serverTimings(j.timings),
         };
     }
-    async readStream(res, req) {
+    async readStream(res, req, onPiece) {
         let content = "", reasoning = "", finishReason = "stop", model = this.model;
         const usage = { input: 0, output: 0 };
         const calls = [];
         let inThink = false;
         let timings, firstAt = 0, lastAt = 0;
         for await (const ev of sseEvents(res, req.signal)) {
+            onPiece?.();
             if (ev.data === "[DONE]")
                 break;
             let j;

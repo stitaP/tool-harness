@@ -31,7 +31,7 @@ export function playwrightAvailable() {
         return pwAvailable;
     return (pwAvailable = resolvePw() !== null);
 }
-async function loadPlaywright() {
+export async function loadPlaywright() {
     const p = resolvePw();
     if (!p)
         throw new Error("playwright is not installed — run: harness browser setup");

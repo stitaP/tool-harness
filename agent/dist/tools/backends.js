@@ -1,11 +1,11 @@
 /**
- * Terminal execution backends: local (bash/zsh/sh or PowerShell/cmd), docker, ssh.
+ * Terminal execution backends: local (bash/zsh/sh or PowerShell/cmd), seatbelt (local inside the macOS sandbox), docker, ssh.
  * Every command runs non-interactively with a timeout; the working directory
  * persists across calls by reading it back after each command.
  */
 import { spawn, execFileSync } from "node:child_process";
-import { existsSync, createWriteStream } from "node:fs";
-import { platform } from "node:os";
+import { existsSync, createWriteStream, realpathSync, mkdirSync, statSync, symlinkSync } from "node:fs";
+import { platform, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { EventEmitter } from "node:events";
 import { shortId, sha1 } from "../util/misc.js";
@@ -15,7 +15,54 @@ const MAX_CAPTURE = 4 * 1024 * 1024;
  * NODE_TEST_CONTEXT (set when the harness runs under `node --test`) makes every `node --test` the user runs skip its files. */
 export function childEnv() {
     const { NODE_TEST_CONTEXT: _drop, ...env } = process.env;
+    const shims = toolShims(env.PATH ?? "");
+    if (shims)
+        env.PATH = `${env.PATH ?? ""}:${shims}`; // last: a real python on PATH still wins
     return env;
+}
+/** First directory on PATH holding an executable named `name`, or undefined. */
+export function onPath(name, path) {
+    for (const d of path.split(":")) {
+        if (!d)
+            continue;
+        const p = join(d, name);
+        try {
+            if (statSync(p).isFile())
+                return p;
+        }
+        catch { /* next */ }
+    }
+    return undefined;
+}
+let shimCache;
+/**
+ * A folder of stand-ins for the common commands macOS lacks: `python` → python3 and `pip` → pip3. Models (and the
+ * checks they write) say `python …`; without this every such check fails with "command not found". The folder goes at
+ * the END of PATH, so a real python is still used when there is one. Undefined when nothing is missing.
+ */
+export function toolShims(path) {
+    if (shimCache?.path === path)
+        return shimCache.dir;
+    const pairs = [["python", "python3"], ["pip", "pip3"]];
+    const missing = pairs.filter(([want, have]) => !onPath(want, path) && onPath(have, path));
+    let dir;
+    if (missing.length) {
+        // one folder per set of targets, so different PATHs (and tests with fake tools) never share links
+        dir = join(tmpdir(), `stitap-shims-${sha1(missing.map(([, have]) => onPath(have, path)).join("|")).slice(0, 10)}`);
+        try {
+            mkdirSync(dir, { recursive: true });
+            for (const [want, have] of missing) {
+                const link = join(dir, want);
+                if (!existsSync(link))
+                    symlinkSync(onPath(have, path), link);
+            }
+        }
+        catch {
+            dir = undefined;
+        }
+    }
+    shimCache = { path, dir };
+    return dir;
 }
 export const NONINTERACTIVE_ENV = {
     CI: "1", GIT_PAGER: "cat", PAGER: "cat", GIT_TERMINAL_PROMPT: "0", DEBIAN_FRONTEND: "noninteractive",
@@ -114,6 +161,58 @@ export class LocalBackend {
         return { pid: child.pid, child };
     }
     describe() { return `local (${this.shell.kind}: ${this.shell.exe})`; }
+}
+/** macOS Seatbelt profile for SeatbeltBackend: reads allowed except the blocked folders, writes only under `writable`,
+ * network only to this machine unless `network` is true. Paths are resolved (symlinks too: /tmp is /private/tmp). */
+export function seatbeltProfile(writable, blocked, network) {
+    const real = (p) => { try {
+        return realpathSync(p);
+    }
+    catch {
+        return resolve(p);
+    } };
+    const q = (p) => JSON.stringify(real(p));
+    const home = process.env.HOME || "";
+    const exp = (p) => (p.startsWith("~/") ? join(home, p.slice(2)) : p);
+    const w = [...new Set([...writable, tmpdir(), "/tmp", "/private/var/folders"].filter(Boolean).map(exp))];
+    return [
+        "(version 1)",
+        "(allow default)",
+        "(deny file-write*)",
+        `(allow file-write* ${w.map((p) => `(subpath ${q(p)})`).join(" ")} (literal "/dev/null") (literal "/dev/zero") (literal "/dev/tty") (regex #"^/dev/fd/") (literal "/dev/stdout") (literal "/dev/stderr"))`,
+        ...(blocked.length ? [`(deny file-read* file-write* ${blocked.map((p) => `(subpath ${q(exp(p))})`).join(" ")})`] : []),
+        ...(network ? [] : ["(deny network-outbound)", '(allow network-outbound (remote ip "localhost:*"))', "(allow network-outbound (remote unix-socket))"]),
+    ].join("\n");
+}
+/** The local shell inside macOS's sandbox (`sandbox-exec`, Seatbelt): no Docker needed. Commands may write only in the
+ * working folder (the harness's start folder plus `terminal.sandbox_write`) and temp folders, cannot read the blocked paths,
+ * and reach only this machine unless `terminal.sandbox_network` is true. Web search and the browser tools run in the
+ * harness itself, not in the terminal, so research still works. */
+export class SeatbeltBackend {
+    writable;
+    network;
+    name = "seatbelt";
+    shell;
+    profile;
+    constructor(shellPref, writable, blocked, network) {
+        this.writable = writable;
+        this.network = network;
+        if (platform() !== "darwin" || !existsSync("/usr/bin/sandbox-exec"))
+            throw new Error("terminal.backend seatbelt needs macOS (/usr/bin/sandbox-exec)");
+        this.shell = detectShell(shellPref);
+        if (this.shell.kind !== "posix")
+            this.shell = detectShell("/bin/zsh");
+        this.profile = seatbeltProfile(writable, blocked, network);
+    }
+    exec(cmd, opts) {
+        const cwd = existsSync(opts.cwd) ? opts.cwd : process.cwd();
+        return runChild("/usr/bin/sandbox-exec", ["-p", this.profile, this.shell.exe, ...this.shell.args(wrapForCwd(cmd, "posix"))], { ...opts, cwd }, "posix");
+    }
+    spawnBackground(cmd, cwd) {
+        const child = spawn("/usr/bin/sandbox-exec", ["-p", this.profile, this.shell.exe, ...this.shell.args(cmd)], { cwd, env: { ...childEnv(), ...NONINTERACTIVE_ENV }, stdio: ["pipe", "pipe", "pipe"], detached: true });
+        return { pid: child.pid, child };
+    }
+    describe() { return `seatbelt (macOS sandbox; writes: ${this.writable.join(", ")} + temp; network: ${this.network ? "on" : "this machine only"})`; }
 }
 export class DockerBackend {
     image;

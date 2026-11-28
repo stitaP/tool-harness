@@ -44,7 +44,7 @@ export const terminalTool: Tool = {
     });
     if (pending) ctx.progress(pending);
     if (res.cwd && res.cwd !== ctx.cwd && existsSync(res.cwd)) ctx.setCwd(res.cwd);
-    const head = res.interrupted ? "[interrupted by user]" : res.timedOut ? `[timed out after ${timeoutS}s — consider background=true]` : `exit code: ${res.exitCode}`;
+    const head = res.interrupted ? "[interrupted by user]" : res.timedOut ? (/\b(--test|pytest|jest|vitest|mocha|npm (run )?test|go test|cargo test)\b/.test(command) ? `[timed out after ${timeoutS}s — a test never finished: something keeps it waiting (open server, socket, stream, SSE connection, timer, or a promise that never resolves). Do not run it in the background; find the stuck test and fix it]` : `[timed out after ${timeoutS}s — consider background=true]`) : `exit code: ${res.exitCode}`;
     const body = res.output.trim() || "(no output)";
     return `${head}\n${body}${res.truncatedBytes ? `\n[${res.truncatedBytes} more bytes not captured]` : ""}${res.cwd !== cwd ? `\n[cwd is now ${res.cwd}]` : ""}`;
   },

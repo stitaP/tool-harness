@@ -28,7 +28,7 @@ export function playwrightAvailable(): boolean {
   return (pwAvailable = resolvePw() !== null);
 }
 
-async function loadPlaywright(): Promise<any> {
+export async function loadPlaywright(): Promise<any> {
   const p = resolvePw();
   if (!p) throw new Error("playwright is not installed — run: harness browser setup");
   return await import(pathToFileURL(p).href);

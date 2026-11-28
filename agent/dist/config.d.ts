@@ -10,9 +10,21 @@ export interface AgentDef {
         base_url?: string;
         provider?: string;
         temperature?: number;
+        api_key_env?: string;
+        max_output_tokens?: number;
+        context_window?: number;
+        request_timeout?: number;
+        extra_body?: Record<string, unknown>;
     };
     personality?: string;
     max_iterations?: number;
+    /** swarm member (kanban swarm): what the Manager may give it and how many cards it works at once */
+    swarm?: {
+        strengths?: string[];
+        max_parallel?: number;
+        manager?: boolean;
+        enabled?: boolean;
+    };
 }
 export interface ModelConfig {
     provider: string;
@@ -35,6 +47,9 @@ export declare const DEFAULT_CONFIG: {
     aux: Partial<ModelConfig>;
     agent: {
         max_iterations: number;
+        diagnostics_after_edit: boolean;
+        format_after_edit: boolean;
+        write_nudge_after: number;
         tool_profile: string;
         tool_selection: "auto" | "on" | "off";
         max_tool_output_chars: number;
@@ -51,6 +66,7 @@ export declare const DEFAULT_CONFIG: {
         enabled: boolean;
         threshold: number;
         keep_last: number;
+        pinned_summary: "model" | "log";
     };
     goals: {
         max_turns: number;
@@ -66,6 +82,8 @@ export declare const DEFAULT_CONFIG: {
         docker_image: string;
         ssh_host: string;
         cwd: string;
+        sandbox_write: string[];
+        sandbox_network: boolean;
     };
     approvals: {
         mode: string;
@@ -100,6 +118,7 @@ export declare const DEFAULT_CONFIG: {
     };
     web: {
         search_provider: string;
+        extract_with: "fetch" | "browser";
         searxng_url: string;
         brave_api_key_env: string;
         tavily_api_key_env: string;
@@ -188,11 +207,14 @@ export declare const DEFAULT_CONFIG: {
     kanban: {
         workers: number;
         worktrees: boolean;
+        escalate_to: string;
+        worker_web: boolean;
         enabled: boolean;
         guard_chat_writes: boolean;
         cwd: string;
         max_attempts: number;
         test_timeout_s: number;
+        attempt_minutes: number;
         enforce_commit_keys: boolean;
         verify: boolean;
         worker_tier: "auto" | "fast" | "strong";

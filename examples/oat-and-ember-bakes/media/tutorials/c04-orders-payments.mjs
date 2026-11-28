@@ -1,0 +1,31 @@
+import { titleCard } from "./lib.mjs";
+import { BASE, fresh, nav } from "./common.mjs";
+export default {
+  id: "c04-orders-and-payments", url: BASE,
+  setup: (p) => fresh(p, "dashboard", [["shop/order", { lines: [{ sku: "SKU-005", qty: 2 }, { sku: "SKU-006", qty: 1 }], name: "Anitha (sample)", phone: "9123456780", pincode: "530016", fulfilment: "delivery" }],
+    ["shop/order", { lines: [{ sku: "SKU-002", qty: 3 }], name: "Ravi Kumar (sample)", phone: "9000012345", pincode: "530003", fulfilment: "delivery" }]]),
+  steps: [
+    { say: "Tutorial four. Orders and payments. We find orders, mark a payment by hand, and match the bank statement, so payments are marked paid without checking each one.",
+      do: (h) => h.title(titleCard(4, "Orders and payments", "Find any order, mark a payment paid, and match the bank statement", ["Order filters", "Search", "Order details", "Mark paid", "Bank statement", "Confirm paid"])) },
+    { cap: "Open <b>Orders</b> · filter with the tabs", say: "Open orders. The tabs filter the list: all, awaiting payment, paid, and refunded.",
+      do: async (h) => { await h.title(null); await nav(h, "orders"); await h.click("#of-pending", { after: 1000 }); await h.click("#of-paid", { after: 1000 }); await h.click("#of-all", { after: 800 }); } },
+    { cap: "<b>Search</b> by order number, name, phone or cookie", say: "The search box finds an order by its number, the customer's name, phone, or cookie.",
+      do: async (h) => { await h.type("#oSearch", "butterscotch", { delay: 90 }); await h.wait(900); await h.type("#oSearch", "", { clear: true }); } },
+    { cap: "Click an order to open its <b>details</b>", say: "Click an order to open it. You see the cookies, the shipping, the total including G S T, and the U P I payment with its reference.",
+      do: async (h) => { await h.click("#row-WEB-00001", { after: 1800 }); } },
+    { cap: "<b>Mark paid</b> with the 12-digit UTR", say: "Lakshmi shows her payment in her U P I app. Enter the twelve digit U T R from her screen and press mark paid. The order is now paid.",
+      do: async (h) => { await h.type("#utrIn", "612345678901", { delay: 70 }); await h.click("#markPaid", { after: 1600 }); await h.click("#dClose", { after: 800 }); } },
+    { cap: "Open <b>Payments</b>: the orders still waiting", say: "Open payments. On the left are the orders still waiting for payment, with their reference and how long the link is valid.",
+      do: async (h) => { await nav(h, "payments"); await h.point(".grid.g2 .card:first-child", { ms: 1600 }); await h.unring(); } },
+    { cap: "Bank statement: <b>Choose file</b>, or paste it", say: "Each day, download the statement from the bank as a C S V file, and choose it here, or paste it in. H D F C, S B I, I C I C I and Axis formats all work. For this tutorial we fill a sample statement.",
+      do: async (h) => { await h.point("#csvFile", { ms: 1400 }); await h.click("#csvSample", { after: 1500 }); } },
+    { cap: "<b>Match payments</b>", say: "Press match payments. The console reads each credit and looks for an order reference in the bank note.",
+      do: async (h) => { await h.click("#csvMatch", { after: 1500 }); await h.scroll("#page", 420); } },
+    { cap: "Result: <b>Paid · To confirm · Not matched</b>", say: "Payments with a reference are marked paid at once. A payment with no reference, but the right amount, waits under to confirm. Credits that match no order, like rent or an unknown sender, are listed so nothing is missed.",
+      do: async (h) => { await h.point("#recResult .grid > div:nth-child(1)", { ms: 1700 }); await h.point("#recResult .grid > div:nth-child(2)", { ms: 1700 }); await h.point("#recResult .grid > div:nth-child(3)", { ms: 1700 }); await h.unring(); } },
+    { cap: "<b>Confirm paid</b> after checking the name and amount", say: "Check the sender's name and amount, then press confirm paid. That order is now paid too.",
+      do: async (h) => { await h.click("#conf-0", { after: 1600 }); } },
+    { cap: "<b>Going live with payments</b>: the checklist", say: "At the bottom is the go live checklist. Items marked owner input need the owners, such as the bank's merchant U P I I D. Next, tutorial five: refunds and trends.",
+      do: async (h) => { await h.scroll("#page", 600); await h.wait(2000); } },
+  ],
+};

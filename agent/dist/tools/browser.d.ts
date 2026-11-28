@@ -1,6 +1,7 @@
 import type { Runtime } from "../runtime/runtime.js";
 import { type Tool } from "./types.js";
 export declare function playwrightAvailable(): boolean;
+export declare function loadPlaywright(): Promise<any>;
 /** Print an HTML page to a PDF file with a headless Chromium of its own (not the user's browser session). */
 export declare function htmlToPdf(html: string, out: string): Promise<void>;
 /**

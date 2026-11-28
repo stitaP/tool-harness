@@ -57,7 +57,7 @@ export declare function boardSummary(rt: Runtime, boardRef?: string): {
         id: string;
         key: string;
         type: import("./board.js").CardType;
-        kind: "tests" | "gate" | "story" | null;
+        kind: "tests" | "gate" | "base" | "story" | null;
         section: string | null;
         title: string;
         status: CardStatus;
@@ -138,7 +138,7 @@ export declare function cardDetail(rt: Runtime, ref: string): {
         key: string | undefined;
         title: string;
         status: CardStatus;
-        kind: "tests" | "gate" | "story" | null;
+        kind: "tests" | "gate" | "base" | "story" | null;
     }[];
     parent_card: {
         key: string | undefined;
@@ -174,6 +174,8 @@ export declare function cardDetail(rt: Runtime, ref: string): {
     spec?: string;
     cwd?: string;
     functional?: import("../tools/webtest.js").Step[];
+    last_failure?: string;
+    same_failures?: number;
     worktree?: {
         path: string;
         branch: string;
@@ -186,7 +188,7 @@ export declare function cardDetail(rt: Runtime, ref: string): {
     summary?: string;
     test_cases?: string[];
     folder?: string;
-    kind?: "tests" | "story" | "gate";
+    kind?: "tests" | "story" | "gate" | "base";
     section?: string;
     files?: string[];
     exports?: Record<string, string[]>;
@@ -199,6 +201,23 @@ export declare function cardDetail(rt: Runtime, ref: string): {
         report: string;
         shots: number;
     };
+    interrupts?: number;
+    tools?: string[];
+    reuse?: {
+        id: string;
+        kind: string;
+        summary: string;
+        how?: string;
+        score: number;
+        hits: string[];
+    }[];
+    tool_use?: {
+        terminal: number;
+        files: number;
+        ready: number;
+        other: number;
+        ready_ids: string[];
+    };
     branch?: string;
     checkpoint?: {
         head: string;
@@ -207,6 +226,7 @@ export declare function cardDetail(rt: Runtime, ref: string): {
     };
     commits?: import("./board.js").CardCommit[];
     history?: import("./board.js").StatusChange[];
+    assignee?: string;
 } | null;
 /** A file under a card's evidence folder. Path traversal and unknown types are refused. */
 export declare function evidenceFile(rt: Runtime, ref: string, rel: string): {

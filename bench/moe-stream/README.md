@@ -1,20 +1,58 @@
-# moestream — SSD-streamed MoE experts for MLX (plan P1–P3)
+# moestream — SSD-streamed MoE experts for MLX (plan P1–P4)
 
 Runs MoE models that are larger than RAM (Qwen3-Coder-Next 80B-A3B on a 16 GB Mac) by keeping only
 a cache of experts per layer in GPU memory and reading the rest from the SSD.
 
+## Wing engine (default) — exact streaming with look-ahead, served to ToolHarness
+
+Our own MLX take on the ideas behind SSD expert-streaming engines such as TokenWing (Run My AI), rebuilt for
+Apple Silicon's unified memory (no VRAM tier, no PCIe copies, no CUDA/AVX kernels).
+
+```bash
+bash run-wing.sh            # OpenAI API on :8090; ToolHarness is pointed at it (model "default_model")
+bash run-wing.sh profile    # once: learn hot coding experts → coding-profile.json (preloaded and pinned from then on)
+bash run-wing.sh bench      # decode tok/s, hit rate, guess precision, SSD GB → results.jsonl
+LOOKAHEAD=0 bash run-wing.sh bench    # compare without look-ahead
+bash run-wing.sh test       # 20 tests on a tiny model, ~10 s
+```
+
+| Idea | How it works here (`moestream/wing.py`) |
+|---|---|
+| Exact routing | Every expert the router picks is computed with its own weights: logits equal stock mlx-lm (tested). No substitution, no top-k cut. |
+| Zero-copy reads | Slots are allocated once per layer; `preadv` reads each expert from the original MLX safetensors straight into its slot's Metal buffer (NumPy view, `F_NOCACHE`). No repack, no second copy on disk. Checked at start-up. |
+| Look-ahead guesses | At layer N the routers of layers N+1 and N+2 run on layer N's input; their top-k is read while layer N computes. Evaluated in the same sync as layer N's routing (one GPU sync per layer). |
+| Needed first | One priority queue: experts needed now → guesses for N+1 → guesses for N+2. A queued guess its layer does not need is dropped; one it needs is promoted. |
+| Cache policy | LFU, counts halved every 64 tokens; an unused guess is evicted before a used expert; the current layer's experts, pinned experts and slots being read are never evicted. A guess never evicts a clearly hotter expert. |
+| Layer-major prompts | A prompt runs each layer once for all its tokens. If it needs more experts than there are slots, they run in chunks and the next chunk is read while the current one computes. `--prefill-step-size 8192` keeps prompts in few passes. |
+| Serving | `moestream serve` wraps mlx-lm's OpenAI server (chat completions, streaming, tool calls, prompt cache), one sequence at a time; any model name maps to the streamed model. Cache stats are logged every 30 s. |
+
+Settings for the M4 Mac mini (16 GB, 256 GB SSD): `WIRED_MB=12288` (the script raises `iogpu.wired_limit_mb`, asks for
+your password), `CAPACITY=auto` (fills what is left after the resident weights and a 1.5 GB reserve), `IO_THREADS=4`
+(P0: this SSD peaks at queue depth 2–8), `LOOKAHEAD=2`.
+
+What to expect: the speed is set by the SSD (≈2.4 GB/s random) and the hit rate. At 4 bits an expert is ≈1.8 MB and a
+token routes 480 of them; with ≈20% of experts cached, every 100 misses per token cost ≈75 ms of reads, so the hit rate
+and the share of misses that land early (look-ahead) decide tok/s. A long new prompt touches nearly every expert
+once (≈35 GB of uncached experts at 4 bits ≈ 15 s); mlx-lm's prompt cache avoids re-reading the unchanged prefix of an agent conversation.
+On the synthetic 48-layer, 512-expert test model, look-ahead raised the hit rate from 30% to 73% at 100 slots.
+Real numbers come from `bash run-wing.sh bench` on the Mac.
+
+The older engine (`--engine approx`, `moestream/engine.py`) is kept for comparison: it substitutes cached experts
+for missing ones (faster, but not exact).
+
 | Part (PLAN.md §3) | Status |
 |---|---|
-| 2. Streaming loader — experts read straight from the MLX safetensors (no repack), parallel `pread`, no OS page cache | done |
+| 2. Streaming loader — experts read straight from the MLX safetensors (no repack), parallel `preadv`, no OS page cache | done (wing: zero copy into slots) |
 | 3. LFU-with-decay cache, pinned hot set, coding profile record/preload | done |
-| 4. Prefetch — next swaps are read in a background thread while the next token computes | done (between-token; intra-token look-ahead not yet) |
-| 5. Cache-aware routing — a missing expert is replaced by the best *cached* candidate; coverage is measured | done |
-| 7. Exact prefill — prompt tokens use the true routing (missing experts streamed per layer) | done |
-| 1. Mixed-precision repack (2-bit cold experts) · 6. speculative decoding · OpenAI server | next |
+| 4. Router look-ahead prefetch (layers N+1, N+2), priority reads, stale-guess drop | done (wing) |
+| 5. Cache-aware routing — a missing expert is replaced by the best *cached* candidate; coverage is measured | done (approx engine) |
+| 7. Exact layer-major prefill, chunked when a prompt needs more experts than slots; prompt cache via server | done |
+| OpenAI-compatible server for ToolHarness | done (`serve`) |
+| 1. Mixed-precision repack (2-bit cold experts) · 6. speculative decoding | next |
 
-Correctness (tests/, tiny Qwen3-Next): with every expert cached the logits equal stock mlx-lm; exact
-prefill equals stock mlx-lm with a 4-expert cache; swaps converge to the exact result; slot updates are
-in place (no buffer copies).
+Correctness (tests/, tiny Qwen3-Next): the wing engine's logits equal stock mlx-lm for every prompt and decode step
+with 6 of 16 experts cached, with and without look-ahead, with chunked prompts (5 slots), with bfloat16 scales, and
+under mlx-lm's own `generate_step`; the server answers chat completions and streams deterministically.
 
 ## Setup (once)
 
@@ -22,7 +60,7 @@ in place (no buffer copies).
 cd ~/Documents/GitHub/tool-harness/bench/moe-stream
 python3 -m venv .venv && source .venv/bin/activate
 pip install -U mlx mlx-lm huggingface_hub pytest
-python -m pytest tests -q                    # 7 tests, a few seconds
+python -m pytest tests -q                    # 20 tests, about 10 seconds
 ```
 
 ## Benchmark (close other GPU apps first; ~45 GB download the first time)

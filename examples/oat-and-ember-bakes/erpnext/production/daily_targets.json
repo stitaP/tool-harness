@@ -1,0 +1,16 @@
+{
+  "daily_production_target": {
+    "packets_per_day": 600,
+    "per_sku_packets": 100,
+    "approved_sku_count": 6,
+    "source": "Oat & Ember Bakes owner data, 2026-11-18",
+    "status": "approved"
+  },
+  "daily_targets_by_sku": [],
+  "tracking": {
+    "daily_actual_packets": 0,
+    "dispatched_packets": 0,
+    "defect_packets": 0,
+    "variance_packets": 0
+  }
+}

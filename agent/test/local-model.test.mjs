@@ -155,3 +155,89 @@ test("llama.cpp 'Compute error.' 500 is classified as a compute error (retryable
   assert.equal(e.kind, "compute"); assert.equal(e.retryable, true);
   assert.equal(classifyHttpError(500, '{"error":{"message":"boom"}}').kind, "server");
 });
+
+test("re-read guard treats relative, absolute and 'cat FILE' reads as the same file", async () => {
+  const t = await setup("agent:\n  tool_profile: slm\n");
+  try {
+    writeFileSync(join(t.work, "spec.md"), "# spec\n");
+    t.mock.script([
+      { tool_calls: [call("read_file", { path: "spec.md" })] },
+      { tool_calls: [call("read_file", { path: join(t.work, "spec.md") })] },
+      { tool_calls: [call("terminal", { command: "cat spec.md" })] },
+      { content: "done" },
+    ]);
+    const s = t.rt.createSession({ source: "cli", cwd: t.work });
+    await t.rt.send(s.id, "read the spec");
+    const outs = [...t.rt.db.getMessages(s.id)].filter((m) => m.role === "tool").map((m) => m.content);
+    assert.doesNotMatch(outs[0], /already read/);
+    assert.match(outs[1], /already read this part of .*spec\.md/, "absolute path = same file");
+    assert.match(outs[2], /already read spec\.md/, "cat counts as a read");
+  } finally { await t.close(); }
+});
+
+test("agent.write_nudge_after: a run of steps that write nothing gets a 'write now' note; a write resets it", async () => {
+  const t = await setup("agent:\n  tool_profile: slm\n  write_nudge_after: 2\n");
+  try {
+    for (const f of ["a.md", "b.md", "c.md", "d.md"]) writeFileSync(join(t.work, f), "x\n");
+    t.mock.script([
+      { tool_calls: [call("read_file", { path: "a.md" })] },
+      { tool_calls: [call("read_file", { path: "b.md" })] },
+      { tool_calls: [call("write_file", { path: "out.html", content: "<h1>x</h1>\n" })] },
+      { tool_calls: [call("read_file", { path: "c.md" })] },
+      { tool_calls: [call("terminal", { command: "git add out.html && git commit -m x" })] },
+      { tool_calls: [call("read_file", { path: "d.md" })] },
+      { content: "done" },
+    ]);
+    const s = t.rt.createSession({ source: "cli", cwd: t.work });
+    await t.rt.send(s.id, "build it");
+    const outs = [...t.rt.db.getMessages(s.id)].filter((m) => m.role === "tool").map((m) => m.content);
+    const nudged = outs.map((o) => /2 steps in a row without writing/.test(o));
+    assert.deepEqual(nudged, [false, true, false, false, false, false]);
+  } finally { await t.close(); }
+});
+
+test("openai provider: a steady stream may outlast the request timeout; a stalled one is cut", async () => {
+  const { OpenAIProvider } = await import(new URL("../dist/providers/openai.js", import.meta.url).href);
+  const http = await import("node:http");
+  const srv = http.createServer((req, res) => {
+    let body = ""; req.on("data", (d) => body += d); req.on("end", () => {
+      if (!req.url.endsWith("/chat/completions")) { res.writeHead(404); return res.end(); }
+      const stall = JSON.parse(body).messages.at(-1).content === "stall";
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      let i = 0;
+      const send = () => {
+        if (i === 6) { res.write("data: [DONE]\n\n"); return res.end(); }
+        res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: `p${i}` } }] })}\n\n`); i++;
+        setTimeout(send, stall && i === 3 ? 1500 : 300);
+      };
+      send();
+    });
+  });
+  await new Promise((r) => srv.listen(0, "127.0.0.1", r));
+  const p = new OpenAIProvider({ baseUrl: `http://127.0.0.1:${srv.address().port}/v1`, model: "m", timeoutMs: 1000 });
+  try {
+    const ok = await p.chat({ messages: [{ role: "user", content: "steady" }] });
+    assert.equal(ok.content, "p0p1p2p3p4p5");
+    await assert.rejects(p.chat({ messages: [{ role: "user", content: "stall" }] }), /stopped sending|did not answer/);
+  } finally { srv.close(); }
+});
+
+test("openai provider: the session id goes to a local server as X-Conversation-Id (for --cache-disk)", async () => {
+  const { OpenAIProvider } = await import(new URL("../dist/providers/openai.js", import.meta.url).href);
+  const http = await import("node:http");
+  let seen = null;
+  const srv = http.createServer((req, res) => {
+    req.resume(); req.on("end", () => {
+      if (!req.url.endsWith("/chat/completions")) { res.writeHead(404); return res.end(); }
+      seen = req.headers["x-conversation-id"] ?? null;
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ choices: [{ message: { content: "ok" }, finish_reason: "stop" }] }));
+    });
+  });
+  await new Promise((r) => srv.listen(0, "127.0.0.1", r));
+  const p = new OpenAIProvider({ baseUrl: `http://127.0.0.1:${srv.address().port}/v1`, model: "m" });
+  try {
+    await p.chat({ messages: [{ role: "user", content: "hi" }], conversation: "s_abc", stream: false });
+    assert.equal(seen, "s_abc");
+  } finally { srv.close(); }
+});

@@ -144,20 +144,30 @@ class StreamingMoEBlock(nn.Module):
         self._layer = layer
         self.gate = block.gate
         self.shared_expert = block.shared_expert
-        self.shared_expert_gate = block.shared_expert_gate
+        # Qwen3-Next: softmax router, gated shared expert. Flint: sigmoid router on float32 logits, weights renormalised
+        # over the top k, ungated shared expert.
+        self.shared_expert_gate = getattr(block, "shared_expert_gate", None)
+        self._sigmoid = self.shared_expert_gate is None
         self.top_k = block.top_k
-        self.norm_topk_prob = block.norm_topk_prob
+        self.norm_topk_prob = getattr(block, "norm_topk_prob", True)
         self.switch = switch
 
     def __call__(self, x: mx.array) -> mx.array:
         eng = self._engine
-        gates = mx.softmax(self.gate(x), axis=-1, precise=True)
+        if self._layer == eng.first_layer and eng._pending:
+            eng.after_token()             # under a server loop nobody else calls it: once per forward pass, at the first MoE layer
+        if self._sigmoid:
+            gates = mx.sigmoid(self.gate(x.astype(mx.float32)))
+        else:
+            gates = mx.softmax(self.gate(x), axis=-1, precise=True)
         k = self.top_k
         tokens = x.shape[0] * x.shape[1]
         if tokens > 1 and eng.cfg.exact_prefill:
             y = self._exact(x, gates, k)
         else:
             y = self._cached(x, gates, k)
+        if self.shared_expert_gate is None:
+            return y + self.shared_expert(x)
         shared = mx.sigmoid(self.shared_expert_gate(x)) * self.shared_expert(x)
         return y + shared
 
@@ -241,6 +251,7 @@ class MoEStreamEngine:
             new = StreamingMoEBlock(self, li, block, switch)
             layer.mlp = new           # drops the references to the stacked (lazy, never loaded) expert tensors
             self.blocks[li] = new
+        self.first_layer = min(self.blocks) if self.blocks else -1
         self._preload()
         return self
 
@@ -295,6 +306,8 @@ class MoEStreamEngine:
         self._plan_swaps(wanted)
 
     def _plan_swaps(self, wanted: dict[int, np.ndarray]):
+        if self._io and self._io.is_alive():
+            return        # the last batch is still being read: never wait for it, and never overwrite it before it is installed
         plan = {}
         for layer, cand in wanted.items():
             sw = self.blocks[layer].switch
@@ -308,8 +321,6 @@ class MoEStreamEngine:
             if pairs:
                 plan[layer] = pairs
         if plan:
-            if self._io and self._io.is_alive():
-                self._io.join()
             self._io = threading.Thread(target=self._fetch, args=(plan,), daemon=True)
             self._io.start()
 

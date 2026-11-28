@@ -4,7 +4,7 @@
  * config instead of writing a site. Only permissive licenses are catalogued; the upstream LICENSE stays in
  * every generated project and TEMPLATE-NOTICE.md records where it came from.
  */
-import { chmodSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type Tool, type ToolContext, obj, str, int, bool, enm } from "./types.js";
@@ -16,6 +16,18 @@ export interface TemplateEntry {
   /** brand settings: literal find → replacement (placeholders allowed) in the generated files */
   replace?: { file: string; find: string; with: string }[]; defaults?: Record<string, string>;
   install?: string; dev?: string; port?: number; provides?: string[]; after_create?: string[]; notes?: string;
+  /** folder under packs/ copied over the project after the patch (new files and replaced files) */
+  overlay?: string;
+  /** command run in the project after the overlay (e.g. wiring the content model into the config) */
+  setup?: string;
+  /** exact dependency versions set before install (fixes for advisories in what the upstream ships) */
+  pins?: Record<string, string>;
+  /** production build command (front-ends) */
+  build?: string;
+  /** folder the build writes the static site to (front-ends; default dist) */
+  output?: string;
+  /** content pack: what the site pipeline may push into or render with (see site/stack.ts) */
+  content?: { role: "frontend" | "cms"; fits: string[]; reads?: string[]; memory_mb: number; looks: string; adapter: string };
 }
 
 export const TEMPLATES_DIR = fileURLToPath(new URL("../../templates/", import.meta.url));
@@ -97,12 +109,15 @@ export const siteTemplateTool: Tool = {
     if (a.description) vars.description = a.description;
     if (a.brand_color) vars.brand_color = a.brand_color;
     const steps: string[] = [];
-
+    const fresh = !existsSync(target);
+    try {
     if (t.source.type === "git") {
       await sh(ctx, `git init -q ${q(target)} && git -C ${q(target)} fetch -q --depth 1 ${q(t.source.repo)} ${t.source.commit} && git -C ${q(target)} checkout -q FETCH_HEAD`, parent, 600);
       steps.push(`fetched ${t.source.repo} at ${t.source.commit.slice(0, 12)}`);
     } else {
-      await sh(ctx, `CI=1 ${fill(t.source.command, vars)} < /dev/null`, parent, 900);
+      const out = await sh(ctx, `CI=1 ${fill(t.source.command, vars)} < /dev/null`, parent, 900);
+      // a generator can exit 0 without writing the project (measured: create-payload-app under CI=1)
+      if (!existsSync(join(target, "package.json"))) throw new Error(`the generator finished but ${target} has no package.json. Its output:\n${out.trim().slice(-1500)}`);
       steps.push(`generated with ${fill(t.source.command, vars).split(" -n ")[0].replace(/^npx -y /, "")}`);
     }
     if (t.patch) {
@@ -110,6 +125,11 @@ export const siteTemplateTool: Tool = {
       steps.push(`applied ${t.patch}`);
     }
     for (const r of t.remove ?? []) rmSync(join(target, r), { recursive: true, force: true });
+    if (t.overlay) {
+      cpSync(join(TEMPLATES_DIR, "packs", t.overlay), target, { recursive: true, force: true });
+      steps.push(`added the ${t.overlay} files`);
+    }
+    if (t.setup) { await sh(ctx, fill(t.setup, vars), target, 300); steps.push(`ran ${fill(t.setup, vars)}`); }
     const missed: string[] = [];
     for (const r of t.replace ?? []) {
       const f = join(target, r.file);
@@ -134,7 +154,16 @@ export const siteTemplateTool: Tool = {
       `# Template origin\n\nCreated from **${t.title}** (template \`${t.id}\`).\n\n- Upstream: ${t.upstream}\n` +
       `- Version: ${t.source.type === "git" ? `commit ${t.source.commit}` : t.source.command.split(" ").find((w) => /@\d/.test(w)) ?? "pinned generator"}\n- License: ${t.license} — keep the upstream license file and its copyright notice.\n` +
       (t.patch ? `- Changes: ${t.patch} from the stitaP template library.\n` : ""));
+    if (t.pins && Object.keys(t.pins).length) {
+      await sh(ctx, `npm pkg set ${Object.entries(t.pins).map(([k, v]) => q(`dependencies.${k}=${v}`)).join(" ")}`, target, 120);
+      steps.push(`pinned ${Object.entries(t.pins).map(([k, v]) => `${k} ${v}`).join(", ")}`);
+    }
     if (a.install && t.install) { await sh(ctx, t.install, target, 1800); steps.push(`installed dependencies (${t.install})`); }
+    } catch (e) {
+      // a half-made project would block the next try ("already exists"): remove what this call created
+      if (fresh) rmSync(target, { recursive: true, force: true });
+      throw e;
+    }
 
     const run = t.dev ? fill(t.dev, vars) : "see README.md";
     return `Created ${target} from ${t.id} (${t.license}).\n- ${steps.join("\n- ")}\n` +

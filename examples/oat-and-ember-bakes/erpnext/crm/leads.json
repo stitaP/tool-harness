@@ -1,0 +1,46 @@
+{
+  "doctype": "CRM Lead",
+  "module": "Oat & Ember Bakes",
+  "fields": [
+    {
+      "fieldname": "lead_name",
+      "fieldtype": "Data",
+      "label": "Lead Name",
+      "reqd": 1
+    },
+    {
+      "fieldname": "source",
+      "fieldtype": "Select",
+      "label": "Source",
+      "options": "Website\nReferral\nFarmers Market\nRetail Partner\nDistributor\nOther",
+      "default": "Other"
+    },
+    {
+      "fieldname": "status",
+      "fieldtype": "Select",
+      "label": "Status",
+      "options": "Open\nContacted\nQualified\nConverted\nLost",
+      "default": "Open"
+    },
+    {
+      "fieldname": "pipeline_stage",
+      "fieldtype": "Select",
+      "label": "Pipeline Stage",
+      "options": "New\nQualified\nProposal\nNegotiation\nClosed Won\nClosed Lost",
+      "default": "New"
+    },
+    {
+      "fieldname": "next_follow_up",
+      "fieldtype": "Date",
+      "label": "Next Follow-Up"
+    },
+    {
+      "fieldname": "owner",
+      "fieldtype": "Link",
+      "label": "Owner",
+      "options": "User"
+    }
+  ],
+  "issingle": true,
+  "quick_entry": 1
+}

@@ -1,0 +1,46 @@
+{
+  "board": "business_build",
+  "one_card_per_setup_step": true,
+  "setup_steps": [
+    {
+      "step": "company_profile",
+      "schema": "company_profile.schema.json",
+      "fields": ["legal_entity", "brand_name", "founders", "registered_address", "support"]
+    },
+    {
+      "step": "legal_entity",
+      "schema": "legal_entity.schema.json",
+      "fields": ["gstin", "fssai_licence", "kitchen_address", "support"]
+    },
+    {
+      "step": "brand_identity",
+      "schema": "brand_identity.schema.json",
+      "fields": ["brand_name", "tagline", "story"]
+    },
+    {
+      "step": "product_catalog",
+      "schema": "product_catalog.schema.json",
+      "fields": ["skus", "pricing_inr", "shelf_life_days", "allergens"]
+    },
+    {
+      "step": "operations_fulfilment",
+      "schema": "operations_fulfilment.schema.json",
+      "fields": ["daily_production_target", "batch_size_kg", "packaging"]
+    },
+    {
+      "step": "shipping_support",
+      "schema": "shipping_support.schema.json",
+      "fields": ["shipping_threshold_inr", "flat_shipping_inr", "dispatch_hours"]
+    },
+    {
+      "step": "production_target",
+      "schema": "production_target.schema.json",
+      "fields": ["daily_target_packets", "skus_per_day"]
+    },
+    {
+      "step": "bridge_services",
+      "schema": "bridge_services.schema.json",
+      "fields": ["bridges", "endpoints"]
+    }
+  ]
+}

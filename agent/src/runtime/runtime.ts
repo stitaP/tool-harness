@@ -18,12 +18,13 @@ import { openState, type Session, type StateDB } from "../state/db.js";
 import { buildAuxProvider, buildMainProvider, type Provider } from "../providers/index.js";
 import { ToolRegistry } from "../tools/registry.js";
 import type { Tool } from "../tools/types.js";
-import { LocalBackend, DockerBackend, SshBackend, ProcessRegistry, type TerminalBackend } from "../tools/backends.js";
+import { LocalBackend, SeatbeltBackend, DockerBackend, SshBackend, ProcessRegistry, type TerminalBackend } from "../tools/backends.js";
 import { terminalTool, processTool } from "../tools/terminal.js";
 import { runTestsTool } from "../tools/tests.js";
 import { fileHistoryTool } from "../tools/history.js";
 import { pageCheckTool } from "../tools/pagecheck.js";
 import { siteTemplateTool } from "../tools/sitetemplate.js";
+import { siteContentTool, siteBuildTool } from "../tools/site.js";
 import { financeTool } from "../tools/finance.js";
 import { strapiTool } from "../tools/strapi.js";
 import { readFileTool, writeFileTool, patchTool, searchFilesTool, listDirTool } from "../tools/files.js";
@@ -47,10 +48,11 @@ import { MemoryStore } from "../memory/store.js";
 import { SkillStore } from "../skills/store.js";
 import { buildSystemPrompt } from "../prompt/builder.js";
 import { runTurn, type TurnResult } from "../loop/agent.js";
-import { afterTurn, goalKey, heartbeatKey, heartbeatPrompt, loopKey, loopPrompt, type GoalState, type HeartbeatState, type LoopState } from "../loop/autonomy.js";
+import { afterTurn, goalChecks, progressProbes, goalKey, heartbeatKey, heartbeatPrompt, loopKey, loopPrompt, type GoalState, type HeartbeatState, type LoopState } from "../loop/autonomy.js";
 import { curate } from "../loop/curator.js";
 import { CronScheduler, cronTool } from "../cron/scheduler.js";
 import { KanbanBoard, kanbanTool } from "../kanban/board.js";
+import { capabilityTool, adoptTool } from "../tools/capability.js";
 import { RouterProvider, type DuoServer } from "../providers/router.js";
 import { RagStore, ragSearchTool, RAG_SYSTEM_PROMPT } from "../rag/index.js";
 import { McpManager } from "../mcp/client.js";
@@ -246,16 +248,17 @@ export class Runtime extends EventEmitter {
   private makeBackend(): TerminalBackend {
     const t = this.cfg.data.terminal;
     if (t.backend === "docker") return new DockerBackend(t.docker_image, this.startCwd);
+    if (t.backend === "seatbelt") return new SeatbeltBackend(t.shell, [this.startCwd, ...(t.sandbox_write ?? [])], this.cfg.data.security.blocked_paths ?? [], !!t.sandbox_network);
     if (t.backend === "ssh") { if (!t.ssh_host) throw new Error("terminal.ssh_host is required for the ssh backend"); return new SshBackend(t.ssh_host); }
     return new LocalBackend(t.shell);
   }
 
   private registerBuiltinTools() {
     for (const t of [
-      terminalTool, processTool, runTestsTool, gitTool, githubTool, codeSearchTool, lspTool, fileHistoryTool, pageCheckTool, siteTemplateTool, financeTool, strapiTool, readFileTool, writeFileTool, patchTool, searchFilesTool, listDirTool, officeTool, showDocumentTool, convertDocumentTool,
+      terminalTool, processTool, runTestsTool, gitTool, githubTool, codeSearchTool, lspTool, fileHistoryTool, pageCheckTool, siteTemplateTool, siteContentTool, siteBuildTool, financeTool, strapiTool, readFileTool, writeFileTool, patchTool, searchFilesTool, listDirTool, officeTool, showDocumentTool, convertDocumentTool,
       webSearchTool, webExtractTool, docsLookupTool, todoTool, memoryTool, skillsListTool, skillViewTool, skillManageTool,
       sessionSearchTool, clarifyTool, toolSearchTool, useToolTool, delegateTool, executeCodeTool, visionTool,
-      cronTool, pipelineTool, kanbanTool, ragSearchTool, ...browserTools, desktopTool, ...captureTools, webtestTool,
+      cronTool, pipelineTool, kanbanTool, capabilityTool, adoptTool, ragSearchTool, ...browserTools, desktopTool, ...captureTools, webtestTool,
     ]) this.tools.register(t);
   }
 
@@ -457,12 +460,19 @@ export class Runtime extends EventEmitter {
   waitIdle(sid: string): Promise<void> { return this.runners.get(sid)?.waitIdle() ?? Promise.resolve(); }
 
   /** Run a prompt in a fresh session with nobody watching; waits for goal continuations to finish. */
-  async runHeadless(o: { prompt: string; source: string; title?: string; approvalMode?: string; goal?: string; cwd?: string; tools?: string[]; tier?: "fast" | "strong"; prefer?: "fast" | "strong"; onSession?: (sessionId: string) => void }): Promise<{ sessionId: string; final: string; error?: string; goal?: GoalState }> {
-    const s = this.createSession({ source: o.source, title: o.title ?? "", cwd: o.cwd ?? this.defaultCwd(), meta: { ...(o.tools ? { tool_names: o.tools, tool_names_explicit: true } : {}), ...(o.tier ? { router_tier: o.tier } : {}), ...(o.prefer ? { router_prefer: o.prefer } : {}) } });
+  async runHeadless(o: { prompt: string; source: string; title?: string; approvalMode?: string; goal?: string; cwd?: string; tools?: string[]; tier?: "fast" | "strong"; prefer?: "fast" | "strong"; onSession?: (sessionId: string) => void; check?: () => Promise<{ done: boolean; reason: string }>; maxMinutes?: number; meta?: Record<string, unknown>; probe?: () => Promise<string> }): Promise<{ sessionId: string; final: string; error?: string; goal?: GoalState }> {
+    const now = Date.now();
+    const deadline = o.maxMinutes && o.maxMinutes > 0 ? now + o.maxMinutes * 60_000 : undefined;
+    const s = this.createSession({ source: o.source, title: o.title ?? "", cwd: o.cwd ?? this.defaultCwd(), meta: { ...(o.tools ? { tool_names: o.tools, tool_names_explicit: true } : {}), ...(o.tier ? { router_tier: o.tier } : {}), ...(o.prefer ? { router_prefer: o.prefer } : {}), ...(deadline ? { deadline } : {}), ...(o.meta ?? {}) } });
     o.onSession?.(s.id);
-    if (o.goal) this.db.setMeta(goalKey(s.id), { text: o.goal, status: "active", turns: 0, max_turns: this.cfg.data.goals.max_turns, created_at: Date.now() } satisfies GoalState);
-    const first = await this.send(s.id, o.prompt, { source: o.source, approvalMode: o.approvalMode ?? "deny" });
-    await this.waitIdle(s.id);
+    if (o.goal) this.db.setMeta(goalKey(s.id), { text: o.goal, status: "active", turns: 0, max_turns: this.cfg.data.goals.max_turns, created_at: now, ...(deadline ? { deadline } : {}) } satisfies GoalState);
+    if (o.goal && o.check) goalChecks.set(s.id, o.check);
+    if (o.probe) progressProbes.set(s.id, o.probe);
+    let first: Awaited<ReturnType<Runtime["send"]>>;
+    try {
+      first = await this.send(s.id, o.prompt, { source: o.source, approvalMode: o.approvalMode ?? "deny" });
+      await this.waitIdle(s.id);
+    } finally { goalChecks.delete(s.id); progressProbes.delete(s.id); }
     const last = [...this.db.getMessages(s.id)].reverse().find((m) => m.role === "assistant" && !m.tool_calls?.length);
     return { sessionId: s.id, final: last?.content ?? first.final, error: first.error, goal: this.db.getMeta<GoalState>(goalKey(s.id)) ?? undefined };
   }
@@ -620,13 +630,19 @@ export class Runtime extends EventEmitter {
   }
 
   async shutdown(): Promise<void> {
+    // a finished card may still be writing its capability wiki pages: let that finish before the database closes (at most 3 min)
+    // then cancel what is left: an open request to a slow remote model kept `kanban run` alive 7+ min after US0435 was done
+    try { if (this.kanban?.drain) { let t: ReturnType<typeof setTimeout> | undefined; await Promise.race([this.kanban.drain(), new Promise((r) => { t = setTimeout(r, 90_000); })]); clearTimeout(t); this.kanban.abortPending?.(); } } catch { /* no board */ }
     for (const t of this.tickers) clearInterval(t);
     this.tickers = [];
     for (const r of this.runners.values()) r.interrupt(true);
     this.processes.killAll();
+    // an interrupted card session still records its result: let it finish before the database closes
+    try { await this.kanban?.settleWork?.(); } catch { /* no board */ }
     this.mcp.closeAll();
     stopAllLsp();
     await closeBrowsers();
+    await (await import("../tools/sandbrowser.js")).closeSandBrowser().catch(() => undefined);
     await this.storeBridge.close();
     for (const s of this.runners.keys()) await this.hooks.emit("on_session_end", { sessionId: s });
     this.db.close();

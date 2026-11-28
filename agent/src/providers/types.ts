@@ -13,6 +13,8 @@ export interface ChatRequest {
   stop?: string[];
   /** ask for a JSON object reply (judge/curator); providers do best effort */
   json?: boolean;
+  /** schema-constrained reply: the server only lets the model produce JSON that matches `schema` (llama-server grammar; Anthropic output_config.format). Takes precedence over `json`. */
+  schema?: { name: string; schema: any };
   stream?: boolean;
   /** model router: require this tier for the request (kanban workers and reviewers) */
   tier?: "fast" | "strong";
@@ -20,6 +22,12 @@ export interface ChatRequest {
   prefer?: "fast" | "strong";
   /** reasoning effort chosen with /effort; unset = the model's default */
   effort?: "off" | "low" | "medium" | "high" | "xhigh" | "max";
+  /** Cap a reasoning model's thinking for this call (tokens), e.g. a JSON verdict needs little. Sent to local llama.cpp servers
+   * (`thinking_budget_tokens`, which ends the thinking and forces the answer); other servers ignore the field's absence. */
+  thinkingBudget?: number;
+  /** The agent session this call belongs to: sent as X-Conversation-Id to local servers, so TokenWing's --cache-disk
+   * restores that chat's prompt state when the harness switches between sessions instead of reading it all again. */
+  conversation?: string;
 }
 
 export interface ChatResponse {

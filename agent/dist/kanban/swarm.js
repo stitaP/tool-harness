@@ -1,0 +1,434 @@
+/**
+ * Agent swarm for a kanban board: several models (config `agents:` with a `swarm:` block, each with its own model, key and
+ * strengths) work the board at the same time, at most kanban.workers cards at once and never more than 30.
+ *
+ * The Manager decides who builds what. Each ready card gets a kind from its text (ui, backend, ml, tests, docs, research,
+ * general); the card goes to a healthy agent with that strength and the fewest cards in hand. An agent whose endpoint does
+ * not answer the health probe, or whose cards keep failing on model errors, is benched and its waiting cards go to others.
+ * Every assignment, start, finish and failure is written to <project>/.stitap/swarm.jsonl (the swarm timeline: the
+ * dashboard and the videos read it).
+ */
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { wikiDir } from "./wiki.js";
+import { globalIndexPath, loadIndex } from "./capabilities.js";
+import { execFileSync, spawn } from "node:child_process";
+import { basename, dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { hostname } from "node:os";
+const KINDS = [
+    ["tests", /\b(e2e|end[- ]to[- ]end|test suite|integration test|journey|regression|qa)\b/i],
+    ["ml", /\b(regression|classifier|random forest|decision tree|machine learning|ml\b|model training|forecast|predict|clustering|neural|statistic)/i],
+    ["ui", /\b(screen|page|ui\b|ux|app\b|dashboard|chart|graph|3d|canvas|editor|wysiwyg|mobile|layout|css|html|fractal|mind ?map|video|tutorial)\b/i],
+    ["docs", /\b(docs?|documentation|markdown|readme|guide|docusaurus|openapi|spec)\b/i],
+    ["research", /\b(research|compare|evaluate|investigate|benchmark|survey)\b/i],
+    ["backend", /\b(api|server|route|database|driver|sql|queue|auth|sync|protocol|bluetooth|gps|service|module|storage|engine)\b/i],
+];
+export function kindOf(c) {
+    const t = `${c.title} ${c.summary ?? ""}`;
+    for (const [k, re] of KINDS)
+        if (re.test(t))
+            return k;
+    return "general";
+}
+export function swarmAgents(rt) {
+    return Object.entries(rt.cfg.data.agents ?? {}).filter(([, d]) => d.swarm && d.swarm.enabled !== false)
+        .map(([name, def]) => ({ name, def, strengths: def.swarm?.strengths ?? ["general"], max: def.swarm?.max_parallel ?? 2, healthy: true, fails: 0 }));
+}
+/** One short tool-call request per agent; an agent that does not answer within `ms` is benched for this run. */
+export async function probeAgents(rt, agents, ms = 90_000) {
+    await Promise.all(agents.map(async (a) => {
+        const t = Date.now();
+        try {
+            const key = a.def.model?.api_key_env ? rt.cfg.secret(a.def.model.api_key_env) : undefined;
+            const r = await fetch(`${(a.def.model?.base_url ?? rt.cfg.data.model.base_url).replace(/\/+$/, "")}/chat/completions`, {
+                method: "POST", headers: { "content-type": "application/json", ...(key ? { authorization: `Bearer ${key}` } : {}) }, signal: AbortSignal.timeout(ms),
+                body: JSON.stringify({ model: a.def.model?.name ?? rt.cfg.data.model.name, max_tokens: 16, stream: false, messages: [{ role: "user", content: "Reply OK." }], ...(a.def.model?.extra_body ?? {}) }),
+            });
+            a.healthy = r.ok;
+            if (!r.ok)
+                a.fails++;
+        }
+        catch {
+            a.healthy = false;
+            a.fails++;
+        }
+        a.probeMs = Date.now() - t;
+    }));
+}
+export const swarmWikiDir = (rt) => wikiDir(globalIndexPath(rt.home, rt.cfg.data.capabilities?.global_path));
+export function loadRecords(rt) { try {
+    return JSON.parse(readFileSync(join(swarmWikiDir(rt), "agents", "records.json"), "utf8"));
+}
+catch {
+    return {};
+} }
+/** Smoothed success rate of an agent on a kind of card (0.5 when it has no record yet). */
+export const successRate = (r, agent, kind) => { const x = r[agent]?.[kind]; return x ? (x.done + 1) / (x.done + x.failed + 2) : 0.5; };
+export class SwarmManager {
+    rt;
+    agents;
+    project;
+    log;
+    records;
+    started = new Map();
+    constructor(rt, agents, project) {
+        this.rt = rt;
+        this.agents = agents;
+        this.project = project;
+        const dir = join(project, ".stitap");
+        if (!existsSync(dir))
+            mkdirSync(dir, { recursive: true });
+        this.log = join(dir, "swarm.jsonl");
+        this.records = loadRecords(rt);
+    }
+    event(type, data) {
+        if (type === "start" && data.card)
+            this.started.set(String(data.card), Date.now());
+        try {
+            appendFileSync(this.log, JSON.stringify({ at: new Date().toISOString(), type, ...data }) + "\n");
+        }
+        catch { /* best effort */ }
+    }
+    /** Give every ready card without a healthy agent to the best healthy agent for its kind (fewest cards in hand). */
+    assign() {
+        const K = this.rt.kanban;
+        const healthy = this.agents.filter((a) => a.healthy);
+        if (!healthy.length)
+            return 0;
+        const load = {};
+        for (const c of K.list())
+            if (c.assignee && ["ready", "running"].includes(c.status))
+                load[c.assignee] = (load[c.assignee] ?? 0) + 1;
+        let n = 0;
+        for (const c of K.list("ready")) {
+            if (c.type === "epic")
+                continue;
+            const cur = this.agents.find((a) => a.name === c.assignee);
+            if (cur?.healthy)
+                continue; // already with a working agent
+            const kind = kindOf(c);
+            const fit = healthy.filter((a) => a.strengths.includes(kind));
+            const pool = fit.length ? fit : healthy.filter((a) => a.strengths.includes("general")).length ? healthy.filter((a) => a.strengths.includes("general")) : healthy;
+            // room first, then the agent's track record on this kind of card (from the wiki, across earlier apps)
+            const score = (a) => (load[a.name] ?? 0) / a.max - 0.6 * successRate(this.records, a.name, kind);
+            const best = pool.sort((x, y) => score(x) - score(y))[0];
+            K.update(c.id, { assignee: best.name }, { by: "manager", reason: `swarm: ${kind} card → ${best.name}` });
+            load[best.name] = (load[best.name] ?? 0) + 1;
+            this.event("assign", { card: c.key, kind, agent: best.name, from: c.assignee ?? null });
+            n++;
+        }
+        return n;
+    }
+    /** An agent whose cards failed on model errors three times in a row is benched; its ready cards are reassigned. */
+    noteResult(c, ok, modelError) {
+        const a = this.agents.find((x) => x.name === c.assignee);
+        if (!a)
+            return;
+        if (ok)
+            a.fails = 0;
+        else if (modelError)
+            a.fails++;
+        const kind = kindOf(c), t0 = this.started.get(c.key ?? ""), minutes = t0 ? Math.round((Date.now() - t0) / 6000) / 10 : undefined;
+        if (!modelError) { // a model outage is not the agent's skill
+            const r = ((this.records[a.name] ??= {})[kind] ??= { done: 0, failed: 0, minutes: [] });
+            if (ok) {
+                r.done++;
+                if (minutes !== undefined)
+                    r.minutes = [...r.minutes, minutes].slice(-50);
+            }
+            else
+                r.failed++;
+        }
+        this.event(ok ? "done" : "failed", { card: c.key, agent: a.name, kind, modelError, minutes });
+        if (a.fails >= 3 && a.healthy) {
+            a.healthy = false;
+            this.event("bench", { agent: a.name, reason: "3 model errors in a row" });
+        }
+    }
+}
+/**
+ * Hold the harness's background-ticker lock while the swarm runs, so a `harness serve` on the same profile (the web UI
+ * with the live view) watches the board instead of also starting or re-queuing its cards.
+ */
+export function holdTicker(rt) {
+    const me = `${hostname()}:${process.pid}`;
+    const claim = () => { try {
+        rt.db.setMeta("ticker_owner", { owner: me, at: Date.now() });
+    }
+    catch { /* closed */ } };
+    claim();
+    const t = setInterval(claim, 30_000);
+    t.unref();
+    return () => clearInterval(t);
+}
+/** Run the active board with the swarm until it is finished, blocked, out of time or a STOP file appears. */
+export async function runSwarm(rt, o = {}) {
+    const K = rt.kanban;
+    const out = o.log ?? ((l) => console.log(l));
+    const agents = swarmAgents(rt);
+    if (!agents.length)
+        throw new Error("no swarm agents: add agents.<name>.swarm in config.yaml");
+    const project = o.project ?? K.list().find((c) => c.cwd)?.cwd ?? process.cwd();
+    const mgr = new SwarmManager(rt, agents, project);
+    rt.cfg.data.kanban.workers = Math.min(30, o.max ?? agents.reduce((n, a) => n + a.max, 0));
+    out(`swarm: ${agents.length} agents, at most ${rt.cfg.data.kanban.workers} cards at once; probing endpoints…`);
+    await probeAgents(rt, agents, (o.probeS ?? 240) * 1000);
+    for (const a of agents) {
+        out(`  ${a.healthy ? "✓" : "✗"} ${a.name.padEnd(10)} ${a.def.model?.name ?? "(main model)"} strengths ${a.strengths.join(",")} max ${a.max} (${Math.round((a.probeMs ?? 0) / 1000)} s)`);
+        mgr.event("probe", { agent: a.name, healthy: a.healthy, ms: a.probeMs, model: a.def.model?.name ?? rt.cfg.data.model.name, strengths: a.strengths });
+    }
+    if (o.probeOnly)
+        return { done: 0, open: 0, log: mgr.log, reason: "probe only" };
+    mgr.assign();
+    mgr.event("board", { project: basename(project), cards: K.list().filter((c) => c.type !== "epic" && ["ready", "running", "blocked", "review", "done"].includes(c.status)).map((c) => ({ key: c.key, title: c.title, status: c.status, agent: c.assignee ?? null, kind: kindOf(c) })) });
+    const seen = new Map();
+    // tool activity for the timeline (what each agent is doing right now): which file it writes, which command it runs
+    const onEv = (ev) => {
+        if (ev.type !== "tool_start")
+            return;
+        const c = K.list("running").find((x) => x.session_id === ev.sessionId);
+        if (!c)
+            return;
+        const a = ev.args ?? {};
+        const what = String(a.path ?? a.file ?? a.command ?? a.query ?? a.url ?? "").replace(project + "/", "").slice(0, 120);
+        mgr.event("tool", { card: c.key, agent: c.assignee ?? "local", tool: ev.name, what });
+    };
+    rt.on("event", onEv);
+    const release = holdTicker(rt);
+    const stopAt = o.minutes ? Date.now() + o.minutes * 60_000 : Infinity;
+    let reason = "";
+    try {
+        for (;;) {
+            if (existsSync(join(project, "STOP")) || Date.now() > stopAt) {
+                reason = "stop requested";
+                break;
+            }
+            mgr.assign();
+            const started = await K.tick();
+            let finished = false;
+            for (const c of K.list()) {
+                const prev = seen.get(c.id);
+                if (prev === c.status)
+                    continue;
+                seen.set(c.id, c.status);
+                if (c.status === "running" && prev !== undefined) {
+                    mgr.event("start", { card: c.key, agent: c.assignee ?? "local", title: c.title });
+                    out(`  ▶ ${c.key} → ${c.assignee ?? "local"}: ${c.title.slice(0, 70)}`);
+                }
+                if (prev === "running" && c.status !== "running") {
+                    finished = true;
+                    const modelErr = /model server|cannot reach|empty response|authentication/i.test(c.result ?? "");
+                    mgr.noteResult(c, c.status === "done", modelErr);
+                    out(`  ${c.status === "done" ? "✔" : "↺"} ${c.key} (${c.assignee ?? "local"}) → ${c.status}`);
+                }
+            }
+            if (finished)
+                try {
+                    writeSwarmWiki(rt, project, mgr);
+                }
+                catch { /* next round */ } // the wiki stays current during the run
+            if (!K.list().filter((c) => c.type !== "epic" && ["ready", "running"].includes(c.status)).length) {
+                reason = "board finished";
+                break;
+            }
+            if (!started && !K.list("running").length && !K.ready().length) {
+                reason = "nothing can start (blocked or waiting on dependencies)";
+                break;
+            }
+            await new Promise((r) => setTimeout(r, (o.intervalS ?? 20) * 1000));
+        }
+        out(`swarm: ${reason}; waiting for running cards`);
+        while (K.list("running").length)
+            await new Promise((r) => setTimeout(r, 10_000));
+        await K.drain?.();
+    }
+    finally {
+        rt.off("event", onEv);
+        release();
+    }
+    const cards = K.list().filter((c) => c.type !== "epic");
+    const done = cards.filter((c) => c.status === "done").length;
+    mgr.event("finish", { reason, done, open: cards.length - done });
+    try {
+        const pages = writeSwarmWiki(rt, project, mgr);
+        out(`swarm wiki: ${pages.join(", ")}`);
+    }
+    catch (e) {
+        out(`swarm wiki not written: ${e.message}`);
+    }
+    out(`swarm timeline: ${mgr.log}`);
+    return { done, open: cards.length - done, log: mgr.log, reason };
+}
+/** The harness repo's media/swarm folder (live view page and video recorder). */
+export const swarmMediaDir = () => resolve(dirname(fileURLToPath(import.meta.url)), "../../../media/swarm");
+/** Record the narrated time-lapse of a project's swarm build (16:9 and 9:16) with media/swarm/record.mjs. */
+export async function recordSwarmVideos(project, app, outDir, log = console.log) {
+    const rec = join(swarmMediaDir(), "record.mjs");
+    if (!existsSync(rec)) {
+        log(`video: ${rec} missing, skipped`);
+        return;
+    }
+    for (const vertical of [false, true]) {
+        await new Promise((done) => {
+            const p = spawn(process.execPath, [rec, project, "--app", app, "--id", `${basename(project)}-swarm`, "--out", outDir], { env: { ...process.env, VERTICAL: vertical ? "1" : "0" }, stdio: ["ignore", "pipe", "pipe"] });
+            let txt = "";
+            p.stdout.on("data", (d) => (txt += d));
+            p.stderr.on("data", (d) => (txt += d));
+            p.on("close", (code) => { log(`video${vertical ? " 9:16" : " 16:9"}: ${code === 0 ? txt.trim().split("\n").pop() : `failed (${code}) ${txt.slice(-300)}`}`); done(); });
+        });
+    }
+}
+/**
+ * Cards build in their own git worktrees only when the app's checkout has a commit and no uncommitted changes; otherwise
+ * every agent edits the same folder at once (GridSight, 2026-11-28: a fresh repo with no commit). Make the first commit
+ * (with a .gitignore for the harness's own files) when there is none, and report a dirty checkout.
+ */
+export function ensureRepo(dir, log = console.log) {
+    const git = (...a) => execFileSync("git", a, { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+    if (!existsSync(join(dir, ".git")))
+        git("init", "-q", "-b", "main");
+    let head = true;
+    try {
+        git("rev-parse", "--verify", "HEAD");
+    }
+    catch {
+        head = false;
+    }
+    if (!head) {
+        const gi = join(dir, ".gitignore");
+        if (!existsSync(gi))
+            writeFileSync(gi, ".stitap/\n.stitap-worktrees/\n*.log\nnode_modules/\nSTOP\n");
+        git("add", "-A");
+        // the project's commit-key hook (one card key per commit) does not apply to the project's first commit
+        git("-c", "core.hooksPath=/dev/null", "-c", "user.name=stitaP swarm", "-c", "user.email=swarm@example.invalid", "commit", "-qm", "Project start: design");
+        log(`  first commit made in ${dir} (cards need it to build in their own worktrees)`);
+    }
+    else if (git("status", "--porcelain"))
+        log(`  warning: ${dir} has uncommitted changes; cards run in the shared checkout until they are committed`);
+}
+/**
+ * Build several apps one after another with the swarm: for each project folder with a design doc (design/*.md), draft the
+ * board from it (resumes an unfinished draft), approve it, run the swarm on it, then record its videos. A folder whose
+ * .stitap/swarm-done exists is skipped; a STOP-ALL file next to the folders stops before the next app.
+ */
+export async function buildApps(rt, dirs, o = {}) {
+    const release = holdTicker(rt);
+    try {
+        return await buildAppsHeld(rt, dirs, o);
+    }
+    finally {
+        release();
+    }
+}
+async function buildAppsHeld(rt, dirs, o) {
+    const { designToBoard } = await import("./design.js");
+    const out = o.log ?? ((l) => console.log(l));
+    const results = [];
+    for (const d of dirs.map((x) => resolve(x))) {
+        const slug = basename(d);
+        const stop = o.stopFile ?? join(dirname(d), "STOP-ALL");
+        if (existsSync(stop)) {
+            out(`STOP-ALL: stopping before ${slug}`);
+            break;
+        }
+        const marker = join(d, ".stitap", "swarm-done");
+        if (existsSync(marker)) {
+            out(`${slug}: already built, skipped`);
+            continue;
+        }
+        const docDir = join(d, "design");
+        const doc = existsSync(docDir) ? readdirSync(docDir).filter((f) => /\.md$/i.test(f)).sort()[0] : undefined;
+        if (!doc) {
+            out(`${slug}: no design/*.md, skipped`);
+            continue;
+        }
+        const title = (await import("node:fs")).readFileSync(join(docDir, doc), "utf8").match(/^#\s+(.+)$/m)?.[1] ?? slug;
+        const app = title.split(":")[0].trim();
+        out(`── ${app} (${d})`);
+        // the app's board: the newest board of this project folder that has cards (a design names it after the folder, or
+        // "<folder> (2)" when that name is taken), else a new design
+        const mine = rt.kanban.boards.list({ archived: false }).filter((b) => b.name === slug || b.name.startsWith(`${slug} (`))
+            .filter((b) => rt.kanban.list(undefined, b.id).some((c) => c.type !== "epic"));
+        let board = mine.at(-1)?.name;
+        if (!board) {
+            const r = await designToBoard(rt, { source: join(docDir, doc), project: d, board: slug, maxSearches: o.searches ?? 6, onProgress: (p) => out(`  [${p.stage}] ${p.message}`) });
+            out(`  draft board "${r.board.name}": ${r.stories} stories in ${r.epics} epics`);
+            board = r.board.name;
+        }
+        ensureRepo(d, out);
+        const a = rt.kanban.boards.approve(board, {});
+        out(`  approved ${a.approved.length} card(s); "${a.board.name}" is the active board`);
+        rt.kanban.boards.use(board);
+        const r = await runSwarm(rt, { ...o, project: d });
+        if (o.videos !== false)
+            await recordSwarmVideos(d, app, o.videoDir ?? join(swarmMediaDir(), "out"), out);
+        if (r.reason === "board finished")
+            writeFileSync(marker, new Date().toISOString());
+        results.push({ app, done: r.done, open: r.open, reason: r.reason });
+        out(`${app}: ${r.done} done, ${r.open} open (${r.reason})`);
+    }
+    return results;
+}
+/**
+ * Record a swarm run in the capability wiki, next to the module pages, so later runs and later apps learn from it:
+ *   wiki/swarm/<app>.md       who built which card, how long, retries, benched agents, modules recorded for reuse
+ *   wiki/agents/<agent>.md    each agent's track record by kind of card (done, failed, typical minutes), across apps
+ *   wiki/agents/records.json  the same numbers the Manager reads when it assigns cards
+ * Written from the timeline and the board, never by a model: these pages are facts.
+ */
+export function writeSwarmWiki(rt, project, mgr) {
+    const root = swarmWikiDir(rt);
+    const app = basename(project);
+    mkdirSync(join(root, "swarm"), { recursive: true });
+    mkdirSync(join(root, "agents"), { recursive: true });
+    const evs = readFileSync(mgr.log, "utf8").split("\n").filter(Boolean).map((l) => { try {
+        return JSON.parse(l);
+    }
+    catch {
+        return null;
+    } }).filter(Boolean);
+    const K = rt.kanban;
+    const cards = K.list().filter((c) => c.type !== "epic");
+    const by = new Map();
+    for (const e of evs) {
+        if (!e.agent)
+            continue;
+        const x = by.get(e.agent) ?? { done: [], failed: [], tools: 0 };
+        by.set(e.agent, x);
+        if (e.type === "done")
+            x.done.push(`${e.card}${e.minutes ? ` (${e.minutes} min)` : ""}`);
+        if (e.type === "failed")
+            x.failed.push(e.card);
+        if (e.type === "tool")
+            x.tools++;
+    }
+    const benched = evs.filter((e) => e.type === "bench" || (e.type === "probe" && !e.healthy)).map((e) => `${e.agent}: ${e.reason ?? "did not answer the probe"}`);
+    const proj = resolve(project);
+    const mods = loadIndex(globalIndexPath(rt.home, rt.cfg.data.capabilities?.global_path)).caps.filter((c) => c.project === proj);
+    const first = evs[0]?.at, last = evs[evs.length - 1]?.at;
+    const hours = first && last ? ((Date.parse(last) - Date.parse(first)) / 3.6e6).toFixed(1) : "?";
+    const page = [`# Swarm build: ${app}`, "",
+        `Project: ${proj}  `, `Run: ${first ?? "?"} → ${last ?? "?"} (${hours} h)  `, `Cards: ${cards.filter((c) => c.status === "done").length} done of ${cards.length}`, "",
+        "## Agents", "", "| agent | model | cards done | retried | tool calls |", "|---|---|---|---|---|",
+        ...mgr.agents.map((a) => { const x = by.get(a.name); return `| ${a.name} | ${a.def.model?.name ?? "main"} | ${x?.done.length ?? 0} | ${x?.failed.length ?? 0} | ${x?.tools ?? 0} |`; }), "",
+        "## Who built what", "", ...[...by.entries()].filter(([, x]) => x.done.length).map(([a, x]) => `- **${a}**: ${x.done.join(", ")}`), "",
+        "## Cards still open", "", ...(cards.filter((c) => c.status !== "done").map((c) => `- ${c.key} [${c.status}] ${c.title}${c.assignee ? ` (${c.assignee})` : ""}`).slice(0, 60)), "",
+        "## Benched agents", "", ...(benched.length ? benched.map((b) => `- ${b}`) : ["- none"]), "",
+        "## Modules recorded for reuse", "", ...(mods.length ? mods.map((m) => `- \`${m.source}\` (${(m.exports ?? []).slice(0, 6).join(", ")}) built by ${m.origin?.by ?? "?"} on ${m.origin?.card ?? "?"}`) : ["- none yet"]), ""];
+    const out = [];
+    writeFileSync(join(root, "swarm", `${app}.md`), page.join("\n"));
+    out.push(`swarm/${app}.md`);
+    writeFileSync(join(root, "agents", "records.json"), JSON.stringify(mgr.records, null, 1));
+    out.push("agents/records.json");
+    for (const a of mgr.agents) {
+        const r = mgr.records[a.name] ?? {};
+        const med = (m) => m.length ? [...m].sort((x, y) => x - y)[Math.floor(m.length / 2)] : undefined;
+        const lines = [`# Swarm agent: ${a.name}`, "", `Model: ${a.def.model?.name ?? "main model"}  `, `Strengths (config): ${a.strengths.join(", ")}  `, `Cards at once: ${a.max}`, "",
+            "## Track record by kind of card (all apps)", "", "| kind | done | failed | success | typical minutes |", "|---|---|---|---|---|",
+            ...Object.entries(r).map(([k, x]) => `| ${k} | ${x.done} | ${x.failed} | ${Math.round(100 * successRate(mgr.records, a.name, k))}% | ${med(x.minutes) ?? "-"} |`),
+            "", "The Manager prefers, among agents with room, the one with the best record for a card's kind."];
+        writeFileSync(join(root, "agents", `${a.name}.md`), lines.join("\n") + "\n");
+        out.push(`agents/${a.name}.md`);
+    }
+    return out;
+}

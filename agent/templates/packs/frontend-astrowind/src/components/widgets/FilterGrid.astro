@@ -1,0 +1,77 @@
+---
+/**
+ * Filterable card grid (stitaP site pack): one <select> per filter key, cards carry data-<key>; a small script
+ * hides the cards that do not match and updates "N of M shown". Without JavaScript every card shows.
+ */
+import WidgetWrapper from '~/components/ui/WidgetWrapper.astro';
+import Headline from '~/components/ui/Headline.astro';
+
+export interface Props { items: Record<string, string>[]; keys: string[]; title?: string }
+const { items, keys, title = 'All crafts' } = Astro.props;
+const values = (k: string) => [...new Set(items.map((i) => i[k]).filter(Boolean))].sort();
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+---
+
+<WidgetWrapper id="grid" containerClass="max-w-6xl mx-auto">
+  <Headline title={title} />
+  <aw-filter-grid class="block">
+    {
+      keys.length ? (
+        <form class="mb-6 flex flex-wrap items-end justify-center gap-4" aria-label="Filter the list">
+          {keys.map((k) => (
+            <label class="flex flex-col text-sm font-semibold capitalize">
+              {k}
+              <select data-filter={k} class="mt-1 rounded-md border border-gray-300 bg-white px-3 py-2 font-normal dark:border-gray-600 dark:bg-slate-900">
+                <option value="">All</option>
+                {values(k).map((v) => (
+                  <option value={v}>{v}</option>
+                ))}
+              </select>
+            </label>
+          ))}
+          <p class="grid-count text-sm text-muted" aria-live="polite">{items.length} of {items.length} shown</p>
+        </form>
+      ) : null
+    }
+    <ul class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3" role="list">
+      {
+        items.map((it) => (
+          <li
+            class="rounded-xl border border-gray-200 bg-white p-6 shadow-sm transition hover:shadow-md dark:border-gray-700 dark:bg-slate-900"
+            {...Object.fromEntries(keys.map((k) => [`data-${slug(k)}`, it[k] ?? '']))}
+          >
+            <h3 class="text-lg font-bold">{it.title}</h3>
+            {keys.length ? (
+              <p class="mt-2 flex flex-wrap gap-2 text-xs">
+                {keys.map((k) => (it[k] ? <span class="rounded-full bg-primary/10 px-2 py-1 text-primary">{it[k]}</span> : null))}
+              </p>
+            ) : null}
+            <p class="mt-3 text-muted">{it.summary}</p>
+          </li>
+        ))
+      }
+    </ul>
+  </aw-filter-grid>
+</WidgetWrapper>
+
+<script>
+  class FilterGrid extends HTMLElement {
+    connectedCallback() {
+      const selects = [...this.querySelectorAll<HTMLSelectElement>('select[data-filter]')];
+      const cards = [...this.querySelectorAll<HTMLElement>('li')];
+      const count = this.querySelector('.grid-count');
+      const key = (k: string) => k.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      const apply = () => {
+        let shown = 0;
+        for (const c of cards) {
+          const ok = selects.every((s) => !s.value || c.getAttribute(`data-${key(s.dataset.filter ?? '')}`) === s.value);
+          c.hidden = !ok;
+          if (ok) shown++;
+        }
+        if (count) count.textContent = `${shown} of ${cards.length} shown`;
+      };
+      selects.forEach((s) => s.addEventListener('change', apply));
+    }
+  }
+  if (!customElements.get('aw-filter-grid')) customElements.define('aw-filter-grid', FilterGrid);
+</script>

@@ -1,0 +1,3 @@
+{ "name": "Oat & Ember Bakes", "short_name": "Oat & Ember", "start_url": "/shop/", "scope": "/shop/", "display": "standalone",
+  "background_color": "#fbf7f1", "theme_color": "#2a1d14", "description": "Order millet cookies, pay by UPI and follow your delivery.",
+  "icons": [{ "src": "/m/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }] }

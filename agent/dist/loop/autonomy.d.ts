@@ -16,7 +16,8 @@ export interface GoalState {
     max_turns: number;
     last_reason?: string;
     created_at: number;
-    idle_turns?: number;
+    idle_turns?: number; /** epoch ms after which the goal pauses (a per-attempt time budget) */
+    deadline?: number;
 }
 export interface LoopState {
     prompt: string;
@@ -38,6 +39,18 @@ export interface HeartbeatState {
     fires: number;
 }
 export declare const goalKey: (sid: string) => string;
+/**
+ * Sessions whose goal has a deterministic check (a kanban card's test command, files and commit): after each turn the
+ * check decides instead of the judge model. It is cheaper (no model call) and better feedback (the real failure output),
+ * and it ends the loop the moment the work passes — a judge model can keep a finished card looping (measured: a reasoning
+ * model with a small judge cap returned nothing, so a done card was sent back up to 20 times).
+ */
+export declare const goalChecks: Map<string, () => Promise<{
+    done: boolean;
+    reason: string;
+}>>;
+/** Per-session progress probes (the card's check result, reduced to a signature): the stall watchdog compares them. */
+export declare const progressProbes: Map<string, () => Promise<string>>;
 export declare const loopKey: (sid: string) => string;
 export declare const heartbeatKey: (sid: string) => string;
 export declare function judge(rt: Runtime, sid: string, objective: string, contract: string | undefined, lastReply: string, kind: "goal" | "condition"): Promise<{

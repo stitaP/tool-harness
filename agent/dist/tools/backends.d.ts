@@ -1,5 +1,5 @@
 /**
- * Terminal execution backends: local (bash/zsh/sh or PowerShell/cmd), docker, ssh.
+ * Terminal execution backends: local (bash/zsh/sh or PowerShell/cmd), seatbelt (local inside the macOS sandbox), docker, ssh.
  * Every command runs non-interactively with a timeout; the working directory
  * persists across calls by reading it back after each command.
  */
@@ -23,6 +23,14 @@ export interface ExecResult {
 /** The harness's environment for user commands, minus what belongs to the harness's own process:
  * NODE_TEST_CONTEXT (set when the harness runs under `node --test`) makes every `node --test` the user runs skip its files. */
 export declare function childEnv(): NodeJS.ProcessEnv;
+/** First directory on PATH holding an executable named `name`, or undefined. */
+export declare function onPath(name: string, path: string): string | undefined;
+/**
+ * A folder of stand-ins for the common commands macOS lacks: `python` → python3 and `pip` → pip3. Models (and the
+ * checks they write) say `python …`; without this every such check fails with "command not found". The folder goes at
+ * the END of PATH, so a real python is still used when there is one. Undefined when nothing is missing.
+ */
+export declare function toolShims(path: string): string | undefined;
 export declare const NONINTERACTIVE_ENV: Record<string, string>;
 export type ShellKind = "posix" | "powershell" | "cmd";
 export interface ShellSpec {
@@ -52,6 +60,24 @@ export declare class LocalBackend implements TerminalBackend {
     readonly name = "local";
     readonly shell: ShellSpec;
     constructor(shellPref?: string);
+    exec(cmd: string, opts: ExecOptions): Promise<ExecResult>;
+    spawnBackground(cmd: string, cwd: string): BackgroundHandle;
+    describe(): string;
+}
+/** macOS Seatbelt profile for SeatbeltBackend: reads allowed except the blocked folders, writes only under `writable`,
+ * network only to this machine unless `network` is true. Paths are resolved (symlinks too: /tmp is /private/tmp). */
+export declare function seatbeltProfile(writable: string[], blocked: string[], network: boolean): string;
+/** The local shell inside macOS's sandbox (`sandbox-exec`, Seatbelt): no Docker needed. Commands may write only in the
+ * working folder (the harness's start folder plus `terminal.sandbox_write`) and temp folders, cannot read the blocked paths,
+ * and reach only this machine unless `terminal.sandbox_network` is true. Web search and the browser tools run in the
+ * harness itself, not in the terminal, so research still works. */
+export declare class SeatbeltBackend implements TerminalBackend {
+    private writable;
+    private network;
+    readonly name = "seatbelt";
+    readonly shell: ShellSpec;
+    private profile;
+    constructor(shellPref: string, writable: string[], blocked: string[], network: boolean);
     exec(cmd: string, opts: ExecOptions): Promise<ExecResult>;
     spawnBackground(cmd: string, cwd: string): BackgroundHandle;
     describe(): string;

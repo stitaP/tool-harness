@@ -90,13 +90,25 @@ async function ddgLite(rt: Runtime, q: string, n: number, signal?: AbortSignal):
 }
 
 /** Wikipedia's own search API: no key, no captcha. Only a last resort: it finds encyclopedia pages, not documentation. */
-async function wikipedia(rt: Runtime, q: string, n: number, signal?: AbortSignal): Promise<Hit[]> {
+export async function wikipedia(rt: Runtime, q: string, n: number, signal?: AbortSignal): Promise<Hit[]> {
   const res = await guardedFetch(rt, `https://en.wikipedia.org/w/api.php?action=opensearch&format=json&limit=${n}&search=${encodeURIComponent(q)}`, {}, signal);
   const j: any = await res.json();
   return (j?.[1] ?? []).map((title: string, i: number) => ({ title, url: j[3]?.[i] ?? "", snippet: j[2]?.[i] ?? "" })).filter((h: Hit) => h.url);
 }
 
-const PROVIDERS: Record<string, typeof ddg> = { duckduckgo: ddg, searxng: searx, brave, tavily };
+/** Wikipedia's full-text search ("Varanasi toys" finds the article on the craft; opensearch only matches title prefixes). */
+export async function wikipediaSearch(rt: Runtime, q: string, n: number, signal?: AbortSignal): Promise<Hit[]> {
+  const res = await guardedFetch(rt, `https://en.wikipedia.org/w/api.php?action=query&list=search&format=json&srlimit=${n}&srsearch=${encodeURIComponent(q)}`, {}, signal);
+  const j: any = await res.json();
+  return (j?.query?.search ?? []).map((r: any) => ({ title: r.title, url: `https://en.wikipedia.org/wiki/${encodeURIComponent(String(r.title).replace(/ /g, "_"))}`, snippet: decodeEntities(String(r.snippet ?? "").replace(/<[^>]+>/g, "")) }));
+}
+
+async function viaBrowser(rt: Runtime, q: string, n: number): Promise<Hit[]> {
+  const { browserSearch } = await import("./sandbrowser.js");
+  return browserSearch(rt, q, n);
+}
+
+const PROVIDERS: Record<string, typeof ddg> = { duckduckgo: ddg, searxng: searx, brave, tavily, browser: viaBrowser };
 
 /**
  * Search for unattended work (design research): the configured provider first; when it fails or finds nothing,
@@ -138,6 +150,10 @@ export const webSearchTool: Tool = {
 };
 
 export async function extractUrl(rt: Runtime, url: string, maxChars: number, signal?: AbortSignal): Promise<string> {
+  if ((rt.cfg.data.web as any).extract_with === "browser" && !/\.pdf(\?|#|$)/i.test(url)) {   // rendered in the sandboxed browser; plain HTTP if it fails
+    try { const { browserExtract } = await import("./sandbrowser.js"); return await browserExtract(rt, url, maxChars); }
+    catch (e: any) { if (signal?.aborted) throw e; }
+  }
   const res = await guardedFetch(rt, url, {}, signal);
   if (!res.ok) return `${url}\nHTTP ${res.status} ${res.statusText}`;
   const ct = res.headers.get("content-type") ?? "";

@@ -19,7 +19,7 @@
  * tickets point at), outline.json, research.md, sources/ (downloaded PDFs), prior-art/ (cloned repos) + prior-art.md, plan.json, report.md.
  */
 import { execFile, execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, extname, join, relative, resolve } from "node:path";
 import { searchWebResilient, extractUrl, guardedFetch } from "../tools/web.js";
 import { convertToMarkdown } from "../rag/convert.js";
@@ -28,6 +28,7 @@ import { htmlToText, htmlTitle } from "../util/html.js";
 import { repairJson } from "../util/jsonrepair.js";
 import { expandHome } from "../safety/paths.js";
 import { errMsg, shortId } from "../util/misc.js";
+import { badShell } from "./board.js";
 const cut = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s);
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48) || "design";
 const strs = (v, max = 40) => (Array.isArray(v) ? v : v ? [v] : []).map((x) => (typeof x === "string" ? x : x && typeof x === "object" ? Object.values(x).filter((y) => typeof y === "string").join(": ") : String(x ?? ""))).map((x) => x.trim()).filter(Boolean).slice(0, max);
@@ -116,14 +117,15 @@ function walk(dir, depth = 0) {
 }
 // ── 2. outline ────────────────────────────────────────────────────
 /** Split by headings into chunks of at most maxChars, keeping each chunk's heading path; text without headings is split by paragraphs. */
-export function chunkDesign(md, maxChars) {
+export function chunkDesign(md, maxChars, splitTop = false) {
     const lines = md.replace(/\r\n/g, "\n").split("\n");
     const blocks = [];
     const path = [];
     let cur = { heading: "", lines: [] };
     let fence = false;
+    let top = false;
     const flush = () => { const t = cur.lines.join("\n").trim(); if (t)
-        blocks.push({ heading: cur.heading, text: t }); };
+        blocks.push({ heading: cur.heading, text: t, top }); top = false; };
     for (const l of lines) {
         if (/^\s*```/.test(l))
             fence = !fence;
@@ -133,6 +135,7 @@ export function chunkDesign(md, maxChars) {
             const lvl = h[1].length;
             path.length = lvl - 1;
             path[lvl - 1] = h[2].trim();
+            top = lvl === 1;
             cur = { heading: path.filter(Boolean).join(" › "), lines: [l] };
         }
         else
@@ -161,6 +164,10 @@ export function chunkDesign(md, maxChars) {
             if (buf)
                 pieces.push(buf);
         }
+        // several files (or top-level documents) are never merged into one part: measured on a 3-file design (18 k chars in one
+        // part), the outline kept only the first file and planned 2 epics instead of the 7 systems the other files asked for
+        if (splitTop && b.top && (acc?.size ?? 0) > 300)
+            push(); // a bare title line stays with what follows
         for (const piece of pieces) {
             if (acc && acc.size + piece.length + 2 > maxChars)
                 push();
@@ -175,34 +182,93 @@ export function chunkDesign(md, maxChars) {
     return chunks;
 }
 const SYS = "You are a senior engineer turning a design document into a build plan. You read carefully, never invent requirements, and reply with ONE JSON object only (no prose, no code fences).";
-async function askJson(deps, user, maxTokens, signal) {
+async function askJson(deps, user, maxTokens, signal, salvage) {
     let last = "";
+    let budget = maxTokens;
     for (let attempt = 0; attempt < 2; attempt++) {
         if (signal?.aborted)
             throw new Error("design run stopped");
-        const r = await deps.chat({ messages: [{ role: "system", content: SYS }, { role: "user", content: attempt ? `${user}\n\nYour previous reply was not valid JSON. Reply with the JSON object only.` : user }], maxTokens, temperature: 0.2, json: true, stream: false, tier: "strong", signal });
+        const r = await deps.chat({ messages: [{ role: "system", content: SYS }, { role: "user", content: attempt ? `${user}\n\nYour previous reply was not valid JSON. Reply with the JSON object only.` : user }], maxTokens: budget, temperature: 0.2, json: true, stream: false, tier: "strong", thinkingBudget: Math.min(1024, Math.max(256, Math.round(maxTokens / 4))), signal });
         last = r.content ?? "";
+        // A reasoning model (Flint, Qwen3 thinking…) spends tokens on its reasoning before the JSON: when the cap ran out with
+        // reasoning and no answer, the retry gets room for both instead of the same cap again
+        if (!last.trim() && (r.reasoning ?? "").trim() && attempt === 0) {
+            budget = maxTokens + Math.max(4000, maxTokens);
+            continue;
+        }
         try {
             const j = repairJson(last);
             if (j && typeof j === "object")
                 return j;
         }
         catch { /* retry */ }
+        const got = salvage?.(last);
+        if (got)
+            return got;
     }
     throw new Error(`the model did not return JSON (reply started: ${cut(last.replace(/\s+/g, " "), 160)})`);
 }
 export async function outlineChunk(deps, title, c, total, signal) {
-    const j = await askJson(deps, [
+    const ask = (again = "") => askJson(deps, [
         `Design document: "${title}". This is part ${c.index + 1} of ${total}${c.heading ? `, section "${c.heading}"` : ""}.`,
-        "Extract what a build team needs from THIS part only. Use the document's own words and names. Empty lists are fine.",
+        "Extract what a build team needs from THIS part only. Use the document's own words and names. List every requirement and component the part names; a list stays empty only when the part truly names none.",
         'JSON shape: {"summary": "2-3 sentences", "goals": ["outcome the user wants"], "components": [{"name": "exact name", "purpose": "one line"}], "requirements": ["concrete must/should statement"], "constraints": ["limit: hardware, budget, law, platform, performance"], "technologies": ["named language, library, protocol, product, standard or API"], "unknowns": ["thing the document leaves open or a builder would need to look up"]}',
-        "", "PART:", c.text,
-    ].join("\n"), 1800, signal);
+        "", "PART:", c.text, again,
+    ].join("\n"), 2600, signal);
+    let j = await ask();
+    const listed = (x) => ["goals", "components", "requirements", "constraints", "technologies"].some((k) => Array.isArray(x?.[k]) && x[k].length);
+    // measured (Flint 40B, owner requirements part): a good summary naming six features, and every list empty; the epics then
+    // left the whole part out. A part with real text and nothing listed is asked once more.
+    if (!listed(j) && c.text.length > 400) {
+        const j2 = await ask(`\nYOUR PREVIOUS REPLY LEFT EVERY LIST EMPTY, BUT THIS PART NAMES THINGS TO BUILD${j?.summary ? ` (your summary: "${cut(String(j.summary), 300)}")` : ""}. Put each of them in components and requirements.`).catch(() => ({}));
+        if (listed(j2))
+            j = { ...j2, summary: j2.summary || j.summary };
+    }
+    // still nothing listed (measured: Flint left the owner's requirement list empty twice): the part's own bullet points become its
+    // requirements, word for word, so the epics and the final coverage check still see them
+    if (!listed(j)) {
+        const bullets = partBullets(c.text);
+        if (bullets.length)
+            j = { ...j, requirements: bullets.slice(0, 30), components: bullets.slice(0, 15).map((x) => ({ name: cut(x, 80), purpose: "" })) };
+    }
     return {
         index: c.index, heading: c.heading, summary: cut(String(j.summary ?? ""), 600),
         goals: strs(j.goals, 12), requirements: strs(j.requirements, 30), constraints: strs(j.constraints, 15), technologies: strs(j.technologies, 20), unknowns: strs(j.unknowns, 12),
         components: (Array.isArray(j.components) ? j.components : []).slice(0, 15).map((x) => ({ name: String(x?.name ?? x ?? "").trim(), purpose: String(x?.purpose ?? "").trim() })).filter((x) => x.name),
     };
+}
+/** The bullet points of a design part (questions left out): the document's own requirement lines. */
+export function partBullets(text) {
+    const out = [];
+    for (const l of text.split("\n")) {
+        const b = /^\s*(?:[-*+]|\d+[.)])\s+(.+)$/.exec(l)?.[1]?.trim();
+        if (b) {
+            out.push(b);
+            continue;
+        }
+        const row = tableRow(l);
+        if (row)
+            out.push(row);
+    }
+    return out.filter((x) => x.length > 12 && !/\?$/.test(x));
+}
+/** A table row as one requirement line ("Waiter (captain): Waiter app (phone) — Table map, take orders …"). Measured (DineFlow
+ * plan, Flint 40B): the eight stakeholder apps were table rows, never became requirements, and four apps got no card. Header and
+ * separator rows are skipped: a data row has a cell of 6+ words. */
+function tableRow(line) {
+    if ((line.match(/\|/g) ?? []).length < 2 || /-->|==>|-\.->/.test(line))
+        return ""; // a Mermaid edge label is not a row
+    const cells = line.split("|").map((c) => c.trim()).filter(Boolean);
+    if (cells.length < 2 || cells.every((c) => /^:?-{2,}:?$/.test(c)))
+        return "";
+    if (!cells.some((c) => c.split(/\s+/).length >= 6))
+        return "";
+    return `${cells[0]}: ${cells.slice(1).join(" — ")}`;
+}
+/** Notes plus every bullet point of their part, so the epics, prior-art judging and the final coverage check see each line the
+ * document lists even when the model's notes kept only some (measured: 4 of the owner's 15 requirement lines). */
+export function withBullets(notes, chunks) {
+    return notes.map((n) => ({ ...n, requirements: uniq([...n.requirements, ...partBullets(chunks[n.index]?.text ?? "")]).slice(0, 60) }));
 }
 function digest(notes, budget) {
     const lines = [];
@@ -220,13 +286,36 @@ function digest(notes, budget) {
 }
 export async function makeOverview(deps, title, notes, budget, signal) {
     const tech = uniq(notes.flatMap((n) => n.technologies)).slice(0, 40);
-    const j = await askJson(deps, [
-        `Design document: "${title}". Below is a digest of every part ([n] = part number).`,
-        "Plan the BUILD. Group the work into 2-10 epics in a sensible build order (foundations first). Each epic lists the part numbers it draws on.",
-        "Only plan what the document asks to be built; background, market or history parts belong to no epic.",
-        'JSON shape: {"title": "short project name", "summary": "one paragraph: what is being built and for whom", "stack": ["languages, frameworks, tools the build uses"], "test_strategy": "how work is checked in this project: test runner, commands, simulators", "epics": [{"id": "E1", "title": "…", "goal": "outcome in one sentence", "sections": [0, 3]}]}',
-        "", `TECHNOLOGIES NAMED: ${tech.join(", ") || "(none)"}`, "", "DIGEST:", digest(notes, budget),
-    ].join("\n"), 2000, signal);
+    let j = {};
+    for (let attempt = 0; attempt < 2; attempt++) {
+        j = await askJson(deps, [
+            `Design document: "${title}". Below is a digest of every part ([n] = part number).`,
+            "Plan the BUILD. Group the work into 2-10 epics in a sensible build order (foundations first). Each epic lists the part numbers it draws on.",
+            "Only plan what the document asks to be built; background, market or history parts belong to no epic." + (attempt ? " Pages, articles or content the document asks to be written ARE part of the build: a content website's pages are epics." : ""),
+            'JSON shape: {"title": "short project name", "summary": "one paragraph: what is being built and for whom", "stack": ["languages, frameworks, tools the build uses"], "test_strategy": "how work is checked in this project: test runner, commands, simulators", "epics": [{"id": "E1", "title": "…", "goal": "outcome in one sentence", "sections": [0, 3]}]}',
+            "", `TECHNOLOGIES NAMED: ${tech.join(", ") || "(none)"}`, "", "DIGEST:", digest(notes, budget),
+        ].join("\n"), 2000, signal);
+        if (Array.isArray(j.epics) && j.epics.length)
+            break; // none: once more (a sampled model can return none on one try and 7 on the next, measured)
+    }
+    // every part that names things to build must be in some epic (measured: the owner's requirements part, with a chatbot, website,
+    // CRM dashboards and live bidding, was left out and 3 epics came back); one more try names the parts no epic draws on
+    const uncovered = (x) => {
+        const used = new Set((Array.isArray(x?.epics) ? x.epics : []).flatMap((e) => (Array.isArray(e?.sections) ? e.sections : []).map(Number)));
+        return notes.filter((n) => !used.has(n.index) && (n.components.length + n.requirements.length) >= 2);
+    };
+    const miss = uncovered(j);
+    if (Array.isArray(j.epics) && j.epics.length && miss.length) {
+        const j2 = await askJson(deps, [
+            `Design document: "${title}". Below is a digest of every part ([n] = part number).`,
+            "Your previous epics left out these parts, which name things to build:", ...miss.map((n) => `- [${n.index}] ${n.heading}: ${[...n.components.map((c) => c.name), ...n.requirements].slice(0, 10).join("; ")}`),
+            "Plan the BUILD again so that every part that names something to build is in at least one epic. 2-12 epics in build order (foundations first); split big areas into their own epics.",
+            'JSON shape: {"title": "short project name", "summary": "one paragraph: what is being built and for whom", "stack": ["languages, frameworks, tools the build uses"], "test_strategy": "how work is checked in this project: test runner, commands, simulators", "epics": [{"id": "E1", "title": "…", "goal": "outcome in one sentence", "sections": [0, 3]}]}',
+            "", `TECHNOLOGIES NAMED: ${tech.join(", ") || "(none)"}`, "", "PREVIOUS EPICS:", JSON.stringify(j.epics).slice(0, 3000), "", "DIGEST:", digest(notes, budget),
+        ].join("\n"), 2400, signal).catch(() => ({}));
+        if (Array.isArray(j2?.epics) && j2.epics.length && uncovered(j2).length < miss.length)
+            j = j2;
+    }
     const epics = (Array.isArray(j.epics) ? j.epics : []).slice(0, 12).map((e, i) => ({
         id: String(e?.id ?? `E${i + 1}`).trim() || `E${i + 1}`, title: cut(String(e?.title ?? `Epic ${i + 1}`).trim(), 90), goal: cut(String(e?.goal ?? "").trim(), 300),
         sections: (Array.isArray(e?.sections) ? e.sections : []).map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n < notes.length),
@@ -243,6 +332,34 @@ export async function makeOverview(deps, title, notes, budget, signal) {
     return { title: cut(String(j.title ?? title).trim() || title, 80), summary: cut(String(j.summary ?? ""), 1200), stack: strs(j.stack, 20), test_strategy: cut(String(j.test_strategy ?? ""), 600), epics };
 }
 // ── 3. research ───────────────────────────────────────────────────
+/** The questions a design lists itself (list items under a heading such as "Open questions" or "Research questions"):
+ * researched first, word for word, before any the model plans. The search query is the question without its question words. */
+export function specQuestions(markdown, max = 20) {
+    const out = [];
+    const lines = markdown.split(/\r?\n/);
+    let level = 0;
+    for (const line of lines) {
+        const h = /^(#{1,6})\s+(.*)$/.exec(line);
+        if (h) {
+            if (level && h[1].length <= level)
+                level = 0;
+            if (/\b(open|research)\s+questions?\b|\bquestions?\s+to\s+(research|answer)\b/i.test(h[2]))
+                level = h[1].length;
+            continue;
+        }
+        if (!level)
+            continue;
+        const m = /^\s*(?:\d+[.)]|[-*+])\s+(.+)$/.exec(line);
+        if (!m)
+            continue;
+        const q = m[1].trim();
+        const query = q.replace(/[?()]/g, " ").replace(/\b(what|which|how|when|where|why|who|is|are|does|do|did|the|a|an|and|of|in|for|to|has|have|there|since|with)\b/gi, " ").replace(/\s+/g, " ").trim();
+        out.push({ q: cut(q, 240), why: "listed in the design's open questions", query: cut(query || q, 120) });
+        if (out.length >= max)
+            break;
+    }
+    return out;
+}
 export async function planQuestions(deps, ov, notes, max, signal) {
     if (max <= 0)
         return [];
@@ -536,16 +653,19 @@ function findingsText(fs, budget) {
         s = s.slice(0, budget) + "\n…";
     return s || "(no research findings)";
 }
-export async function planEpic(deps, ov, epic, chunks, notes, fs, prior, budget, perEpic, signal, art = "") {
+export async function planEpic(deps, ov, epic, chunks, notes, fs, prior, budget, perEpic, signal, art = "", own = "") {
     const secIdx = epic.sections.length ? epic.sections : notes.map((n) => n.index);
     // the epic's own parts in full while they fit, then the notes of the rest
     let spec = "";
     const specBudget = Math.floor(budget * 0.55);
-    for (const i of secIdx) {
+    // the epic's own parts first, then the other parts while they fit (owner facts such as the brand or catalog live in other
+    // parts and every epic needs them), then the notes of whatever is left
+    const order = [...secIdx, ...chunks.map((c) => c.index).filter((i) => !secIdx.includes(i))];
+    for (const i of order) {
         const c = chunks[i];
         if (!c)
             continue;
-        const add = `\n\n### [${i}] ${c.heading}\n${c.text}`;
+        const add = `\n\n### [${i}] ${c.heading}${secIdx.includes(i) ? "" : " (context only: facts to use; other epics build what this part asks for)"}\n${c.text}`;
         if (spec.length + add.length > specBudget) {
             const n = notes[i];
             spec += `\n\n### [${i}] ${c.heading} (notes only)\n${n?.summary ?? ""}\nrequirements: ${n?.requirements.join("; ") ?? ""}`;
@@ -555,29 +675,49 @@ export async function planEpic(deps, ov, epic, chunks, notes, fs, prior, budget,
     }
     spec = spec.slice(0, specBudget);
     const earlier = prior.map((s) => `${s.id} ${s.title}`).join("\n").slice(0, 3000);
-    const j = await askJson(deps, [
+    const ask = (n, retry = "") => askJson(deps, [
         `Project: ${ov.title}. ${ov.summary}`, `Stack: ${ov.stack.join(", ") || "see spec"}. How work is checked: ${ov.test_strategy || "see spec"}.`,
         `EPIC ${epic.id}: ${epic.title}. Goal: ${epic.goal}`,
-        `Write the user stories for THIS epic: ${Math.max(2, perEpic - 4)}-${perEpic} small stories, each finishable in one day by one developer, in build order.`,
+        `Write the user stories for THIS epic: ${n} small stories, each finishable in one day by one developer, in build order.`,
         "Rules:",
+        '- user_story is one sentence naming the person who benefits: "As a <role in the business>, I want <capability>, so that <outcome>".',
+        "- inputs lists the real-world information or decisions the business owner must supply before the story can be built (names, numbers, licences, accounts, choices). Never invent these values; the builder asks for them. Empty list if none.",
         "- Follow the spec exactly: its names, file paths, versions and choices. Do not add features it does not ask for.",
+        "- Where the spec says one part wins over another (for example owner requirements that replace a plan's recommendation), follow the part that wins, even when it is marked context only.",
         "- Use the research findings for versions, commands and APIs; put the URLs you relied on in references.",
         "- Where PRIOR ART below already does part of this epic, build on it: a step says what to take from which repo (respect its license), and the repo URL goes in references. Do not plan work the chosen repo already does.",
+        "- REUSE FIRST: where OWN EARLIER PROJECTS below already has tested code for part of a story, the story builds on it: its first step copies that file into this project (or imports it) and adapts names, roles, prices and data paths; put the source path in references. Never plan a rewrite of something an earlier project already built and tested.",
         "- steps are concrete actions (create file X, run command Y). acceptance items are checkable facts. test_cases are specific inputs and expected results.",
         "- check_cmd is ONE shell command run from the project folder that exits 0 only when the story is done (a test file, a build, a script). Empty string if no command can check it.",
         `- depends_on uses story ids from this epic or the earlier stories listed below. Story ids look like ${epic.id}-S1, ${epic.id}-S2 …`,
-        'JSON shape: {"stories": [{"id": "E1-S1", "title": "imperative, under 80 chars", "what": "what is built", "why": "why it matters for the goal", "depends_on": [], "files": ["path/to/file"], "steps": ["…"], "acceptance": ["…"], "test_cases": ["…"], "check_cmd": "…", "references": ["https://…"], "undo": "how to roll it back", "size": "S|M|L"}]}',
+        'JSON shape: {"stories": [{"id": "E1-S1", "title": "imperative, under 80 chars", "user_story": "As a …, I want …, so that …", "inputs": ["what the owner must supply"], "what": "what is built", "why": "why it matters for the goal", "depends_on": [], "files": ["path/to/file"], "steps": ["…"], "acceptance": ["…"], "test_cases": ["…"], "check_cmd": "…", "references": ["https://…"], "undo": "how to roll it back", "size": "S|M|L"}]}',
         "", "EARLIER STORIES (already planned):", earlier || "(none)",
         "", "RESEARCH FINDINGS:", findingsText(fs, Math.floor(budget * 0.2)),
+        "", "OWN EARLIER PROJECTS (tested code by this owner; copy and adapt):", own || "(none)",
         "", "PRIOR ART (downloaded repos):", art || "(none)",
-        "", "SPEC FOR THIS EPIC:", spec,
-    ].join("\n"), 6000, signal);
-    return (Array.isArray(j.stories) ? j.stories : []).slice(0, perEpic + 4).map((s, i) => toStory(s, epic.id, `${epic.id}-S${i + 1}`)).filter((s) => s.title);
+        "", "SPEC FOR THIS EPIC:", spec, retry,
+    ].join("\n"), STORY_TOKENS, signal);
+    const read = (j) => (Array.isArray(j?.stories) ? j.stories : []).slice(0, perEpic + 4).map((s, i) => toStory(s, epic.id, `${epic.id}-S${i + 1}`)).filter((s) => s.title);
+    const j = await ask(`${Math.max(2, perEpic - 4)}-${perEpic}`);
+    const first = read(j);
+    if (first.length)
+        return first;
+    // measured (cookie plan, Flint 40B): an epic came back as valid JSON with no usable story, silently; ask once more, smaller
+    // and with the reason, and fail loudly if it is still empty so the run stops and says which epic
+    const why = Array.isArray(j?.stories) ? `${j.stories.length} stories without titles` : `no "stories" list (keys: ${Object.keys(j ?? {}).join(", ") || "none"})`;
+    const again = read(await ask(`${Math.max(2, Math.min(4, perEpic))}`, `\nYOUR PREVIOUS REPLY HAD ${why.toUpperCase()}. Reply with {"stories": [...]} and give every story a title.`));
+    if (again.length)
+        return again;
+    throw new Error(`the model wrote no usable stories twice (${why})`);
 }
-const STORY_SHAPE = '{"id": "E1-S1", "title": "imperative, under 80 chars", "what": "what is built", "why": "why it matters for the goal", "depends_on": [], "files": ["path/to/file"], "steps": ["…"], "acceptance": ["…"], "test_cases": ["…"], "check_cmd": "…", "references": ["https://…"], "undo": "how to roll it back", "size": "S|M|L"}';
+/** reply room for story lists: measured with Flint 40B, 5-8 stories with user story, inputs, steps and tests need 7-11 k tokens;
+ * at 6 k the reply was cut and an epic kept 1 story */
+const STORY_TOKENS = 11_000;
+const STORY_SHAPE = '{"id": "E1-S1", "title": "imperative, under 80 chars", "user_story": "As a …, I want …, so that …", "inputs": ["what the owner must supply"], "what": "what is built", "why": "why it matters for the goal", "depends_on": [], "files": ["path/to/file"], "steps": ["…"], "acceptance": ["…"], "test_cases": ["…"], "check_cmd": "…", "references": ["https://…"], "undo": "how to roll it back", "size": "S|M|L"}';
 function toStory(s, epicId, fallbackId) {
     return ({
         id: String(s?.id ?? fallbackId).trim() || fallbackId, epic: epicId, title: cut(String(s?.title ?? "").trim(), 90),
+        user_story: cut(String(s?.user_story ?? "").trim(), 400), inputs: strs(s?.inputs, 12).map((x) => cut(x, 240)),
         what: cut(String(s?.what ?? "").trim(), 800), why: cut(String(s?.why ?? "").trim(), 500), depends_on: strs(s?.depends_on, 10),
         files: strs(s?.files, 15).filter((f) => !/\s/.test(f) && f.length < 200), steps: strs(s?.steps, 20).map((x) => cut(x, 400)), acceptance: strs(s?.acceptance, 15).map((x) => cut(x, 300)),
         test_cases: strs(s?.test_cases, 20).map((x) => cut(x, 300)), check_cmd: cleanCmd(String(s?.check_cmd ?? "")), references: strs(s?.references, 8).filter((u) => /^https?:\/\//.test(u)),
@@ -628,6 +768,9 @@ export function checkStory(s, which = () => true) {
     if (s.check_cmd) {
         if (RISKY_CMD.test(s.check_cmd))
             p.push(`check command is destructive or leaves the machine: "${s.check_cmd}"`);
+        const syntax = badShell(s.check_cmd);
+        if (syntax)
+            p.push(`check command is not valid shell (${syntax}); balance the quotes or simplify it: "${cut(s.check_cmd, 160)}"`);
         const tool = s.check_cmd.trim().split(/\s+/)[0].replace(/^\.\//, "");
         if (tool && !/[/=]/.test(tool) && !["cd", "test", "[", "true", "env", "sh", "bash"].includes(tool) && !which(tool))
             p.push(`check command needs "${tool}", which is not installed here; install it in an earlier story or use a different check`);
@@ -666,47 +809,193 @@ export async function fixStories(deps, ov, epic, bad, fs, budget, signal) {
     const j = await askJson(deps, [`Project: ${ov.title}. Epic ${epic.id}: ${epic.title} — ${epic.goal}`,
         "Rewrite each story below so that every listed problem is solved. Keep its id, its intent and the spec's names. Split nothing; if a story is too big, make it smaller and say in steps what moves to a later story.",
         `JSON shape: {"stories": [${STORY_SHAPE}]}`, "", "RESEARCH FINDINGS:", findingsText(fs, Math.floor(budget * 0.2)), "",
-        "STORIES AND THEIR PROBLEMS:", JSON.stringify(bad.map((b) => ({ story: { ...b.story, flags: undefined }, problems: b.problems }))).slice(0, Math.floor(budget * 0.6))].join("\n"), 6000, signal);
+        "STORIES AND THEIR PROBLEMS:", JSON.stringify(bad.map((b) => ({ story: { ...b.story, flags: undefined }, problems: b.problems }))).slice(0, Math.floor(budget * 0.6))].join("\n"), STORY_TOKENS, signal);
     const ids = new Set(bad.map((b) => b.story.id));
     return (Array.isArray(j.stories) ? j.stories : []).map((x) => toStory(x, epic.id, "")).filter((x) => ids.has(x.id) && x.title);
 }
 /** New stories for requirements nobody covers; each is placed in the epic it belongs to. */
+/** Gap stories in batches of 6: measured (DineFlow, Flint 40B) 25 gaps in one 5 k-token reply gave 15 stories, four of them
+ * "fix story ordering" notes and several repeats of existing stories, while stock purchases and Telegram/WhatsApp updates got none. */
+const GAP_BATCH = 6;
 export async function fillGaps(deps, ov, gaps, stories, fs, budget, signal) {
+    const out = [];
+    for (let i = 0; i < gaps.length; i += GAP_BATCH) {
+        if (signal?.aborted)
+            break;
+        const part = await fillGapBatch(deps, ov, gaps.slice(i, i + GAP_BATCH), [...stories, ...out], fs, budget, signal).catch((e) => { if (signal?.aborted)
+            throw e; return []; });
+        for (const s of part) {
+            if (metaStory(s.title))
+                continue;
+            if ([...stories, ...out].some((x) => sameStory(x.title, s.title)))
+                continue;
+            const n = out.filter((x) => x.epic === s.epic).length + stories.filter((x) => x.epic === s.epic && /-G\d+$/.test(x.id)).length + 1;
+            s.id = `${s.epic}-G${n}`;
+            out.push(s);
+        }
+    }
+    return out;
+}
+/** A "story" about the plan itself (reorder, resequence stories), not something to build. */
+export function metaStory(title) {
+    return /\b(stor(y|ies)|ticket)\b.*\b(order|ordering|sequence|dependenc)/i.test(title) || /^(fix|correct|clarify)\b.*\b(ordering|sequence)\b/i.test(title);
+}
+const stem = (t) => new Set([...words(t)].map((w) => w.replace(/ies$/, "y").replace(/([^s])s$/, "$1")).filter((w) => !["add", "build", "create", "implement", "configure"].includes(w)));
+/** Two titles that name the same work (word overlap of 60 % or more, plural and verb words ignored). */
+export function sameStory(a, b) {
+    const x = stem(a), y = stem(b);
+    if (!x.size || !y.size)
+        return false;
+    let k = 0;
+    for (const w of x)
+        if (y.has(w))
+            k++;
+    return k / (x.size + y.size - k) >= 0.6;
+}
+async function fillGapBatch(deps, ov, gaps, stories, fs, budget, signal) {
     if (!gaps.length)
         return [];
-    const j = await askJson(deps, [`Project: ${ov.title}. ${ov.summary}`, `Epics: ${ov.epics.map((e) => `${e.id} ${e.title}`).join("; ")}`,
-        "The plan review found requirements that no story covers. Write the missing stories (one day each). Put each in the right epic (\"epic\": \"E2\") and give it an id like E2-G1. depends_on may name existing story ids.",
+    const j = await askJson(deps, [`Project: ${ov.title}. ${ov.summary}`,
+        // measured (DineFlow): without the stack the gap stories used Jest workspaces and controllers while the plan says node --test
+        `Stack: ${ov.stack.join(", ") || "see the existing stories"}. How work is checked: ${ov.test_strategy || "as in the existing stories"}. Use this stack and write check_cmd the way the existing stories do.`,
+        "EPICS:", ...ov.epics.map((e) => `- ${e.id} ${e.title}: ${cut(e.goal, 240)}`),
+        "The plan review found requirements that no story covers. Write the missing stories (one day each). Put each in the epic whose goal it serves (\"epic\": \"E4\") and give it an id like E4-G1; the gaps belong to different epics, so do not put them all in one. depends_on may name existing story ids. Write only things to build (a screen, an app, a service, a report), never a note about the plan or its order; skip a gap that an existing story already builds.",
         `JSON shape: {"stories": [${STORY_SHAPE.replace('"id": "E1-S1",', '"id": "E2-G1", "epic": "E2",')}]}`, "", "UNCOVERED:", ...gaps.map((g) => `- ${g}`), "",
-        "EXISTING STORIES:", stories.map((s) => `${s.id} ${s.title}`).join("\n").slice(0, 6000), "", "RESEARCH FINDINGS:", findingsText(fs, Math.floor(budget * 0.2))].join("\n"), 5000, signal);
+        "EXISTING STORIES:", stories.map((s) => `${s.id} ${s.title}${s.check_cmd ? ` (check: ${s.check_cmd})` : ""}`).join("\n").slice(0, 8000), "", "RESEARCH FINDINGS:", findingsText(fs, Math.floor(budget * 0.2))].join("\n"), STORY_TOKENS, signal);
     const epics = new Set(ov.epics.map((e) => e.id));
-    return (Array.isArray(j.stories) ? j.stories : []).slice(0, Math.max(3, gaps.length * 2)).map((x, i) => {
-        const ep = epics.has(String(x?.epic)) ? String(x.epic) : ov.epics[ov.epics.length - 1].id;
-        return toStory(x, ep, `${ep}-G${i + 1}`);
+    const n = new Map();
+    return (Array.isArray(j.stories) ? j.stories : []).slice(0, Math.max(3, gaps.length * 2)).map((x) => {
+        const ep = gapEpic(`${x?.title ?? ""} ${x?.what ?? ""}`, epics.has(String(x?.epic)) ? String(x.epic) : undefined, ov, stories);
+        n.set(ep, (n.get(ep) ?? 0) + 1);
+        return toStory(x, ep, `${ep}-G${n.get(ep)}`);
     }).filter((x) => x.title);
+}
+const STOP = new Set("the a an and or of to for in on with by from is are be as at it its this that each every all any per into must should can will".split(" "));
+const words = (t) => new Set(t.toLowerCase().match(/[a-z0-9]{3,}/g)?.filter((w) => !STOP.has(w)) ?? []);
+/** The epic a gap story belongs to. Measured with Flint 40B: the model put all 21 gap stories in E2, among them vendor bidding,
+ * payments and fleet tracking. The model's choice stands unless another epic (its title, goal and stories) shares clearly more
+ * words with the story; a story with no valid epic goes to the epic it shares most words with. */
+export function gapEpic(text, chosen, ov, stories) {
+    const w = words(text);
+    const score = (e) => {
+        const ew = words([e.title, e.goal, ...stories.filter((s) => s.epic === e.id).map((s) => s.title)].join(" "));
+        let k = 0;
+        for (const x of w)
+            if (ew.has(x))
+                k++;
+        return k;
+    };
+    const ranked = ov.epics.map((e) => ({ id: e.id, k: score(e) })).sort((a, b) => b.k - a.k);
+    if (!chosen)
+        return ranked[0]?.k ? ranked[0].id : ov.epics[ov.epics.length - 1].id;
+    const mine = ranked.find((r) => r.id === chosen)?.k ?? 0;
+    return ranked[0].id !== chosen && ranked[0].k >= 2 && ranked[0].k >= mine * 2 + 1 ? ranked[0].id : chosen;
 }
 /** Keep the stories grouped by epic in epic order (gap stories land at the end of their epic), then re-check dependencies. */
 export function orderByEpic(stories, ov) {
     const rank = new Map(ov.epics.map((e, i) => [e.id, i]));
     return normalizePlan(stories.map((s, i) => ({ s, i })).sort((a, b) => (rank.get(a.s.epic) ?? 99) - (rank.get(b.s.epic) ?? 99) || a.i - b.i).map((x) => x.s));
 }
+/** A reply cut off inside a list of strings ({"gaps": ["a", "b", "c…): keep the complete strings (measured: the coverage review was
+ * dropped whole because its long list was cut at the token cap, and the report then said "none"). */
+export function salvageList(key) {
+    return (raw) => {
+        const at = raw.indexOf(`"${key}"`);
+        if (at < 0)
+            return undefined;
+        const items = [...raw.slice(at + key.length + 2).matchAll(/"((?:[^"\\]|\\.)*)"\s*[,\]]/g)].map((m) => { try {
+            return JSON.parse(`"${m[1]}"`);
+        }
+        catch {
+            return m[1];
+        } });
+        return items.length ? { [key]: items } : undefined;
+    };
+}
+/** The coverage review. Uncovered requirements (gaps) become new stories; duplicates, contradictions and ordering mistakes
+ * (problems) only go to the report: measured (DineFlow, Flint 40B) mixing them made "Fix payment story ordering" cards. */
 export async function reviewPlan(deps, ov, notes, stories, budget, signal) {
-    const reqs = uniq(notes.flatMap((n) => n.requirements)).join("\n").slice(0, Math.floor(budget * 0.5));
-    const plan = stories.map((s) => `${s.id} ${s.title}`).join("\n").slice(0, Math.floor(budget * 0.4));
+    // each requirement must be matched to the story that builds it: measured (DineFlow, Flint 40B) a plain "list what no story
+    // covers" came back as the first 30 requirements word for word, built or not, and every one became a repeat story
+    const reqs = [];
+    let room = Math.floor(budget * 0.45);
+    for (const r of uniq(notes.flatMap((n) => n.requirements))) {
+        if (r.length + 8 > room)
+            break;
+        room -= r.length + 8;
+        reqs.push(r);
+    }
+    if (!reqs.length)
+        return { gaps: [], problems: [] };
+    const plan = stories.map((s) => `${s.id} ${s.title}: ${cut(s.what, 140)}`).join("\n").slice(0, Math.floor(budget * 0.4));
+    const ids = new Set(stories.map((s) => s.id));
     const j = await askJson(deps, [`Project: ${ov.title}. Check the story list against the requirements of the design.`,
-        "List requirements that NO story covers, stories that contradict the design, and ordering mistakes. Be specific and short; an empty list is fine.",
-        'JSON shape: {"gaps": ["…"]}', "", "REQUIREMENTS:", reqs || "(none listed)", "", "STORIES:", plan].join("\n"), 1500, signal);
-    return strs(j.gaps, 25).map((x) => cut(x, 300));
+        'covered: for EVERY numbered requirement, the id of the one story that builds it, or "none" when no story does (an app or screen the design names needs a story that builds that app or screen).',
+        "problems: stories that contradict the design, stories that repeat another story (name both ids), and ordering mistakes. Short; an empty list is fine.",
+        'JSON shape: {"covered": {"R1": "E2-S3", "R2": "none"}, "problems": ["…"]}', "",
+        "REQUIREMENTS:", ...reqs.map((r, i) => `R${i + 1} ${r}`), "", "STORIES:", plan].join("\n"), 3000, signal, salvageCovered);
+    const map = j?.covered && typeof j.covered === "object" ? j.covered : {};
+    if (!Object.keys(map).length)
+        throw new Error("the review named no story for any requirement");
+    const named = (i) => String(map[`R${i + 1}`] ?? "none").split(/[,\s]+/).filter((x) => ids.has(x));
+    // measured (DineFlow, Flint 40B): asked to name a story, the model named one for all but 2 of 72 requirements, among them
+    // "Waiter app" -> the cashier's table story and "Telegram/WhatsApp updates" -> the app shell. Two checks the model cannot
+    // talk past: an app or screen the design names needs a story whose title names it, and a named story must share some of the
+    // requirement's distinctive words.
+    const byId = new Map(stories.map((s) => [s.id, s]));
+    const df = new Map();
+    for (const r of reqs)
+        for (const w of stem(r))
+            df.set(w, (df.get(w) ?? 0) + 1);
+    const rare = (r) => [...stem(r.replace(/https?:\/\/\S+|`[^`]*`/g, " "))].filter((w) => (df.get(w) ?? 0) <= Math.max(2, reqs.length * 0.15));
+    const gaps = reqs.filter((r, i) => {
+        const got = named(i);
+        if (!got.length)
+            return true;
+        if (missingScreen(r, stories))
+            return true;
+        if (RULE.test(r))
+            return false;
+        const rw = rare(r);
+        if (rw.length < 5)
+            return false; // a short line is left to the model
+        const sw = new Set(got.flatMap((id) => { const s = byId.get(id); return [...stem(`${s.title} ${s.what} ${s.acceptance.join(" ")}`)]; }));
+        return rw.filter((w) => sw.has(w)).length / rw.length < 0.22;
+    });
+    return { gaps: gaps.map((x) => cut(x, 300)), problems: strs(j?.problems, 15).map((x) => cut(x, 300)) };
+}
+/** Build rules and owner inputs, not things to build: the word check is not applied to them. */
+const RULE = /^(no |do not|never|every card|reuse first|test mode|real |tests with)/i;
+const UI = /\b(apps?|board|dashboard|display|screen|page|kiosk)\b/i;
+const UI_WORDS = new Set(["app", "board", "dashboard", "display", "screen", "page", "kiosk", "web", "desktop", "phone", "tablet", "client", "manager"]);
+/** A design line "Who: Some app (device) — what they do" (a table row) names an app; true when no story title names that app
+ * (one of its words plus app/board/screen …). */
+export function missingScreen(req, stories) {
+    const m = /^([^:]{2,60}):\s*([^—]{2,80}?)\s+—\s/.exec(req);
+    if (!m || !UI.test(m[2]))
+        return false;
+    const names = [...stem(`${m[1]} ${m[2].replace(/\(.*?\)/g, " ")}`)].filter((w) => !UI_WORDS.has(w));
+    if (!names.length)
+        return false;
+    return !stories.some((s) => UI.test(s.title) && names.some((w) => stem(s.title).has(w)));
+}
+/** A review reply cut off inside "covered": keep the complete "R7": "E2-S3" pairs. */
+export function salvageCovered(raw) {
+    const pairs = [...raw.matchAll(/"(R\d+)"\s*:\s*"([^"]*)"/g)];
+    return pairs.length ? { covered: Object.fromEntries(pairs.map((m) => [m[1], m[2]])) } : undefined;
 }
 // ── 5. board ──────────────────────────────────────────────────────
 export function storyBody(s, ov, epic, specRel, fs) {
     const refs = uniq([...s.references]);
     const L = [
+        ...(s.user_story ? ["USER STORY", s.user_story, ""] : []),
         "CONTEXT CAPSULE (read this first)",
         `- What: ${s.what || s.title}`,
         `- Why: ${s.why || epic.goal}`,
         `- Where it sits: epic ${epic.id} "${epic.title}" of ${ov.title}`,
         `- Spec: ${specRel} (the design this board was made from; research notes are next to it in research.md)`,
         ...(s.files.length ? [`- Files: ${s.files.join(", ")}`] : []),
+        ...(s.inputs?.length ? ["", "INPUTS NEEDED FROM THE OWNER (never make these up; if this card and the spec do not give one, ask on this ticket and use a TODO_OWNER placeholder meanwhile)", ...s.inputs.map((x) => `- ${x}`)] : []),
         "", "STEPS", ...s.steps.map((x, i) => `${i + 1}. ${x}`),
         "", "HOW TO CHECK IT WORKS", s.check_cmd ? `- Command: ${s.check_cmd}  (must exit 0)` : "- No single command: show each acceptance item working and note the evidence in a comment.",
         ...(s.test_cases.length ? ["", "TEST CASES", ...s.test_cases.map((x) => `- ${x}`)] : []),
@@ -789,8 +1078,48 @@ export function defaultDeps(rt) {
         which: has,
     };
 }
-export async function designToBoard(rt, o, deps = defaultDeps(rt)) {
+/** The newest run folder of this design that did not finish (no report.md) and was made from the same text: it is resumed.
+ * finishedToo also accepts finished runs (--replan); markdown undefined accepts any text (--replan after the design changed). */
+export function unfinishedRun(root, name, markdown, finishedToo = false) {
+    let best;
+    try {
+        for (const d of readdirSync(root)) {
+            if (!d.startsWith(`${name}-`))
+                continue;
+            const dir = join(root, d);
+            try {
+                if ((!finishedToo && existsSync(join(dir, "report.md"))) || (markdown !== undefined ? readFileSync(join(dir, "source.md"), "utf8") !== markdown : !existsSync(join(dir, "source.md"))))
+                    continue;
+                const at = statSync(dir).mtimeMs;
+                if (!best || at > best.at)
+                    best = { dir, at };
+            }
+            catch { /* not a run folder */ }
+        }
+    }
+    catch { /* no runs yet */ }
+    return best?.dir;
+}
+/** Tested modules from the owner's earlier projects (shared capability index, example projects) that match this text. */
+export async function ownReuse(rt, project, text, title, max = 10) {
+    const { matchCapabilities } = await import("./capabilities.js");
+    const caps = (await rt.kanban.capabilitiesAt(project)).filter((c) => c.kind === "module" && /^example:|^module:[^/]+\//.test(c.id) && !String(c.source).includes("/tests/") && !/\.test\./.test(String(c.source)));
+    return matchCapabilities(text, caps, { title, max, min: 8 }).map(({ cap }) => `- ${(cap.how ?? cap.source).replace(/^copy (or vendor )?/, "").replace(/ (into|\().*$/s, "")}: ${(cap.summary || cap.name).slice(0, 160)}`).join("\n");
+}
+export async function designToBoard(rt, o, depsIn = defaultDeps(rt)) {
     const K = rt.kanban;
+    // every model call is timed, so the run can say how long the rest will take at the speed this model really has
+    const calls = { n: 0, ms: 0 };
+    const deps = { ...depsIn, chat: async (req) => { const t = Date.now(); try {
+            return await depsIn.chat(req);
+        }
+        finally {
+            calls.n++;
+            calls.ms += Date.now() - t;
+        } } };
+    const fmtMin = (ms) => (ms < 90_000 ? `${Math.round(ms / 1000)} s` : ms < 90 * 60_000 ? `${Math.round(ms / 60_000)} min` : `${(ms / 3_600_000).toFixed(1)} h`);
+    const estimate = (left, what) => { if (calls.n)
+        say("estimate", `${calls.n} model call(s) so far, ${fmtMin(calls.ms / calls.n)} each on average: ${what} needs about ${left} more ≈ ${fmtMin(left * calls.ms / calls.n)}`); };
     const cfg = rt.cfg.data.kanban.design;
     const say = (stage, message, done, total) => o.onProgress?.({ stage, message, done, total, at: Date.now() });
     const sig = o.signal;
@@ -810,15 +1139,49 @@ export async function designToBoard(rt, o, deps = defaultDeps(rt)) {
     const src = await readDesign(o.source, deps.extract, base, pre);
     if (src.markdown.trim().length < 200)
         throw new Error(`the design is too short to plan from (${src.markdown.trim().length} characters)`);
-    const dir = join(project, ".stitap", "design", `${slug(src.title)}-${new Date().toISOString().slice(0, 10)}`);
+    const designRoot = join(project, ".stitap", "design");
+    // --replan reworks the latest run of this design even when it finished (its outline, research and prior art are kept)
+    const same = o.fresh ? undefined : unfinishedRun(designRoot, slug(src.title), src.markdown, !!o.replan || !!o.regap);
+    // --replan after the design text changed: the newest run of the same name keeps its research and prior art, but the outline is
+    // read again from the new text (measured: adding the owner's requirements made --replan start over and lose ~2 h of research)
+    const changed = !same && o.replan && !o.fresh ? unfinishedRun(designRoot, slug(src.title), undefined, true) : undefined;
+    // the earlier run is left as it is: its board's tickets point at its source.md, and its report belongs to that board
+    const prior = same;
+    let dir = prior ?? join(designRoot, `${slug(src.title)}-${new Date().toISOString().slice(0, 10)}`);
+    if (changed && resolve(dir) === resolve(changed))
+        dir = join(designRoot, `${slug(src.title)}-${new Date().toISOString().slice(0, 10)}-r${Date.now().toString(36).slice(-4)}`);
+    if (prior)
+        say("read", `Resuming the unfinished run in ${relative(project, prior)} (what it finished is kept; --fresh starts over)`);
+    else if (existsSync(join(dir, "source.md")))
+        rmSync(dir, { recursive: true, force: true }); // a finished or different run of the same name today
     mkdirSync(dir, { recursive: true });
+    if (changed) {
+        for (const f of ["research.json", "research.md", "questions.json", "prior-art.json", "prior-art.md"])
+            if (existsSync(join(changed, f)))
+                copyFileSync(join(changed, f), join(dir, f));
+        say("read", `The design changed since ${relative(project, changed)}: the outline is read again in ${relative(project, dir)}; research and prior art are copied over (--replan)`);
+    }
     writeFileSync(join(dir, "source.md"), src.markdown);
+    const saved = (name) => { try {
+        return JSON.parse(readFileSync(join(dir, name), "utf8"));
+    }
+    catch {
+        return undefined;
+    } };
+    const save = (name, v) => writeFileSync(join(dir, name), JSON.stringify(v, null, 1));
+    const lean = !!o.lean;
     const specRel = relative(project, join(dir, "source.md"));
-    const chunks = chunkDesign(src.markdown, Math.min(budget, 24_000));
+    // a full run reads the design in parts of ~4.5 k characters so the outline notes keep the detail; lean keeps big parts (fewer
+    // calls). Measured with Flint 40B: from an 8.8 k part holding seven systems and a vendor section, the notes named only the
+    // vendor section (the last one), and the epics lost the shop, website, routing and bridges
+    const chunks = chunkDesign(src.markdown, Math.min(budget, lean ? 24_000 : 4_500), src.files.length > 1 || !lean);
     say("read", `Read "${src.title}": ${src.markdown.length.toLocaleString()} characters in ${chunks.length} part(s)`);
     // 2. outline
-    const notes = [];
-    for (const c of chunks) {
+    const done1 = saved("outline.json");
+    let notes = done1?.overview?.epics?.length ? done1.notes : [];
+    if (notes.length)
+        say("outline", "Outline reused from the unfinished run");
+    for (const c of notes.length ? [] : chunks) {
         stop();
         say("outline", `Reading part ${c.index + 1} of ${chunks.length}: ${c.heading || "(start)"}`, c.index, chunks.length);
         try {
@@ -831,25 +1194,47 @@ export async function designToBoard(rt, o, deps = defaultDeps(rt)) {
         }
     }
     stop();
-    say("outline", "Grouping the work into epics");
-    const ov = await makeOverview(deps, src.title, notes, budget, sig);
-    writeFileSync(join(dir, "outline.json"), JSON.stringify({ overview: ov, notes }, null, 1));
+    notes = withBullets(notes, chunks);
+    if (!done1?.overview?.epics?.length)
+        say("outline", "Grouping the work into epics");
+    const ov = done1?.overview?.epics?.length ? done1.overview : await makeOverview(deps, src.title, notes, budget, sig);
+    save("outline.json", { overview: ov, notes });
     say("outline", `${ov.epics.length} epic(s): ${ov.epics.map((e) => e.title).join(" · ")}`);
     // 3. research (pages, PDFs, follow-up rounds)
     const findings = [];
+    const kept = saved("research.json") ?? [];
     if (o.research !== false) {
         const max = Math.max(0, o.maxSearches ?? cfg.max_searches ?? 12);
         const cited = citedUrls(src.markdown, Math.min(cfg.max_cited ?? 6, Math.max(0, Math.floor(max / 2))));
-        if (cited.length) {
-            say("research", `Reading ${cited.length} source(s) the design cites`, 0, cited.length);
-            findings.push(...await readCited(deps, ov, cited, sig, dir).catch(soft("research", "Cited sources skipped", [])));
+        // a resumed run keeps the cited sources it already read (measured: re-reading 6 cost ~20 min of Flint time)
+        const citedKept = kept.filter((f) => f.searchedWith === "cited" && !f.failed && cited.includes(f.sources[0]?.url ?? ""));
+        const citedTodo = cited.filter((u) => !citedKept.some((f) => f.sources[0]?.url === u));
+        findings.push(...citedKept);
+        if (citedKept.length)
+            say("research", `${citedKept.length} cited source(s) reused from the unfinished run`);
+        if (citedTodo.length) {
+            say("research", `Reading ${citedTodo.length} source(s) the design cites`, 0, citedTodo.length);
+            findings.push(...await readCited(deps, ov, citedTodo, sig, dir).catch(soft("research", "Cited sources skipped", [])));
+            save("research.json", findings);
         }
         stop();
-        const qs = await planQuestions(deps, ov, notes, max, sig).catch(soft("research", "Could not plan research questions", []));
-        const ro = { pagesPer: cfg.pages_per_question ?? 2, pdfsPer: cfg.pdfs_per_question ?? 1, rounds: cfg.research_rounds ?? 2, budget, saveDir: dir };
-        for (const [i, q] of qs.entries()) {
+        const own = specQuestions(src.markdown, max);
+        if (own.length)
+            say("research", `${own.length} question(s) listed in the design are researched first`);
+        // the model plans more questions only in a full run, and the plan is kept so a resumed run asks the same ones
+        const planned = lean || own.length >= max ? [] : saved("questions.json") ?? await planQuestions(deps, ov, notes, max - own.length, sig).catch(soft("research", "Could not plan research questions", []));
+        save("questions.json", planned);
+        const qs = [...own, ...planned].slice(0, max);
+        const ro = lean ? { pagesPer: 1, pdfsPer: 0, rounds: 1, budget, saveDir: dir } : { pagesPer: cfg.pages_per_question ?? 2, pdfsPer: cfg.pdfs_per_question ?? 1, rounds: cfg.research_rounds ?? 2, budget, saveDir: dir };
+        const todo = qs.filter((q) => !kept.some((f) => f.question === q.q && !f.failed));
+        const reused = kept.filter((f) => !f.failed && qs.some((q) => q.q === f.question));
+        findings.push(...reused);
+        if (reused.length)
+            say("research", `${reused.length} answer(s) reused from the unfinished run`);
+        estimate(todo.length * ro.rounds * 2 + ov.epics.length * (lean ? 1 : 3) + (lean ? 0 : 3), "the rest of the run");
+        for (const [i, q] of todo.entries()) {
             stop();
-            say("research", `Researching ${i + 1}/${qs.length}: ${q.q}`, i, qs.length);
+            say("research", `Researching ${i + 1}/${todo.length}: ${q.q}`, i, todo.length);
             try {
                 findings.push(await researchQuestion(deps, ov, q, ro, sig));
             }
@@ -858,6 +1243,7 @@ export async function designToBoard(rt, o, deps = defaultDeps(rt)) {
                     throw e;
                 findings.push({ question: q.q, query: q.query, answer: "", facts: [], sources: [], searchedWith: "", failed: errMsg(e) });
             }
+            save("research.json", findings);
         }
         const ok = findings.filter((f) => !f.failed).length;
         say("research", `Research done: ${ok} of ${findings.length} answered, ${findings.reduce((n, f) => n + (f.pdfs?.length ?? 0), 0)} PDF(s) read${findings.length && !ok ? " — web search is not working; set web.search_provider (searxng, brave or tavily)" : ""}`);
@@ -868,22 +1254,51 @@ export async function designToBoard(rt, o, deps = defaultDeps(rt)) {
     const pdfs = uniq(findings.flatMap((f) => f.pdfs ?? []));
     // 3b. prior art
     let arts = [];
-    if (o.research !== false && (o.priorArt ?? cfg.prior_art ?? true)) {
+    if (o.research !== false && !lean && (o.priorArt ?? cfg.prior_art ?? true)) {
         stop();
-        say("prior-art", "Looking for free GitHub projects that already do this");
-        arts = await findPriorArt(deps, ov, notes, dir, { max: cfg.max_repos ?? 3, maxMb: cfg.max_repo_mb ?? 200 }, (m, d, t) => say("prior-art", m, d, t), sig).catch(soft("prior-art", "Prior-art search skipped", []));
+        const keptArts = saved("prior-art.json");
+        if (!keptArts)
+            say("prior-art", "Looking for free GitHub projects that already do this");
+        if (keptArts)
+            say("prior-art", `${keptArts.length} judged repo(s) reused from the earlier run`);
+        arts = keptArts ?? await findPriorArt(deps, ov, notes, dir, { max: cfg.max_repos ?? 3, maxMb: cfg.max_repo_mb ?? 200 }, (m, d, t) => say("prior-art", m, d, t), sig).catch(soft("prior-art", "Prior-art search skipped", []));
+        save("prior-art.json", arts);
         writeFileSync(join(dir, "prior-art.md"), priorArtMarkdown(ov, arts, project));
         say("prior-art", arts.length ? `Judged ${arts.length} repo(s): ${arts.map((a) => `${a.repo} → ${a.verdict}`).join(", ")}` : "No usable repos found");
     }
     const art = priorArtText(arts, project);
     // 4. plan
-    const perEpic = Math.max(2, Math.min(15, o.storiesPerEpic ?? cfg.stories_per_epic ?? 8));
-    let stories = [];
+    const perEpic = Math.max(2, Math.min(15, o.storiesPerEpic ?? (lean ? 2 : cfg.stories_per_epic ?? 8)));
+    // --regap: the epics' own stories as the last run checked them; its gap stories are dropped and written again
+    const keptStories = o.regap ? (saved("plan.json")?.stories ?? []).filter((x) => !/-G\d+(-\d+)?$/.test(x.id)) : undefined;
+    if (o.regap && !keptStories?.length)
+        throw new Error(`--regap needs a finished run (plan.json) in ${relative(project, dir)}`);
+    if (keptStories)
+        say("plan", `${keptStories.length} checked stories reused (--regap); only the coverage review and the gap stories run again`);
+    let stories = keptStories ?? (o.replan ? [] : saved("plan-partial.json") ?? []);
+    if (o.replan && !keptStories)
+        say("plan", "Writing every epic's stories again (--replan); outline and research are kept");
+    const planned0 = new Set(stories.map((x) => x.epic));
+    if (planned0.size)
+        say("plan", `Stories of ${[...planned0].join(", ")} reused from the unfinished run`);
+    estimate(ov.epics.filter((e) => !planned0.has(e.id)).length + ov.epics.length * (lean ? 0 : 2) + (lean ? 0 : 3), "planning and checking");
     for (const [i, e] of ov.epics.entries()) {
         stop();
+        if (planned0.has(e.id))
+            continue; // an epic that got no stories last time is planned again
         say("plan", `Writing stories for ${e.id} ${e.title}`, i, ov.epics.length);
-        stories.push(...await planEpic(deps, ov, e, chunks, notes, findings, stories, budget, perEpic, sig, art).catch(soft("plan", `${e.id}: no stories`, [])));
+        // the owner's earlier projects first: modules from the shared capability index and the example projects that match this epic
+        const own = await ownReuse(rt, o.project, `${e.title} ${e.goal} ${e.sections.map((k) => `${chunks[k]?.heading ?? ""} ${(notes[k]?.requirements ?? []).join(" ")}`).join(" ")}`, e.title).catch(() => "");
+        if (own)
+            say("plan", `${e.id}: ${own.split("\n").length} tested module(s) from earlier projects offered for reuse`);
+        stories.push(...await planEpic(deps, ov, e, chunks, notes, findings, stories, budget, perEpic, sig, art, own).catch(soft("plan", `${e.id}: no stories`, [])));
+        save("plan-partial.json", stories);
     }
+    // an epic without stories would leave a hole in the board (measured: a timed-out content epic was silently skipped):
+    // stop here instead; what is planned is kept, and running the same command again plans only the missing epics
+    const empty = ov.epics.filter((e) => !stories.some((x) => x.epic === e.id));
+    if (empty.length)
+        throw new Error(`no stories for ${empty.map((e) => `${e.id} ${e.title}`).join(", ")} (see the messages above). The other epics are saved in ${relative(project, dir)}: run the same command again to plan only these`);
     stories = normalizePlan(stories);
     if (!stories.length)
         throw new Error("the model wrote no stories; try a stronger model (router tier strong) or a smaller design");
@@ -903,18 +1318,30 @@ export async function designToBoard(rt, o, deps = defaultDeps(rt)) {
         for (const s of stories)
             s.references = s.references.filter((u) => !dead.has(u));
     }
-    for (const [i, e] of ov.epics.entries()) {
+    for (const [i, e] of (keptStories ? [] : ov.epics).entries()) {
         stop();
         const mine = stories.filter((s) => s.epic === e.id);
         if (!mine.length)
             continue;
         say("check", `Checking the stories of ${e.id} ${e.title}`, i, ov.epics.length);
-        const critique = await critiqueStories(deps, ov, e, mine, sig).catch(soft("check", `${e.id}: model review skipped`, new Map()));
+        const critique = lean ? new Map() : await critiqueStories(deps, ov, e, mine, sig).catch(soft("check", `${e.id}: model review skipped`, new Map()));
         const bad = mine.map((s) => ({ story: s, problems: uniq([...checkStory(s, which), ...(critique.get(s.id) ?? [])]) })).filter((b) => b.problems.length);
         if (!bad.length)
             continue;
         say("check", `${e.id}: rewriting ${bad.length} story(ies) with problems`);
-        const redone = await fixStories(deps, ov, e, bad, findings, budget, sig).catch(soft("check", `${e.id}: rewrite failed`, []));
+        // one reply for many stories can run past the output limit and come back as cut-off JSON (GridSight E2, 2026-11-28):
+        // then rewrite them three at a time, so one bad reply loses at most three fixes
+        let redone = await fixStories(deps, ov, e, bad, findings, budget, sig).catch(() => null);
+        if (!redone && bad.length > 3) {
+            say("check", `${e.id}: rewrite in one reply failed; rewriting ${bad.length} stories three at a time`);
+            redone = [];
+            for (let k = 0; k < bad.length; k += 3)
+                redone.push(...await fixStories(deps, ov, e, bad.slice(k, k + 3), findings, budget, sig).catch(soft("check", `${e.id}: rewrite of ${bad.slice(k, k + 3).map((x) => x.story.id).join(", ")} failed`, [])));
+        }
+        else if (!redone) {
+            say("check", `${e.id}: rewrite failed`);
+            redone = [];
+        }
         for (const b of bad) {
             const r = redone.find((x) => x.id === b.story.id);
             const cand = r ? { ...r, depends_on: r.depends_on.length ? r.depends_on : b.story.depends_on, references: r.references.filter((u) => !dead.has(u)) } : b.story;
@@ -932,25 +1359,31 @@ export async function designToBoard(rt, o, deps = defaultDeps(rt)) {
     stories = normalizePlan(stories);
     // gaps: requirements no story covers get new stories, then one more review
     stop();
-    say("review", "Checking the plan against the design's requirements");
-    let gaps = await reviewPlan(deps, ov, notes, stories, budget, sig).catch(soft("review", "Plan review failed", []));
+    if (!lean)
+        say("review", "Checking the plan against the design's requirements");
+    let reviewError = "";
+    let gaps = [], problems = [];
+    if (!lean)
+        ({ gaps, problems } = await reviewPlan(deps, ov, notes, stories, budget, sig).catch((e) => { if (sig?.aborted)
+            throw e; reviewError = errMsg(e); say("review", `Plan review failed: ${reviewError}`); return { gaps: [], problems: [] }; }));
     let added = 0;
-    if (gaps.length) {
-        say("review", `Writing stories for ${gaps.length} uncovered requirement(s)`);
+    // two rounds at most: what the first round's stories still leave uncovered gets one more try
+    for (let round = 0; round < 2 && gaps.length; round++) {
+        say("review", `Writing stories for ${gaps.length} uncovered requirement(s)${round ? " (second round)" : ""}`);
         const extra = await fillGaps(deps, ov, gaps, stories, findings, budget, sig).catch(soft("review", "Gap stories failed", []));
         for (const x of extra) {
             const f = checkStory(x, which);
             if (f.length)
                 x.flags = f;
         }
-        added = extra.length;
-        if (extra.length) {
-            stories = orderByEpic([...stories, ...extra], ov);
-            gaps = await reviewPlan(deps, ov, notes, stories, budget, sig).catch(soft("review", "Second plan review failed", gaps));
-        }
+        added += extra.length;
+        if (!extra.length)
+            break;
+        stories = orderByEpic([...stories, ...extra], ov);
+        ({ gaps, problems } = await reviewPlan(deps, ov, notes, stories, budget, sig).catch(soft("review", "Second plan review failed", { gaps, problems })));
     }
     const flagged = stories.filter((s) => s.flags?.length).length;
-    writeFileSync(join(dir, "plan.json"), JSON.stringify({ overview: ov, stories, gaps, priorArt: arts }, null, 1));
+    writeFileSync(join(dir, "plan.json"), JSON.stringify({ overview: ov, stories, gaps, problems, priorArt: arts }, null, 1));
     // 5. board: MF### per epic (main feature), US###n per story under it
     stop();
     say("board", "Creating the draft board");
@@ -990,7 +1423,8 @@ export async function designToBoard(rt, o, deps = defaultDeps(rt)) {
         "## Research", `${answered} of ${findings.length} questions answered (research.md), ${pdfs.length} PDF(s) read and saved in sources/.`, ...pdfs.map((u) => `- ${u}`), "",
         "## Prior art", ...(arts.length ? arts.map((a) => `- ${a.repo} (${a.license}, ${a.stars}★): **${a.verdict}** — ${a.how_to_use || a.fit || a.error || ""}`) : ["- none"]), "",
         "## Story check", `${fixed} story(ies) rewritten by the check, ${added} added for uncovered requirements, ${flagged} still flagged for review${dead.size ? `, ${dead.size} dead reference link(s) removed` : ""}.`, "",
-        "## Requirements still uncovered (check before approving)", ...(gaps.length ? gaps.map((g) => `- ${g}`) : ["- none"]), "",
+        "## Requirements still uncovered (check before approving)", ...(gaps.length ? gaps.map((g) => `- ${g}`) : reviewError ? [`- UNKNOWN: the coverage review failed (${reviewError}). Check every requirement by hand, or run again with --replan.`] : lean ? ["- not checked (--lean)"] : ["- none"]), "",
+        ...(problems.length ? ["## Plan problems (repeats, order, contradictions: edit before approving)", ...problems.map((p) => `- ${p}`), ""] : []),
         "## Stories", ...stories.map((s) => `- ${byId.get(s.id)?.key} ${s.title}${s.depends_on.length ? ` (after ${s.depends_on.map((d) => byId.get(d)?.key).join(", ")})` : ""}${s.flags?.length ? " ⚑" : ""}`),
     ].join("\n");
     writeFileSync(join(dir, "report.md"), report);
@@ -1044,3 +1478,4 @@ export function describeJob(j) {
         return `${head}\nBoard "${j.result.board.name}" (draft): ${j.result.stories} stories in ${j.result.epics} main features, ${j.result.findings} research findings, ${j.result.pdfs?.length ?? 0} PDF(s), ${j.result.priorArt?.length ?? 0} repo(s) judged; ${j.result.flagged ?? 0} story(ies) flagged for review.\nReport: ${j.result.report}\n${j.result.gaps.length ? `Review found ${j.result.gaps.length} gap(s): ${j.result.gaps.slice(0, 5).join("; ")}\n` : ""}Next: review the tickets (kanban show <KEY>, edit with kanban update), then kanban action=approve board="${j.result.board.name}".\n${last}`;
     return `${head}${j.error ? `\nError: ${j.error}` : ""}\n${last}${j.status === "running" ? `\n\nSTILL RUNNING. ${DESIGN_WAIT}` : ""}`;
 }
+export const __test = { askJson };

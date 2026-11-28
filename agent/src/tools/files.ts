@@ -1,3 +1,4 @@
+import { afterEdit } from "./afteredit.js";
 import { execFile } from "node:child_process";
 import { runningDesignJob, DESIGN_WAIT } from "../kanban/design.js";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
@@ -33,7 +34,13 @@ export function vacuousTestError(rel: string, text: string): string | null {
   if (!TEST_FILE.test(rel) || !/\.[cm]?[jt]sx?$/.test(rel)) return null;
   const trivial = /\bassert(?:\.ok)?\(\s*(true|1|"[^"]*"|'[^']*')\s*[,)]|\bassert\.(?:equal|strictEqual|deepEqual)\(\s*(true|1)\s*,\s*\2\s*[,)]|\bexpect\(\s*true\s*\)\.(?:toBe|toEqual)\(\s*true\s*\)|\.(?:skip|todo)\(/;
   if (trivial.test(text)) return `${rel} contains a placeholder test (assert.ok(true), expect(true).toBe(true), test.skip or test.todo). Write real tests that call the code under test and check its actual results; a test that cannot fail does not count.`;
-  if (/\b(test|it)\s*\(/.test(text) && !/\b(assert|expect|should)\b/.test(text) && text.length > 0 && !/^\s*$/.test(text)) return `${rel} defines tests but has no assertion (assert / expect). Add checks of the real behaviour.`;
+  // only a real test file: named *.test.* / *.spec.*, or one that imports a test framework and calls test()/it() at the start of
+  // a line. A shared helper under tests/ (DineFlow tests/e2e/harness.mjs: "wait for it (max 10 s)" in a comment) has no
+  // assertions by design and was refused twice.
+  const named = /\.(test|spec)\.[cm]?[jt]sx?$/.test(rel);
+  const framework = /from\s+["'](node:test|vitest|@jest\/globals|mocha)["']|require\(\s*["'](node:test|vitest|mocha)["']\s*\)/.test(text);
+  const calls = /^\s*(test|it)(\.only)?\s*\(/m.test(text);
+  if ((named || framework) && calls && !/\b(assert|expect|should)\b/.test(text)) return `${rel} defines tests but has no assertion (assert / expect). Add checks of the real behaviour.`;
   return null;
 }
 
@@ -169,9 +176,16 @@ export const writeFileTool: Tool = {
       return `Appended ${content.split("\n").length} lines to ${rel} (now ${total.split("\n").length} lines, ${Buffer.byteLength(total)} bytes)`;
     }
     writeFileSync(abs, content);
-    return `${existed ? "Overwrote" : "Created"} ${rel} (${content.split("\n").length} lines, ${Buffer.byteLength(content)} bytes)`;
+    return `${existed ? "Overwrote" : "Created"} ${rel} (${content.split("\n").length} lines, ${Buffer.byteLength(content)} bytes)${await afterEditNote(abs, ctx)}`;
   },
 };
+
+/** Format + compiler feedback after an edit (agent.format_after_edit, agent.diagnostics_after_edit). */
+async function afterEditNote(abs: string, ctx: any): Promise<string> {
+  const a = (ctx.rt?.cfg?.data?.agent ?? {}) as any;
+  if (a.diagnostics_after_edit === false && !a.format_after_edit) return "";
+  return afterEdit(abs, ctx.cwd, { format: !!a.format_after_edit, diagnostics: a.diagnostics_after_edit !== false });
+}
 
 function normLine(l: string) { return l.replace(/\s+/g, " ").trim(); }
 
@@ -254,7 +268,7 @@ export const patchTool: Tool = {
     if (vac) return `error: ${vac} No changes were written.`;
     ctx.rt.checkpoints.take(ctx.rt.checkpointRoot(ctx.session.id, abs, ctx.cwd), `before patch ${relative(ctx.cwd, abs)}`, abs);
     writeFileSync(abs, text);
-    return `Patched ${relative(ctx.cwd, abs) || abs}: ${notes.join("; ")}`;
+    return `Patched ${relative(ctx.cwd, abs) || abs}: ${notes.join("; ")}${await afterEditNote(abs, ctx)}`;
   },
 };
 

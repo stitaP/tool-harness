@@ -1,0 +1,58 @@
+version: "3.8"
+
+# US0153: Medusa v2 shop harness pack (e-commerce / payment pack)
+# Pinned Medusa server version: medusa/medusa:2.0.0 (Medusa v2).
+# Payment: Medusa Razorpay plugin in TEST mode only (see README).
+# Database: Medusa uses PostgreSQL; for the harness use the postgres image.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: shop-medusa-postgres
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=medusa
+      - POSTGRES_PASSWORD=medusa
+      - POSTGRES_DB=medusa
+    volumes:
+      - shop-medusa-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U medusa -d medusa"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  medusa:
+    image: medusa/medusa:2.0.0
+    container_name: shop-medusa
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      - DATABASE_URL=postgresql://medusa:medusa@postgres:5432/medusa
+      - REDIS_URL=redis://redis:6379
+      - MEDUSA_ADMIN_EMAIL=admin@example.com
+      - MEDUSA_ADMIN_PASSWORD=admin
+      - RAZORPAY_MODE=test_mode
+    ports:
+      - "8050:8050"
+    volumes:
+      - shop-medusa-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8050/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  redis:
+    image: redis:7-alpine
+    container_name: shop-medusa-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+
+volumes:
+  shop-medusa-pgdata:
+  shop-medusa-data:

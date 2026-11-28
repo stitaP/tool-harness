@@ -1,0 +1,40 @@
+{
+ "name": "E",
+ "load_s": 26,
+ "cmd": "python3 /Users/prasu/Documents/GitHub/tool-harness/bench/moe-stream/predict/../domain/memguard.py --log /Users/prasu/Documents/GitHub/tool-harness/bench/moe-stream/predict/../results/longctx-20261123/memguard.log -- /Users/prasu/Documents/AgenticAI/tokenwing/upstream/build-cpu/bin/llama-server -m /Users/prasu/Documents/AgenticAI/GGUF/flint-UD-Q4_K_XL.tokenwing.gguf -fit off -c 16384 -fa on -np 1 --cache-ram 0 -ngl 0 --moe-stream model --moe-stream-slots 112 --moe-stream-io-threads 2 --moe-stream-gpu-layers 0 --moe-stream-policy decay --moe-stream-plan 1 --moe-stream-drop-stale 1 --moe-stream-lookahead 2 --moe-stream-overlap 1 --moe-stream-promote 1 --moe-stream-pred-shared 1 --moe-stream-correction /Users/prasu/Documents/GitHub/tool-harness/bench/moe-stream/predict/../results/predict-flint-20261116/flint.correction --moe-stream-timing 1 --jinja -t 8 -ctk q8_0 -ctv q8_0 --moe-stream-cpu-fa 1 --moe-stream-cpu-fuse 1 --moe-stream-cpu-fuse-small 67 --moe-stream-cpu-small-ops 1 --moe-stream-cpu-mmid-merge 1 --port 8097 --host 127.0.0.1",
+ "replies": [
+  {
+   "ctx": 10309,
+   "prompt_n": 1,
+   "prompt_tps": 10.34,
+   "decode_n": 128,
+   "decode_tps": 9.64,
+   "text": " The dashboard render function is the `VIEWS.dashboard.html()` function. It generates the HTML for the dashboard view. It starts by calculating the number of paid orders, the total amount of those paid orders, the number of orders awaiting payment, and the total amount of those awaiting payment. It then calculates the number of refunds that need action, the last production day, the number of live auctions, the number of lab reports to review, and the number of vans. It then generates a series of KPI cards for these values. It then generates a series of quick action buttons. It then generates a series of charts for cookie demand and activity"
+  },
+  {
+   "ctx": 10308,
+   "prompt_n": 15,
+   "prompt_tps": 7.52,
+   "decode_n": 128,
+   "decode_tps": 8.69,
+   "text": " Let me analyze this JavaScript file from the Crisp & Crumb console app to identify all the API routes it calls.\n\nFirst, let me scan through the code for all instances of `fetch` calls and `api` function usage:\n\n1. `fetch(\"/api/state\")` - in the `load` function - to get the current state\n2. `fetch(\"/api/auth/login\", ...)` - in the `signIn` function - to authenticate\n3. `fetch(\"/api/\" + path, ...)` - in the `api` function - generic API call handler\n4. `fetch(\"/api/search\", ...)` -"
+  },
+  {
+   "ctx": 10309,
+   "prompt_n": 16,
+   "prompt_tps": 7.18,
+   "decode_n": 128,
+   "decode_tps": 9.2,
+   "text": " The sign-in process is initiated by the `signIn()` function, which is called when the server responds with an `auth` flag. The `signIn()` function sets up a sign-in form with fields for login (mobile number or email) and password, and a sign-in button. It also includes a link to the team app for registration. The first account becomes the owner, and the owner approves others. The sign-in function sets up event handlers for the sign-in button and the password input field to trigger the login process. The login process sends a request to the `/api/auth/login` endpoint with the login credentials. If"
+  }
+ ],
+ "prefill": {
+  "ctx": 10309,
+  "prompt_n": 10309,
+  "prompt_tps": 21.88,
+  "decode_n": 8,
+  "decode_tps": 7.15,
+  "text": " The dashboard render function is the `V"
+ },
+ "decode_mean": 9.18
+}

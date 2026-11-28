@@ -112,7 +112,9 @@ test("kanban: recover() requeues cards left running by a crash and keeps their n
     const out = K.recover();
     assert.equal(out.length, 2);
     assert.equal(K.get(a.key).status, "ready");
-    assert.equal(K.get(b.key).status, "blocked");
+    // the interrupted attempt is not counted, so B (on its last attempt) goes back to the queue with one attempt left
+    assert.equal(K.get(b.key).status, "ready");
+    assert.equal(K.get(b.key).attempts, 1);
     assert.match(K.get(a.key).comments[0].text, /Interrupted by a restart/);
     assert.equal(K.recover().length, 0);
   } finally { await t.close(); }
@@ -638,5 +640,125 @@ test("when a board exists the system prompt says the board is the plan; workers 
     story(t.rt.kanban, { title: "Story one" });
     assert.match(buildSystemPrompt(t.rt, { cwd: t.work, source: "web" }), /kanban board is the plan[\s\S]*Do NOT invent a new plan/);
     assert.doesNotMatch(buildSystemPrompt(t.rt, { cwd: t.work, source: "kanban" }), /kanban board is the plan/);
+  } finally { await t.close(); }
+});
+
+test("kanban: worker_web false gives workers no web or browser tools and says where the facts are", async () => {
+  const t = await setup("kanban:\n  worker_web: false\n  enforce_commit_keys: false\n");
+  try {
+    repo(t.work);
+    const K = t.rt.kanban;
+    t.mock.script([{ match: "completion judge", sticky: true, content: '{"done": true, "reason": "ok"}' }, { content: "Done." }]);
+    const c = story(K, { title: "Write page", cwd: t.work });
+    const r = await K.work(c.key);
+    const names = t.rt.db.getSession(r.session_id).meta.tool_names;
+    assert.ok(names.length > 0);
+    assert.ok(!names.some((n) => /^web_|^browser/.test(n)), `no web tools: ${names.join(",")}`);
+    const first = t.rt.db.getMessages(r.session_id).find((m) => m.role === "user").content;
+    assert.match(first, /no web tools/);
+  } finally { await t.close(); }
+});
+
+test("kanban: the worker prompt carries the card's check run before it starts (already passing vs failing)", async () => {
+  const t = await setup("kanban:\n  enforce_commit_keys: false\n");
+  try {
+    repo(t.work);
+    const K = t.rt.kanban;
+    t.mock.script([{ match: "completion judge", sticky: true, content: '{"done": true, "reason": "ok"}' }, { content: "Done." }, { content: "Done." }]);
+    writeFileSync(join(t.work, "ok.txt"), "x"); git(t.work, "add", "."); git(t.work, "commit", "-qm", "pre");
+    const a = story(K, { title: "Already there", cwd: t.work, test_cmd: "test -f ok.txt" });
+    const ra = await K.work(a.key);
+    const pa = t.rt.db.getMessages(ra.session_id).find((m) => m.role === "user").content;
+    assert.match(pa, /CURRENT STATE[\s\S]*already passes/i);
+    const b = story(K, { title: "Not there", cwd: t.work, test_cmd: "test -f missing.txt" });
+    const rb = await K.work(b.key);
+    const pb = t.rt.db.getMessages(rb.session_id).find((m) => m.role === "user").content;
+    assert.match(pb, /CURRENT STATE[\s\S]*does not pass yet/);
+  } finally { await t.close(); }
+});
+
+test("kanban: a card whose done command is not valid shell is blocked before any worker runs", async () => {
+  const t = await setup();
+  try {
+    repo(t.work);
+    const K = t.rt.kanban;
+    t.mock.script([{ content: "should never be asked" }]);
+    const c = story(K, { title: "Broken check", cwd: t.work, test_cmd: "test -f a && ! grep -qiE 'import|from\\s+[\"']' a.js" });
+    const r = await K.work(c.key);
+    assert.equal(r.status, "blocked");
+    assert.equal(r.attempts, 0, "no attempt spent");
+    assert.match(K.get(c.key).comments.map((x) => x.text).join("\n"), /not valid shell/);
+    assert.equal(t.mock.requests.length, 0, "the model was never called");
+  } finally { await t.close(); }
+});
+
+test("kanban: an attempt cut short by a restart is not counted; a card interrupted 5 times is blocked", async () => {
+  const t = await setup();
+  try {
+    const K = t.rt.kanban;
+    const c = story(K, { title: "Long job" });
+    K.update(c.key, { status: "running", attempts: 3 });
+    K.recover();
+    let x = K.get(c.key);
+    assert.equal(x.status, "ready");
+    assert.equal(x.attempts, 2, "the interrupted attempt is given back");
+    assert.equal(x.interrupts, 1);
+    for (let i = 0; i < 4; i++) { K.update(c.key, { status: "running", attempts: x.attempts + 1 }); K.recover(); x = K.get(c.key); }
+    assert.equal(x.status, "blocked");
+    assert.equal(x.interrupts, 5);
+    assert.match(x.comments.at(-1).text, /Interrupted too often/);
+  } finally { await t.close(); }
+});
+
+test("kanban: a card's own tool list is what its worker gets", async () => {
+  const t = await setup("kanban:\n  enforce_commit_keys: false\n");
+  try {
+    repo(t.work);
+    const K = t.rt.kanban;
+    t.mock.script([{ match: "completion judge", sticky: true, content: '{"done": true, "reason": "ok"}' }, { content: "Done." }]);
+    const c = story(K, { title: "Narrow", cwd: t.work, tools: ["read_file", "site_content", "site_build"] });
+    const r = await K.work(c.key);
+    assert.deepEqual([...t.rt.db.getSession(r.session_id).meta.tool_names].sort(), ["read_file", "site_build", "site_content"]);
+  } finally { await t.close(); }
+});
+
+test("kanban: a card whose check runs npx tools in a folder with no package.json waits for one setup card", async () => {
+  const t = await setup();
+  try {
+    const K = t.rt.kanban;
+    const a = story(K, { title: "Brand constants", cwd: t.work, test_cmd: "npx tsc --noEmit && npx eslint src/brand.ts" });
+    const b = story(K, { title: "Legal constants", cwd: t.work, test_cmd: "npx --yes tsc --noEmit" });
+    const r = await K.work(a.key);
+    assert.equal(r.status, "ready"); assert.equal(r.attempts, 0);
+    const base = K.list().find((x) => x.kind === "base");
+    assert.ok(base, "a setup card was made");
+    assert.ok(r.depends_on.includes(base.id));
+    assert.match(base.test_cmd, /^test -f package\.json && npx --no-install tsc --noEmit && npx --no-install eslint \.$/);
+    assert.match(base.body, /npm install --save-dev typescript eslint @eslint\/js typescript-eslint/);
+    assert.ok(base.priority > a.priority);
+    assert.match(K.get(a.key).comments.at(-1).text, /no package\.json/);
+    assert.ok(!K.ready().some((x) => x.id === a.id) && K.ready().some((x) => x.id === base.id));
+    await K.work(b.key);
+    assert.equal(K.list().filter((x) => x.kind === "base").length, 1, "the open setup card is reused");
+    writeFileSync(join(t.work, "package.json"), "{}");
+    assert.deepEqual(K.missingBase(K.get(b.key)), [], "once package.json exists nothing waits");
+  } finally { await t.close(); }
+});
+
+test("kanban: a card's check finds tools the project installed in node_modules/.bin (like npm run)", async () => {
+  const t = await setup();
+  try {
+    const K = t.rt.kanban;
+    const bin = join(t.work, "node_modules", ".bin");
+    mkdirSync(bin, { recursive: true });
+    writeFileSync(join(bin, "mylint-xyz"), "#!/bin/sh\necho linted \"$@\"\n", { mode: 0o755 });
+    const c = story(K, { title: "Lint docs", cwd: t.work, test_cmd: "mylint-xyz docs" });
+    const r = await K.runTests(c.key);
+    assert.equal(r.code, 0, r.output);
+    assert.match(r.output, /linted docs/);
+    const { checkPath } = await import(dist("kanban/board.js"));
+    const p = checkPath(join(t.work, "sub", "dir"), "/usr/bin");
+    assert.ok(p.startsWith(bin + ":"), p);                // a parent folder's node_modules/.bin counts too
+    assert.ok(p.includes(":/usr/bin"));                   // then the normal PATH (stand-ins like python may follow)
   } finally { await t.close(); }
 });

@@ -2,6 +2,15 @@ import { repairJson } from "../util/jsonrepair.js";
 import { errMsg } from "../util/misc.js";
 import { planProgress } from "../tools/agent-tools.js";
 export const goalKey = (sid) => `goal:${sid}`;
+/**
+ * Sessions whose goal has a deterministic check (a kanban card's test command, files and commit): after each turn the
+ * check decides instead of the judge model. It is cheaper (no model call) and better feedback (the real failure output),
+ * and it ends the loop the moment the work passes — a judge model can keep a finished card looping (measured: a reasoning
+ * model with a small judge cap returned nothing, so a done card was sent back up to 20 times).
+ */
+export const goalChecks = new Map();
+/** Per-session progress probes (the card's check result, reduced to a signature): the stall watchdog compares them. */
+export const progressProbes = new Map();
 export const loopKey = (sid) => `loop:${sid}`;
 export const heartbeatKey = (sid) => `heartbeat:${sid}`;
 function recentActivity(rt, sid, n = 14) {
@@ -22,7 +31,7 @@ Reply with ONLY a JSON object: {"done": boolean, "impossible": boolean, "reason"
     const plan = kind === "goal" ? planProgress(rt, sid) : null;
     const user = `${kind === "goal" ? "Goal" : "Condition"}: ${objective}\n${contract ? `\nCompletion contract (all must hold):\n${contract}\n` : ""}${plan ? `\nThe agent's plan (pending items mean the goal is not done unless they are clearly no longer needed):\n${plan}\n` : ""}\nRecent tool activity:\n${recentActivity(rt, sid)}\n\nAgent's latest reply:\n${lastReply.slice(0, 6000)}`;
     try {
-        const r = await rt.aux().chat({ messages: [{ role: "system", content: sys }, { role: "user", content: user }], maxTokens: 300, temperature: 0, json: true, stream: false });
+        const r = await rt.aux().chat({ messages: [{ role: "system", content: sys }, { role: "user", content: user }], maxTokens: 300, temperature: 0, json: true, stream: false, thinkingBudget: 256 });
         const j = repairJson(r.content);
         return { done: !!j.done, impossible: !!j.impossible, reason: String(j.reason ?? "").slice(0, 500) };
     }
@@ -93,8 +102,11 @@ export async function afterTurn(rt, sid, final, info) {
         rt.emitEvent(sid, { type: "goal", state: g });
         return null;
     }
-    rt.emitEvent(sid, { type: "status", text: "Checking goal completion…" });
-    const j = await judge(rt, sid, g.text, g.contract, final, "goal");
+    const check = goalChecks.get(sid);
+    rt.emitEvent(sid, { type: "status", text: check ? "Running the check…" : "Checking goal completion…" });
+    const j = check
+        ? await check().then((r) => ({ done: r.done, impossible: false, reason: r.reason }), (e) => ({ done: false, impossible: false, reason: `the check could not run: ${errMsg(e)}` }))
+        : await judge(rt, sid, g.text, g.contract, final, "goal");
     g.turns++;
     g.last_reason = j.reason;
     const looped = [...rt.db.getMessages(sid)].reverse().find((m) => m.role === "assistant")?.meta?.loop_stopped;
@@ -122,6 +134,10 @@ export async function afterTurn(rt, sid, final, info) {
     else if (g.turns >= g.max_turns) {
         g.status = "paused";
         g.last_reason = `paused — turn budget (${g.max_turns}) used. ${j.reason}`;
+    }
+    else if (g.deadline && Date.now() > g.deadline) {
+        g.status = "paused";
+        g.last_reason = `paused — time budget for this attempt (${Math.round((g.deadline - g.created_at) / 60000)} min) used. ${j.reason}`;
     }
     rt.db.setMeta(goalKey(sid), g);
     rt.emitEvent(sid, { type: "goal", state: g });

@@ -31,7 +31,8 @@ export class ToolRegistry {
         return this.all().filter((t) => {
             if (opts.allowed && !opts.allowed.has(t.name))
                 return false;
-            if (t.deferred || deferredCfg.has(t.name))
+            // deferred tools stay out of the default list, but a list that names one (a card's tools) gets it
+            if ((t.deferred || deferredCfg.has(t.name)) && !opts.allowed?.has(t.name))
                 return false;
             if (TIER_RANK[t.tier ?? "standard"] > rank && !forced.has(t.name) && !forced.has(t.toolset))
                 return false;

@@ -1,0 +1,38 @@
+{
+  "note": "US0183: routing settings the app and the setup script share. Vehicle limits are owner inputs (TODO_OWNER), never invented.",
+  "routing": {
+    "provider": "osrm",
+    "osrm": {
+      "image": "ghcr.io/project-osrm/osrm-backend:v26.11.0-debian",
+      "url": "http://osrm:5000",
+      "algorithm": "mld",
+      "profile": "/opt/car.lua",
+      "dataset": "/data/southern-zone.osrm"
+    },
+    "vroom": {
+      "image": "ghcr.io/vroom-project/vroom-docker:v1.15.0",
+      "url": "http://localhost:3000",
+      "router": "osrm"
+    },
+    "map_extract": {
+      "name": "southern-zone",
+      "covers": "Southern Zone of India (includes Andhra Pradesh and Telangana)",
+      "url": "https://download.geofabrik.de/asia/india/southern-zone/southern-zone-latest.osm.pbf",
+      "md5_url": "https://download.geofabrik.de/asia/india/southern-zone/southern-zone-latest.osm.pbf.md5",
+      "size_mb": 534,
+      "path": "data/maps/southern-zone.osm.pbf",
+      "licence": "OpenStreetMap data, ODbL (attribution required)"
+    },
+    "vehicle_limits": {
+      "battery_range_km": "TODO_OWNER",
+      "load_capacity_kg": "TODO_OWNER"
+    },
+    "plan_day": {
+      "input": "data/routes/daily_routes.json",
+      "script": "scripts/vroom-plan-day.sh",
+      "vroom_url": "http://localhost:3000",
+      "fallback": "offline planner (src/modules/dayPlan.ts) while VROOM is not running",
+      "dispatch": "manual: a person reviews the plan before any trip is dispatched"
+    }
+  }
+}

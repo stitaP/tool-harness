@@ -4,9 +4,20 @@
  * a test command that gates "done", threaded comments, a status history and linked git commits. Cards are dispatched
  * to worker sessions in goal mode; interrupted cards (power cut, crash) are put back on the queue by recover().
  */
-import { execFile } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync, chmodSync } from "node:fs";
-import { isAbsolute, join, resolve } from "node:path";
+import { isLocal } from "./hybrid.js";
+import { spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { buildPage, wikiBlock, readPage } from "./wiki.js";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, chmodSync } from "node:fs";
+import { hollowCheck, namePattern, testFilesMatching } from "./hollow.js";
+import { missingImages } from "./images.js";
+import { toolShims } from "../tools/backends.js";
+import { cardWords, factsBlock, projectShape } from "./facts.js";
+import { capWords, duplicateExports, exampleCaps, exampleRoots, globalIndexPath, harvestCard, loadIndex, matchCapabilities, packCaps, projectIndexPath, projectModuleCaps, readyToolsBlock, saveIndex, storeCaps } from "./capabilities.js";
+import { memoryBlock, readVault, remember, vaultLeaks } from "./memory.js";
+import { compileErrors } from "../tools/afteredit.js";
+import { cardDoctor, commandExists, expandNpmCheck, failureSignature, outsidePathHint, progressSignature } from "./doctor.js";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { shortId, errMsg } from "../util/misc.js";
 import { log } from "../util/log.js";
 import { obj, str, enm, arr, int, bool } from "../tools/types.js";
@@ -25,23 +36,294 @@ ${HOOK_MARK}
 f="$(git rev-parse --git-dir)/stitap-card"
 [ -f "$f" ] || exit 0
 key=$(cat "$f")
-head -n 1 "$1" | grep -qE "^$key([^A-Za-z0-9]|$)" || { echo "stitaP: commit message must start with the active card key $key" >&2; exit 1; }
+head -n 1 "$1" | grep -qE "^$key([^A-Za-z0-9]|$)" && exit 0
+# hybrid mode: a card assigned to an external worker (kanban assign KEY claude) may commit under its own key meanwhile
+ext="$(git rev-parse --git-dir)/stitap-external"
+k2=$(head -n 1 "$1" | grep -oE '^[A-Z]+[0-9]+')
+[ -n "$k2" ] && [ -f "$ext" ] && grep -qxF "$k2" "$ext" && exit 0
+echo "stitaP: commit message must start with the active card key $key" >&2; exit 1
 `;
-function run(cmd, args, cwd, timeoutMs = 20_000) {
+/**
+ * PATH for a card's check: the project's own tools first, like `npm run` does — node_modules/.bin of the folder and
+ * of each folder above it — so a check can call markdownlint, tsc, eslint … that the card installed with npm.
+ */
+export function checkPath(cwd, path = process.env.PATH ?? "") {
+    const bins = [];
+    for (let d = resolve(cwd);; d = dirname(d)) {
+        const b = join(d, "node_modules", ".bin");
+        if (existsSync(b))
+            bins.push(b);
+        if (dirname(d) === d)
+            break;
+    }
+    const shims = toolShims(path); // python → python3 where macOS has no python
+    return [...bins, path, ...(shims ? [shims] : [])].filter(Boolean).join(":");
+}
+/**
+ * Paths a check command needs that do not exist yet: the test folders/files of pytest, jest, vitest, mocha, node --test,
+ * and the script of python/node/sh x. A card that writes its own tests must create them THERE; models put tests in their
+ * usual tests/ folder instead and the check keeps saying "file or directory not found".
+ */
+export function missingCheckPaths(cwd, testCmd) {
+    const out = [];
+    for (const part of testCmd.split(/&&|\|\||;|\|/)) {
+        const w = part.trim().split(/\s+/).filter(Boolean);
+        let i = 0;
+        while (i < w.length && /^(npx|python3?|-m|--no-install)$/.test(w[i]) && !(w[i].startsWith("python") && w[i + 1] && !w[i + 1].startsWith("-") && w[i + 1] !== "-m"))
+            i++;
+        const tool = w[i];
+        if (!tool)
+            continue;
+        let args = [];
+        if (/^(pytest|jest|vitest|mocha)$/.test(tool) || (tool === "node" && w[i + 1] === "--test")) {
+            const rest = w.slice(tool === "node" ? i + 2 : i + 1);
+            for (let j = 0; j < rest.length; j++) {
+                if (/^(-k|-m|-c|-p|--rootdir|--config|-t)$/.test(rest[j])) {
+                    j++;
+                    continue;
+                }
+                if (!rest[j].startsWith("-") && rest[j] !== "run")
+                    args.push(rest[j]);
+            }
+        }
+        else if (/^(python3?|node|sh|bash)$/.test(tool)) {
+            const a = w.slice(i + 1).find((x) => !x.startsWith("-"));
+            if (a && /\.(py|m?js|cjs|ts|sh)$/.test(a))
+                args = [a];
+        }
+        for (const a of args)
+            if (!existsSync(resolve(cwd, a.split("::")[0])))
+                out.push(a.split("::")[0]);
+    }
+    return [...new Set(out)];
+}
+/**
+ * Project files reachable through relative imports from `files` (JS/TS `from "./x.ts"` / `import("../y")`, Python
+ * `from .x import` stays out), so committing a card's files also commits the helpers they need. Folders are expanded to
+ * their code files. Only paths inside cwd; at most 200 files.
+ */
+export function importClosure(cwd, files) {
+    const root = resolve(cwd);
+    const seen = new Set();
+    const queue = [];
+    const pushFile = (rel) => { if (!seen.has(rel)) {
+        seen.add(rel);
+        queue.push(rel);
+    } };
+    for (const f of files) {
+        const abs = resolve(root, f);
+        try {
+            if (statSync(abs).isDirectory()) {
+                for (const e of readdirSync(abs))
+                    if (/\.(m?[jt]sx?|cjs)$/.test(e))
+                        pushFile(relative(root, join(abs, e)));
+            }
+            else
+                pushFile(relative(root, abs));
+        }
+        catch { /* missing */ }
+    }
+    while (queue.length && seen.size < 200) {
+        const rel = queue.shift();
+        if (!/\.(m?[jt]sx?|cjs)$/.test(rel))
+            continue;
+        let src = "";
+        try {
+            src = readFileSync(join(root, rel), "utf8");
+        }
+        catch {
+            continue;
+        }
+        for (const m of src.matchAll(/(?:from\s+|import\s*\(\s*|require\s*\(\s*)["'](\.{1,2}\/[^"']+)["']/g)) {
+            const base = resolve(root, dirname(rel), m[1]);
+            for (const cand of [base, `${base}.ts`, `${base}.tsx`, `${base}.js`, `${base}.mjs`, join(base, "index.ts"), join(base, "index.js")]) {
+                if (!cand.startsWith(root + "/"))
+                    break;
+                try {
+                    if (statSync(cand).isFile()) {
+                        pushFile(relative(root, cand));
+                        break;
+                    }
+                }
+                catch { /* next */ }
+            }
+        }
+    }
+    return [...seen];
+}
+/** The folders and files a check command runs, existing or not (pytest legal → legal; python scripts/x.py → scripts/x.py). */
+export function checkPathsOf(cwd, testCmd) {
+    const words = testCmd.split(/[\s;&|]+/).map((w) => w.split("::")[0]).filter((w) => w && !w.startsWith("-") && !/^(npx|npm|node|python3?|pytest|jest|vitest|mocha|sh|bash|test|true|run|exec)$/.test(w));
+    return [...new Set([...missingCheckPaths(cwd, testCmd), ...words.filter((w) => existsSync(join(cwd, w)))])];
+}
+function run(cmd, args, cwd, timeoutMs = 20_000, extraEnv = {}) {
+    // its own process group, so a timeout kills the whole tree: killing only the shell left hung `node --test` children
+    // running for hours (DineFlow US0403)
     return new Promise((res) => {
-        execFile(cmd, args, { cwd, timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024, env: { ...process.env, GIT_TERMINAL_PROMPT: "0", NO_COLOR: "1" } }, (err, stdout, stderr) => {
-            res({ code: err ? (typeof err.code === "number" ? err.code : 1) : 0, out: `${stdout ?? ""}${stderr ?? ""}`.trim() });
-        });
+        const child = spawn(cmd, args, { cwd, detached: true, env: { ...process.env, GIT_TERMINAL_PROMPT: "0", NO_COLOR: "1", ...extraEnv } });
+        let out = "", size = 0, timedOut = false;
+        const add = (b) => { if (size < 16 * 1024 * 1024) {
+            out += b.toString();
+            size += b.length;
+        } };
+        child.stdout?.on("data", add);
+        child.stderr?.on("data", add);
+        const timer = setTimeout(() => { timedOut = true; try {
+            process.kill(-child.pid, "SIGKILL");
+        }
+        catch {
+            try {
+                child.kill("SIGKILL");
+            }
+            catch { /* gone */ }
+        } }, timeoutMs);
+        child.on("error", (e) => { clearTimeout(timer); res({ code: 1, out: `${out}${errMsg(e)}`.trim() }); });
+        child.on("close", (code) => { clearTimeout(timer); res({ code: timedOut ? 1 : code ?? 1, out: out.trim(), ...(timedOut ? { timedOut: true } : {}) }); });
     });
 }
+/**
+ * A fingerprint of the work in the folder (tracked changes and untracked files), so the no-progress stop counts real
+ * edits as progress: US0412 was stopped after 46 min of edits to orders.ts and server.mjs because its check kept
+ * saying the same last file was missing.
+ */
+export async function workFingerprint(cwd) {
+    const d = await run("git", ["diff", "HEAD"], cwd, 20_000);
+    const u = await run("git", ["ls-files", "--others", "--exclude-standard"], cwd, 20_000);
+    const h = createHash("sha1").update(d.out);
+    for (const f of u.out.split("\n").filter((x) => x && !x.startsWith(".stitap/"))) {
+        try {
+            const st = statSync(join(cwd, f));
+            h.update(`${f}:${st.size}:${st.mtimeMs}`);
+        }
+        catch { /* gone */ }
+    }
+    return h.digest("hex").slice(0, 12);
+}
+/** Files named in a card's "REUSE FIRST" section (absolute paths; a folder counts by its code files). */
+export function reuseFirstSources(body) {
+    const m = body.match(/\nREUSE FIRST[^\n]*\n([\s\S]*?)\n\s*\n/);
+    if (!m)
+        return [];
+    const out = [];
+    for (const line of m[1].split("\n"))
+        for (const p of line.match(/\/[^\s,()]+/g) ?? []) {
+            try {
+                if (statSync(p).isDirectory())
+                    for (const f of readdirSync(p)) {
+                        if (/\.(m?[jt]s|py)$/.test(f))
+                            out.push(join(p, f));
+                    }
+                else if (/\.(m?[jt]s|py|html|css)$/.test(p))
+                    out.push(p);
+            }
+            catch { /* not there */ }
+        }
+    return [...new Set(out)].map((path) => ({ path }));
+}
+/** Every name the test files import from the module node complained about, that the module does not export. */
+export function missingExportsHint(cwd, paths, out) {
+    const m = out.match(/requested module '([^']+)' does not provide an export named '(\w+)'/);
+    if (!m)
+        return "";
+    const spec = m[1];
+    const files = [];
+    for (const p of paths) {
+        try {
+            const st = statSync(join(cwd, p));
+            if (st.isDirectory()) {
+                for (const f of readdirSync(join(cwd, p)))
+                    if (/\.(m?[jt]s)$/.test(f))
+                        files.push(join(p, f));
+            }
+            else
+                files.push(p);
+        }
+        catch { /* gone */ }
+    }
+    const wanted = new Set();
+    let modPath = "";
+    for (const f of files) {
+        let t = "";
+        try {
+            t = readFileSync(join(cwd, f), "utf8");
+        }
+        catch {
+            continue;
+        }
+        for (const im of t.matchAll(/import\s*\{([^}]*)\}\s*from\s*["']([^"']+)["']/g)) {
+            if (im[2] !== spec)
+                continue;
+            modPath ||= resolve(cwd, f, "..", spec);
+            for (const n of im[1].split(",")) {
+                const name = n.trim().split(/\s+as\s+/)[0].replace(/^type\s+/, "");
+                if (name)
+                    wanted.add(name);
+            }
+        }
+    }
+    if (!modPath || !wanted.size)
+        return "";
+    let src = "";
+    try {
+        src = readFileSync(modPath, "utf8");
+    }
+    catch {
+        return "";
+    }
+    const have = new Set();
+    for (const x of src.matchAll(/export\s+(?:default\s+)?(?:async\s+)?(?:function\*?|const|let|var|class|interface|type|enum)\s+(\w+)/g))
+        have.add(x[1]);
+    for (const x of src.matchAll(/export\s*\{([^}]*)\}/g))
+        for (const n of x[1].split(",")) {
+            const name = n.trim().split(/\s+as\s+/).pop();
+            if (name)
+                have.add(name);
+        }
+    const missing = [...wanted].filter((n) => !have.has(n));
+    if (!missing.length)
+        return "";
+    return `MISSING EXPORTS — the test imports ${missing.length} name(s) that ${relative(cwd, modPath)} does not export: ${missing.join(", ")}. ` +
+        `Node reports only the first one. Add and export ALL of them in ${relative(cwd, modPath)} (implement each to match how the test uses it), or remove them from the test only if the card does not need them; then run the check again.`;
+}
+/** What to tell a worker whose check was killed for running too long. */
+export function checkTimeoutHint(cmd, seconds) {
+    const node = /\bnode\b[^;&|]*--test\b/.test(cmd);
+    return `CHECK TIMED OUT — \`${cmd}\` was still running after ${seconds} s and was killed, so it fails even if every test printed above passed. ` +
+        "A test never finished: something keeps waiting (an open server or socket, an unread or uncancelled stream, an SSE connection, a timer or interval, an awaited promise that never resolves). " +
+        (node ? "In node --test: give each test a time limit (`test(name, { timeout: 5000 }, fn)`) so the stuck one fails by name; close servers with `server.closeAllConnections()` before `server.close()`; " +
+            "cancel stream readers (`await reader.cancel()`) and abort fetches; clear timers; note `reader.read()` takes no callback, it returns a promise. " : "") +
+        "Run the check yourself with a short limit, find the test that does not finish, and fix that test or the code it waits on.";
+}
 const tail = (s, n = 4000) => (s.length > n ? `…${s.slice(-n)}` : s);
+const INTERRUPT_LIMIT = 5;
+/** sh -n on a command: the parse error's first line, or null when the shell accepts it. */
+export function badShell(cmd) {
+    const r = spawnSync("/bin/sh", ["-n", "-c", cmd], { encoding: "utf8", timeout: 5000 });
+    if (r.status === 0)
+        return null;
+    return (r.stderr || r.stdout || `exit ${r.status}`).split("\n").map((l) => l.replace(/^\/bin\/sh: (-c: )?(line \d+: )?/, "")).filter(Boolean)[0] ?? `exit ${r.status}`;
+}
 export class KanbanBoard {
     rt;
+    /** background work started by a finished card (capability wiki pages); shutdown waits for it */
+    pending = new Set();
+    /** wiki pages of worktree cards, written once their work is merged into the main checkout */
+    afterMerge = new Map();
+    pendingAbort = new AbortController();
+    working = new Set();
+    /** Card sessions still finishing (after their runners were interrupted at shutdown), waited for at most `ms`. */
+    async settleWork(ms = 15_000) { let t; await Promise.race([Promise.allSettled([...this.working]), new Promise((r) => { t = setTimeout(r, ms); })]); clearTimeout(t); }
+    async drain() { while (this.pending.size)
+        await Promise.allSettled([...this.pending]); }
+    /** cancel background work still running (its open model request would keep the process alive after shutdown) */
+    abortPending() { this.pendingAbort.abort(); this.pendingAbort = new AbortController(); }
     active = new Set();
     /** named boards, the active board, saving/restoring, and links between tickets on any board */
     boards;
     /** projects: named groups of boards with their working folders */
     projects;
+    /** fetch used to ask container registries whether pinned images exist (tests replace it) */
+    imageFetch;
     constructor(rt) {
         this.rt = rt;
         this.boards = new Boards(rt, this);
@@ -130,7 +412,7 @@ export class KanbanBoard {
             depends_on: (p.depends_on ?? []).map((d) => this.get(d)?.id ?? d), review: !!p.review, comments: [], created_at: now, updated_at: now, attempts: 0,
             ...(parent ? { parent } : {}), ...(p.links?.length ? { links: p.links } : {}), ...(p.acceptance?.length ? { acceptance: p.acceptance } : {}),
             ...(p.test_cmd ? { test_cmd: p.test_cmd } : {}), ...(p.spec ? { spec: p.spec } : {}), ...(p.cwd ? { cwd: p.cwd } : {}), ...(folder ? { folder } : {}), ...(p.functional?.length ? { functional: p.functional } : {}),
-            ...(p.kind ? { kind: p.kind } : {}), ...(p.writes_tests ? { writes_tests: true } : {}), ...(p.review_flags?.length ? { review_flags: p.review_flags } : {}), ...(p.section ? { section: p.section } : {}), ...(p.summary ? { summary: p.summary } : {}), ...(p.test_cases?.length ? { test_cases: p.test_cases } : {}), ...(p.files?.length ? { files: p.files } : {}), ...(p.exports && Object.keys(p.exports).length ? { exports: p.exports } : {}), ...(p.order !== undefined ? { order: p.order } : {}),
+            ...(p.kind ? { kind: p.kind } : {}), ...(p.writes_tests ? { writes_tests: true } : {}), ...(p.review_flags?.length ? { review_flags: p.review_flags } : {}), ...(p.tools?.length ? { tools: p.tools } : {}), ...(p.assignee && p.assignee !== "local" ? { assignee: p.assignee } : {}), ...(p.section ? { section: p.section } : {}), ...(p.summary ? { summary: p.summary } : {}), ...(p.test_cases?.length ? { test_cases: p.test_cases } : {}), ...(p.files?.length ? { files: p.files } : {}), ...(p.exports && Object.keys(p.exports).length ? { exports: p.exports } : {}), ...(p.order !== undefined ? { order: p.order } : {}),
             history: [{ at: now, from: null, to: status, by: "user", reason: "created" }], commits: [] };
         this.save(c);
         this.rollup(c.parent);
@@ -139,10 +421,33 @@ export class KanbanBoard {
     }
     update(ref, patch, meta = {}) {
         const c = this.need(ref);
+        // hybrid mode: a local card that gets blocked goes straight to the external worker (kanban.escalate_to, e.g. "claude")
+        // instead of waiting for a person — no card sits blocked for hours. Missing tests / a malformed check stay with a person.
+        const escalateTo = this.cfg.escalate_to;
+        let escalated = false;
+        if (patch.status === "blocked" && c.status !== "blocked" && escalateTo && escalateTo !== "local" && isLocal({ ...c, ...patch }) && c.type !== "epic"
+            && !/test files missing|test command malformed/.test(meta.reason ?? "")) {
+            patch = { ...patch, status: "ready", assignee: escalateTo };
+            escalated = true;
+        }
         const n = { ...c, ...patch };
         if (patch.status && patch.status !== c.status)
             n.history = [...(c.history ?? []), { at: Date.now(), from: c.status, to: patch.status, by: meta.by ?? "agent", ...(meta.reason ? { reason: meta.reason } : {}) }];
         this.save(n);
+        // a card that stops being worked here (done, blocked, re-queued or handed to an external worker) gives up its commit-key
+        // lock, or the hook refuses every other commit until the next run
+        if (!this.active.has(n.id) && (n.status !== "running" || !isLocal(n)))
+            this.releaseLock(n);
+        if (escalated)
+            this.comment(n.id, `Blocked for the local model (${meta.reason ?? "no progress"}); handed to ${escalateTo} (kanban.escalate_to) so it does not wait for a person.`, "system");
+        // board memory: a card that just finished adds its lessons and its one-line episode (no model call)
+        if (patch.status === "done" && c.status !== "done" && n.type !== "epic") {
+            try {
+                const k = `kanban_memory:${n.board ?? "default"}`;
+                this.rt.db.setMeta(k, remember(this.boardMemory(n.board), n));
+            }
+            catch { /* memory is optional */ }
+        }
         this.rollup(n.parent);
         return n;
     }
@@ -201,6 +506,10 @@ export class KanbanBoard {
     cwdOf(c) {
         if (c.worktree?.cwd && existsSync(c.worktree.cwd))
             return c.worktree.cwd;
+        return this.projectDirOf(c);
+    }
+    /** The card's project folder in the main checkout (never its worktree): where the capability index lives. */
+    projectDirOf(c) {
         const base = expandHome(c.cwd || this.projects.folderFor(c.board, c.folder) || this.boards.projectOf(c.board) || this.projects.primary(this.projects.ofBoard(c.board))?.path || this.cfg.cwd || this.rt.defaultCwd());
         return isAbsolute(base) ? base : resolve(base);
     }
@@ -261,12 +570,66 @@ export class KanbanBoard {
                     writeFileSync(hookPath, HOOK);
                     chmodSync(hookPath, 0o755);
                     writeFileSync(join(gd, "stitap-card"), c.key);
+                    this.writeExternalKeys(gd);
                 }
             }
             catch (e) {
                 log.warn(`kanban: could not install commit hook: ${errMsg(e)}`);
             }
         }
+    }
+    /**
+     * The check passed but the worker never committed (seen: a model re-checking finished work for hours instead of running
+     * git commit). Commit the card's own files — its listed files and the paths its check runs — under its key, so a
+     * finished card is not failed for a missing commit. Nothing else in the working tree is touched. (cfg kanban.auto_commit)
+     */
+    /**
+     * The test files a card that writes its own tests is checked with (the files whose test names match its check's name
+     * filter). They are the card's work too: US01526's tests/maps.test.ts was never committed, because only card.files
+     * were checked, so a clean checkout lost the card's tests.
+     */
+    ownTestFiles(c) {
+        if (!c.test_cmd || !this.writesOwnTests(c))
+            return [];
+        const cwd = this.cwdOf(c);
+        const pat = namePattern(cwd, c.test_cmd);
+        return pat === undefined ? [] : testFilesMatching(cwd, pat);
+    }
+    async autoCommit(c) {
+        if (this.cfg.auto_commit === false || !c.key || !c.test_cmd)
+            return false;
+        const cwd = this.cwdOf(c);
+        if (!(await this.gitDir(cwd)))
+            return false;
+        const t = await this.runTests(c.id);
+        if (t.code !== 0)
+            return false;
+        // the paths the check runs (pytest legal → legal/, python scripts/x.py → scripts/x.py): words of the command that exist on disk
+        const checkPaths = c.test_cmd.split(/[\s;&|]+/).map((w) => w.split("::")[0]).filter((w) => w && !w.startsWith("-") && existsSync(join(cwd, w)));
+        const paths = [...new Set([...(c.files ?? []).filter((f) => existsSync(join(cwd, f))), ...checkPaths, ...this.ownTestFiles(c)])]
+            .filter((p) => p && p !== "." && !p.startsWith("..") && !isAbsolute(p));
+        if (!paths.length)
+            return false;
+        // also the new or changed files those files import (seen: a component committed without the helper it imports, so a
+        // clean checkout failed the type check)
+        for (const extra of importClosure(cwd, paths))
+            if (!paths.includes(extra))
+                paths.push(extra);
+        const add = await run("git", ["add", "--", ...paths], cwd);
+        if (add.code !== 0)
+            return false;
+        const staged = await run("git", ["diff", "--cached", "--name-only"], cwd);
+        if (!staged.out.trim())
+            return false;
+        const msg = `${c.key}: ${c.title}\n\nCommitted by the harness: the card's check \`${c.test_cmd}\` passed but the worker did not commit.`;
+        const r = await run("git", ["commit", "-m", msg], cwd);
+        if (r.code !== 0) {
+            log.warn(`kanban: auto-commit failed: ${tail(r.out, 300)}`);
+            return false;
+        }
+        this.comment(c.id, `The check passed but the work was not committed; the harness committed ${staged.out.trim().split("\n").length} file(s) under ${c.key}.`, "system");
+        await this.syncCommits(c.id).catch(() => 0);
+        return true;
     }
     /** Null when the card's work is in git under its key; otherwise what is missing. Cards outside a git repo are not checked. */
     async uncommitted(c) {
@@ -279,8 +642,17 @@ export class KanbanBoard {
         const problems = [];
         if (!this.need(c.id).commits?.length)
             problems.push(`no commit message starts with ${c.key}. Commit the work as "${c.key}: …". If the files were already complete before this ticket, record that with: git commit --allow-empty -m "${c.key}: already done by <KEY>"`);
-        if (c.files?.length) {
-            const r = await run("git", ["status", "--porcelain", "--", ...c.files], cwd);
+        // files the worker wrote in its session count too, not only the ones the card lists: the reopened US0405 copied
+        // apps/console/auth.mjs and apps/console/public/m/ and was marked done with them untracked
+        let written = [];
+        try {
+            written = this.sessionCalls(c).filter((k) => ["write_file", "patch"].includes(k.name)).map((k) => String(k.args.path ?? k.args.file ?? ""))
+                .filter(Boolean).map((f) => relative(cwd, resolve(cwd, f))).filter((f) => !f.startsWith("..") && !f.startsWith(".stitap/") && existsSync(join(cwd, f)));
+        }
+        catch { /* no session */ }
+        const mine = [...new Set([...(c.files ?? []), ...this.ownTestFiles(c), ...written])];
+        if (mine.length) {
+            const r = await run("git", ["status", "--porcelain", "--", ...mine], cwd);
             const dirty = r.code === 0 ? r.out.split("\n").filter(Boolean).map((l) => l.replace(/^\s*\S+\s+/, "")) : [];
             if (dirty.length)
                 problems.push(`not committed (new or modified): ${dirty.join(", ")}`);
@@ -298,18 +670,231 @@ export class KanbanBoard {
         await this.syncCommits(c.id).catch(() => 0);
     }
     // ── tests ─────────────────────────────────────────────────────
+    /**
+     * The JavaScript tools a card's done command runs through npx/npm when the project has no package.json yet. Measured with
+     * Flint 40B: the first cookie card's check was "npx tsc --noEmit && npx eslint …" in an empty folder; no card set the project
+     * up, and the worker spent two hours reading the spec and searching the disk for a project that did not exist.
+     */
+    missingBase(c) {
+        if (!c.test_cmd || c.kind === "base" || existsSync(join(this.cwdOf(c), "package.json")))
+            return [];
+        if (!/(^|[\s;&|(])(npx|npm|pnpm|yarn)\s/.test(c.test_cmd))
+            return [];
+        const tools = [...c.test_cmd.matchAll(/\bnpx\s+(?:--?[\w-]+(?:=\S+)?\s+)*([@\w][\w@/.-]*)/g)].map((m) => m[1]);
+        return [...new Set(tools.length ? tools : ["npm"])];
+    }
+    /** The setup card that gives the project what its cards' checks run (one per board and folder, reused while it is open). */
+    baseCard(c, tools) {
+        const cwd = this.cwdOf(c);
+        const open = this.list().find((x) => x.kind === "base" && x.status !== "done" && this.cwdOf(x) === cwd);
+        if (open)
+            return open;
+        const PKG = { tsc: ["typescript"], eslint: ["eslint", "@eslint/js", "typescript-eslint"], vitest: ["vitest"], jest: ["jest"], tsx: ["tsx"], playwright: ["@playwright/test"], prettier: ["prettier"] };
+        const pkgs = [...new Set(tools.flatMap((t) => PKG[t] ?? (t === "npm" ? [] : [t])))];
+        const ts = tools.includes("tsc"), lint = tools.includes("eslint");
+        const steps = [
+            "Run npm init -y, then set \"private\": true and \"type\": \"module\" in package.json.",
+            pkgs.length ? `Install the tools the board's checks run: npm install --save-dev ${pkgs.join(" ")}` : "",
+            ts ? "Write tsconfig.json: strict true, target ES2022, module and moduleResolution NodeNext, include [\"src\"], noEmit true." : "",
+            ts ? "Write src/index.ts containing only: export {}; (tsc needs one input file; later cards add the real code)." : "",
+            lint ? "Write eslint.config.js (flat config): export default tseslint.config(js.configs.recommended, ...tseslint.configs.recommended), importing js from \"@eslint/js\" and tseslint from \"typescript-eslint\"." : "",
+            "Write .gitignore with node_modules/ and dist/.",
+            `Commit package.json, package-lock.json and these files with a message starting with the card key.`,
+        ].filter(Boolean);
+        const check = ["test -f package.json", ...(ts ? ["npx --no-install tsc --noEmit"] : []), ...(lint ? ["npx --no-install eslint ."] : []),
+            ...tools.filter((t) => !["tsc", "eslint", "npm"].includes(t)).map((t) => `npx --no-install ${t} --version`)].join(" && ");
+        const card = this.create({ title: `Set up the project base (${pkgs.length ? pkgs.join(", ") : "package.json"})`, type: "task", parent: c.parent, board: c.board, cwd: c.cwd,
+            kind: "base", priority: (c.priority ?? 0) + 1, test_cmd: check,
+            files: ["package.json", ...(ts ? ["tsconfig.json"] : []), ...(lint ? ["eslint.config.js"] : [])],
+            body: [`The project folder has no package.json, but ${c.key ?? c.id} and later cards check their work with: ${c.test_cmd}`,
+                "This card only sets up the project so those checks can run. Do not write any feature code and do not read the design spec.", "",
+                "STEPS", ...steps.map((x, i) => `${i + 1}. ${x}`)].join("\n"),
+            acceptance: [`${check} exits 0`, "No feature code is written"] });
+        return card;
+    }
+    /**
+     * Whether the card must write its own check's tests: marked so, or the check runs a test path that does not exist
+     * and no other open card on the board will provide it (no tests card, no card listing a file there). Without this a
+     * card like "pytest operations -q" with no operations/ folder is told "the tests are provided" and can never pass.
+     */
+    writesOwnTests(c) {
+        if (c.writes_tests)
+            return true;
+        if (!c.test_cmd || c.kind === "tests")
+            return false;
+        const miss = missingCheckPaths(this.cwdOf(c), c.test_cmd).map((p) => p.replace(/^\.\//, "").replace(/\/$/, ""));
+        if (!miss.length)
+            return false;
+        const others = this.list(undefined, c.board).filter((x) => x.id !== c.id && x.status !== "done" && x.type !== "epic");
+        return !others.some((x) => x.kind === "tests" || (x.files ?? []).some((f) => miss.some((m) => f === m || f.startsWith(m + "/"))));
+    }
     missingTestFiles(c) {
         if (!c.test_cmd || c.kind === "tests" || c.writes_tests)
             return []; // the card that WRITES the tests may not need them to exist yet
         const cwd = this.cwdOf(c);
         return [...c.test_cmd.matchAll(/(?:^|\s)((?:\.\/)?tests?\/[\w./-]+\.(?:m?js|ts))\b/g)].map((m) => m[1]).filter((p) => !existsSync(join(cwd, p)));
     }
+    /**
+     * The card's done checks without changing its state: files built (no placeholders), work committed under the key,
+     * and the test command. A worker's goal loop asks this after each turn instead of a judge model; the reason carries
+     * the real failure (the test output), which is what the next turn needs to fix.
+     */
+    async quickCheck(ref) {
+        const c = this.need(ref);
+        if (c.files?.length || (c.exports && Object.keys(c.exports).length)) {
+            const bad = [...checkBuilt(this.cwdOf(c), c.files, c.exports), ...stubFiles(this.cwdOf(c), c.files)];
+            if (bad.length)
+                return { done: false, reason: `not built yet: ${bad.join("; ")}` };
+        }
+        if (c.test_cmd) {
+            const t = await this.runTests(c.id);
+            if (t.code !== 0)
+                return { done: false, reason: `the definition of done \`${c.test_cmd}\` exits ${t.code}:\n${tail(t.output, 1200)}` };
+        }
+        // the card's own source files must compile: Node runs .ts without type checks, so a check can pass while tsc fails
+        // (US01523 ended "done" a minute after the after-edit note showed its tsc errors, then broke US0146/US0141/US0142)
+        if (c.test_cmd && this.cfg.compile_gate !== false && c.files?.length) {
+            const errs = await compileErrors(c.files.filter((f) => /\.(m?[jt]sx?|cts|py)$/.test(f)), this.cwdOf(c)).catch(() => []);
+            if (errs.length)
+                return { done: false, reason: `the definition of done needs the card's files to compile, and they do not:\n${errs.slice(0, 12).map((e) => `- ${e}`).join("\n")}` };
+        }
+        // retried for breaking earlier cards: its own check passing is not enough (US01518 "finished" in 7 minutes on that)
+        if (/^breaks the check of/.test(c.last_failure ?? "")) {
+            const broken = await this.regressions(c);
+            if (broken.length)
+                return { done: false, reason: `earlier cards still break — their checks passed before this card:\n${broken.map((b) => `- ${b.key}: \`${b.cmd}\` → exit ${b.code}\n${tail(b.out, 500)}`).join("\n")}` };
+        }
+        let unsaved = await this.uncommitted(c);
+        if (unsaved && await this.autoCommit(c))
+            unsaved = await this.uncommitted(this.need(c.id));
+        if (unsaved)
+            return { done: false, reason: unsaved };
+        return { done: true, reason: c.test_cmd ? `\`${c.test_cmd}\` passes and the work is committed under ${c.key ?? c.id}` : "files built and committed" };
+    }
+    /** The card's check run before the worker starts, as a prompt section: what already passes and what is left. */
+    async stateNote(c) {
+        try {
+            const q = await this.quickCheck(c.id);
+            const failing = /^(not built yet|the definition of done|earlier cards still break)/.test(q.reason);
+            const what = q.done
+                ? "The definition of done already passes and the work is committed. Check the acceptance criteria against the existing files; if they hold, finish now with your report, otherwise make only the missing change."
+                : failing
+                    ? `The check does not pass yet: ${q.reason}\nMake it pass.`
+                    : `The definition of done ALREADY PASSES on the files as they are; only this is missing: ${q.reason}\nCheck the acceptance criteria against the existing files, change only what they still need, commit with ${c.key ?? "the card key"}, and finish.`;
+            return `\n\nCURRENT STATE (the card's check, run just now):\n${what}`;
+        }
+        catch {
+            return "";
+        }
+    }
+    /**
+     * A card writing its own tests whose name filter only matches OTHER cards' tests: `npm test -- fleet` passed on
+     * US01524's "evFleet: …" tests while US01523 had none. The card's tests are the files its commits or its uncommitted
+     * work touch. Empty when there is no filter, no git, or one matching file is the card's.
+     */
+    async othersTestsOnly(c, cwd) {
+        const pat = namePattern(cwd, c.test_cmd ?? "");
+        if (pat === undefined || !c.key)
+            return [];
+        const files = testFilesMatching(cwd, pat);
+        if (!files.length)
+            return []; // hollowCheck already says no test matches
+        const log = await run("git", ["log", "--all", "-i", `--grep=^${c.key}\\b`, "--name-only", "--format="], cwd);
+        const st = await run("git", ["status", "--porcelain", "--untracked-files=all"], cwd);
+        if (log.code !== 0 || st.code !== 0)
+            return [];
+        const mine = new Set([...log.out.split("\n"), ...st.out.split("\n").map((l) => l.slice(3))].map((l) => l.trim()).filter(Boolean));
+        if (files.some((f) => mine.has(f)))
+            return [];
+        return [`the check filters tests by name "${pat}", and the only tests it runs belong to other cards (${files.slice(0, 4).join(", ")}). ` +
+                `This card's own tests are missing: write them in a new file with names containing "${pat}" that check this card's acceptance criteria.`];
+    }
     /** Run the card's test command. The result is stored on the card. */
     async runTests(ref) {
         const c = this.need(ref);
         if (!c.test_cmd)
             throw new Error(`${c.key ?? c.id} has no test_cmd`);
-        const r = await run("/bin/sh", ["-c", c.test_cmd], this.cwdOf(c), (this.cfg.test_timeout_s ?? 600) * 1000);
+        const cwd = this.cwdOf(c);
+        const r = await run("/bin/sh", ["-c", c.test_cmd], cwd, (this.cfg.test_timeout_s ?? 600) * 1000, { PATH: checkPath(cwd) });
+        // node stops at the FIRST missing export ("does not provide an export named X"), so a model fixes one name per run, or
+        // none: list every name the check's test files import from that module and the module lacks (DineFlow US0417 missed six
+        // and spent hours on the first)
+        if (r.code !== 0 && /does not provide an export named/.test(r.out)) {
+            const hint = missingExportsHint(cwd, checkPathsOf(cwd, c.test_cmd ?? ""), r.out);
+            if (hint)
+                r.out += `\n\n${hint}`;
+        }
+        // the check never finished and was killed: say so, or the worker sees only the tests that passed and "exit 1" (US0403
+        // on DineFlow: an SSE test kept a stream open, the check hung for 10 minutes each try, and two attempts saw only "✔ …")
+        if (r.timedOut)
+            r.out += `\n\n${checkTimeoutHint(c.test_cmd, this.cfg.test_timeout_s ?? 600)}`;
+        // a failing npm-script check: show what npm really ran (a doubled argument or a placeholder script is then visible)
+        if (r.code !== 0) {
+            const ran = expandNpmCheck(cwd, c.test_cmd);
+            if (ran)
+                r.out += `\n\nThe check ran: \`${ran}\` (npm expands the script from package.json and adds the words after \`--\`).`;
+        }
+        if (r.code !== 0) {
+            const hint = outsidePathHint(cwd, r.out);
+            if (hint)
+                r.out += `\n\n${hint}`;
+        }
+        // the check runs a test folder or file that does not exist (pytest exit 4 "no tests ran" / "file or directory not
+        // found"): say where to create it in the failure itself — US0185 got this once in its prompt, then saw only "no tests
+        // ran" for an hour and never wrote the test file
+        if (r.code !== 0) {
+            const cmd = c.test_cmd ?? "";
+            const miss = missingCheckPaths(cwd, cmd);
+            if (miss.length)
+                r.out += `\n\nMISSING TEST FILES: \`${cmd}\` runs ${miss.map((p) => `\`${p}\``).join(", ")}, which do${miss.length === 1 ? "es" : ""} not exist. ` +
+                    (this.writesOwnTests(c) ? `Write the card's tests there now with write_file (for example ${miss.map((p) => /\.[a-z]+$/.test(p) ? p : `${p.replace(/\/$/, "")}/${/pytest|python/.test(cmd) ? "test_card.py" : "card.test.mjs"}`).join(", ")}), then run the check again.` : "Copy the provided tests there first.");
+        }
+        // a check the card wrote itself must be able to fail: refuse one that passes without proving anything
+        if (r.code === 0 && this.writesOwnTests(c)) {
+            const hollow = [...hollowCheck(cwd, c.test_cmd), ...await this.othersTestsOnly(c, cwd)];
+            if (hollow.length) {
+                r.code = 1;
+                r.out += `\n\nHOLLOW CHECK — the check passed but proves nothing:\n${hollow.map((x) => `- ${x}`).join("\n")}\n` +
+                    "A check must fail when the work is missing or broken. Make it test the real thing (read the file and check its content, run the code, or call the service). " +
+                    "If the service cannot run on this machine, do not fake a pass: make that part of the check fail with a clear message and comment on this card that it needs the service.";
+            }
+        }
+        // reuse first (kanban.reuse_required: block | warn | off): a card whose READY TOOLS hold a tested module from an earlier
+        // project (an example project or another of the owner's projects) must build on it — copy and adapt, or import —
+        // instead of writing the same thing again. DineFlow US0401/US0402 matched cookie-company modules and used none.
+        if (r.code === 0 && this.cfg.reuse_required !== "off") {
+            const miss = await this.reuseMissing(c, cwd);
+            if (miss.length) {
+                const text = `REUSE MISSING — ready, tested code from earlier projects covers this card, and none of it was used:\n${miss.map((m) => `- ${m.id}: ${m.summary}\n  source: ${m.path}`).join("\n")}\n` +
+                    "Copy the source into this project (keep its structure, change names, data paths and settings for this project) or import it, then make the check pass again. " +
+                    "If it truly does not fit, put one line `NO REUSE: <the reason>` (at least 6 words) at the top of the card's main file; a person reads that reason.";
+                if (this.cfg.reuse_required === "warn")
+                    this.comment(c.id, text, "system");
+                else {
+                    r.code = 1;
+                    r.out += `\n\n${text}`;
+                }
+            }
+        }
+        // pinned container images must exist on their registry: a model invents names and versions (kartoza/vroom:0.24.0) and
+        // writes tests that assert the same invented strings, so the check alone cannot catch it (kanban.verify_images)
+        if (r.code === 0 && c.files?.length && this.cfg.verify_images !== false) {
+            const gone = await missingImages(cwd, c.files, this.imageFetch).catch(() => []);
+            if (gone.length) {
+                r.code = 1;
+                r.out += `\n\nIMAGE NOT FOUND — the check passed, but ${gone.length === 1 ? "this pinned image does" : "these pinned images do"} not exist:\n${gone.map((g) => `- ${g.ref} (in ${g.file}; ${g.registry}${g.registry === "ghcr.io" ? " says missing or private" : " says missing"})`).join("\n")}\n` +
+                    "Never guess an image name or version. Find the project's official image on its README or registry page (web_search / docs_lookup), pin a real release tag, and update the tests that assert it.";
+            }
+        }
+        // knowledge vault: a public page, label or invoice must not print an owner-marked placeholder (it shows "Pending")
+        if (r.code === 0 && c.files?.length) {
+            const leaks = vaultLeaks(cwd, c.files, readVault(cwd, c.spec));
+            if (leaks.length) {
+                r.code = 1;
+                r.out += `\n\nVAULT — public-facing files print owner-marked placeholder values:\n${leaks.map((l) => `- ${l.file} prints the ${l.name}`).join("\n")}\n` +
+                    "These values are placeholders until the owner confirms them: show \"Pending\" (or the pending status) there instead, and keep the value only in test data or internal config.";
+            }
+        }
         const res = { at: Date.now(), cmd: c.test_cmd, code: r.code, output: tail(r.out) };
         this.update(c.id, { test_result: res });
         return res;
@@ -317,7 +902,7 @@ export class KanbanBoard {
     /** Move a card to done only if its tests pass. */
     async complete(ref, by = "agent") {
         let c = this.need(ref);
-        const retry = () => (this.active.has(c.id) ? "running" : c.attempts >= (this.cfg.max_attempts ?? 5) ? "blocked" : "ready");
+        const retry = (detail = "") => this.failStatus(c.id, detail);
         // the board order is the plan: a ticket is not done before the tickets it depends on
         const done = new Set(this.listAll("done").map((x) => x.id));
         const waiting = c.depends_on.filter((d) => !done.has(d)).map((d) => this.get(d)?.key ?? d);
@@ -328,20 +913,30 @@ export class KanbanBoard {
         // a worker whose session ended in an error did not finish, whatever is on disk
         if (by === "worker" && /^\s*Error\b/.test(c.result ?? "")) {
             this.comment(c.id, `The worker session ended with an error, so the work is not counted: ${(c.result ?? "").slice(0, 300)}`, "system");
-            return { card: this.update(c.id, { status: retry() }, { by: "system", reason: "worker error" }), passed: false, detail: "worker session ended with an error" };
+            return { card: this.update(c.id, { status: retry("worker session ended with an error") }, { by: "system", reason: "worker error" }), passed: false, detail: "worker session ended with an error" };
         }
         if (c.files?.length || (c.exports && Object.keys(c.exports).length)) {
             const bad = [...checkBuilt(this.cwdOf(c), c.files, c.exports), ...stubFiles(this.cwdOf(c), c.files)];
             if (bad.length) {
                 this.comment(c.id, `Not built yet:\n- ${bad.join("\n- ")}`, "system");
-                return { card: this.update(c.id, { status: retry() }, { by: "system", reason: "files or exports missing" }), passed: false, detail: `not built: ${bad.join("; ")}` };
+                return { card: this.update(c.id, { status: retry(`not built: ${bad.join("; ")}`) }, { by: "system", reason: "files or exports missing" }), passed: false, detail: `not built: ${bad.join("; ")}` };
             }
         }
         // the work must be in git under the ticket key: committed, nothing of it left untracked or modified
-        const unsaved = await this.uncommitted(c);
+        let unsaved = await this.uncommitted(c);
+        if (unsaved && await this.autoCommit(c))
+            unsaved = await this.uncommitted(this.need(c.id));
         if (unsaved) {
+            // failing tests are the real problem: report them, not "not committed" (which reads the same every attempt and
+            // hid US01517's wrong-folder test behind the same-failure block)
+            const t0 = c.test_cmd && !this.missingTestFiles(c).length ? await this.runTests(c.id) : undefined;
+            if (t0 && t0.code !== 0) {
+                const detail = `tests failed (exit ${t0.code}): ${t0.output.split("\n").filter((l) => l.trim()).slice(-1)[0] ?? ""}`;
+                this.comment(c.id, `Tests failed (exit ${t0.code}): \`${t0.cmd}\`\n${tail(t0.output, 1500)}\n\nAlso not committed yet (commit once the check passes):\n${unsaved.replace(/^Work not committed:\n/, "")}`, "system");
+                return { card: this.update(c.id, { status: retry(detail) }, { by: "system", reason: "tests failed" }), passed: false, detail };
+            }
             this.comment(c.id, unsaved, "system");
-            return { card: this.update(c.id, { status: retry() }, { by: "system", reason: "work not committed" }), passed: false, detail: unsaved };
+            return { card: this.update(c.id, { status: retry(unsaved) }, { by: "system", reason: "work not committed" }), passed: false, detail: unsaved };
         }
         c = this.need(c.id);
         if (!c.test_cmd)
@@ -358,13 +953,313 @@ export class KanbanBoard {
                 if (!v.ok) {
                     const bad = v.checks.filter((x) => !x.ok).map((x) => `✖ ${x.name}: ${x.detail}`).join("\n");
                     this.comment(c.id, `Verification failed (evidence: ${v.evidenceDir}):\n${tail(bad, 2500)}`, "system");
-                    return { card: this.update(c.id, { status: this.active.has(c.id) ? "running" : c.attempts >= (this.cfg.max_attempts ?? 5) ? "blocked" : "ready" }, { by: "system", reason: "verification failed" }), passed: false, detail: "verification failed" };
+                    return { card: this.update(c.id, { status: retry("verification failed") }, { by: "system", reason: "verification failed" }), passed: false, detail: "verification failed" };
                 }
             }
+            // regression gate: the checks of finished cards must still pass after this card's change
+            const broken = await this.regressions(c);
+            if (broken.length) {
+                const detail = `breaks the check of ${broken.map((b) => b.key).join(", ")}`;
+                this.comment(c.id, `This card's own check passes, but it breaks earlier cards (their checks passed before):\n${broken.map((b) => `- ${b.key}: \`${b.cmd}\` → exit ${b.code}\n${tail(b.out, 600)}`).join("\n")}\nFix the change so those checks pass again.`, "system");
+                return { card: this.update(c.id, { status: retry(detail) }, { by: "system", reason: "breaks earlier cards" }), passed: false, detail };
+            }
+            // reuse gate: a new file that re-exports what an existing module already does (kanban.reuse_gate: warn | block | off)
+            const dups = this.cfg.reuse_gate === "off" ? [] : this.duplicates(c);
+            if (dups.length) {
+                const text = dups.map((d) => `- ${d.file} exports ${d.names.join(", ")}, which ${d.existing} already exports — import it instead of keeping a second copy`).join("\n");
+                if (this.cfg.reuse_gate === "block") {
+                    this.comment(c.id, `Reuse gate: this card rewrites code the project already has:\n${text}`, "system");
+                    return { card: this.update(c.id, { status: retry(`duplicates ${dups[0].existing}`) }, { by: "system", reason: "duplicates existing code" }), passed: false, detail: `duplicates ${dups[0].existing}` };
+                }
+                this.comment(c.id, `Reuse note (not blocking): this card may rewrite code the project already has:\n${text}`, "system");
+            }
+            this.harvest(c, by);
             return { card: this.update(c.id, { status: c.review ? "review" : "done" }, { by, reason: this.cfg.verify !== false && this.wantsVerification(c) ? "tests and verification passed" : "tests passed" }), passed: true, detail: "tests passed" };
         }
         this.comment(c.id, `Tests failed (exit ${t.code}): \`${t.cmd}\`\n${tail(t.output, 1500)}`, "system");
-        return { card: this.update(c.id, { status: this.active.has(c.id) ? "running" : c.attempts >= (this.cfg.max_attempts ?? 5) ? "blocked" : "ready" }, { by: "system", reason: "tests failed" }), passed: false, detail: `tests failed (exit ${t.code})` };
+        return { card: this.update(c.id, { status: retry(`tests failed (exit ${t.code}): ${t.output.split("\n").filter((l) => l.trim()).slice(-1)[0] ?? ""}`) }, { by: "system", reason: "tests failed" }), passed: false, detail: `tests failed (exit ${t.code})` };
+    }
+    /**
+     * The status after a failed attempt. The same failure as the previous attempt `kanban.same_failure_limit` times in a
+     * row (default 2) blocks the card with the doctor's diagnosis instead of spending the remaining attempts on it.
+     */
+    failStatus(id, detail) {
+        const c = this.need(id);
+        const sig = failureSignature(detail);
+        const same = sig && c.last_failure === sig ? (c.same_failures ?? 1) + 1 : 1;
+        this.update(id, { last_failure: sig, same_failures: same });
+        if (this.active.has(id))
+            return "running";
+        if (c.attempts >= (this.cfg.max_attempts ?? 5))
+            return "blocked";
+        const limit = Number(this.cfg.same_failure_limit ?? 2);
+        if (limit > 0 && same >= limit && c.attempts >= limit) {
+            const doc = this.doctor(c);
+            this.comment(id, `Blocked: ${same} attempts in a row failed the same way (${sig}), so another attempt is unlikely to help.` +
+                (doc.length ? `\nCard doctor:\n- ${doc.join("\n- ")}` : "") + "\nA person should look at the card (or re-plan it); resume it when it is fixed.", "system");
+            return "blocked";
+        }
+        return "ready";
+    }
+    /**
+     * Strong copy-from matches (modules from example projects or other projects) that the card's files do not build on.
+     * Used = a changed file imports it, or shares at least a fifth of its meaningful lines; `NO REUSE: <reason>` in a card
+     * file opts out (logged on the card).
+     */
+    async reuseMissing(c, cwd) {
+        const min = Number(this.cfg.reuse_min_score ?? 18);
+        const strong = (c.reuse ?? []).filter((r) => r.kind === "module" && /^example:|^module:[^/]+\//.test(r.id) && r.score >= min && r.hits.length >= 4 && /^copy /.test(r.how ?? ""))
+            .map((r) => ({ id: r.id, summary: r.summary.slice(0, 160), path: (r.how ?? "").replace(/^copy (or vendor )?/, "").replace(/ (into|\().*$/s, "").trim() }))
+            .filter((r) => r.path.startsWith("/") && existsSync(r.path) && resolve(r.path).indexOf(resolve(cwd) + "/") !== 0).slice(0, 2);
+        // sources a person or the design named on the card (a "REUSE FIRST" list of absolute paths): at least one must be used
+        const named = reuseFirstSources(c.body ?? "").filter((x) => resolve(x.path).indexOf(resolve(cwd) + "/") !== 0);
+        if (!strong.length && !named.length)
+            return [];
+        const st = await run("git", ["status", "--porcelain", "--untracked-files=all"], cwd);
+        const log = c.key ? await run("git", ["log", "--all", "-i", `--grep=^${c.key}\\b`, "--name-only", "--format="], cwd) : { code: 1, out: "" };
+        const changed = [...new Set([...(c.files ?? []), ...st.out.split("\n").map((l) => l.slice(3).trim()), ...(log.code === 0 ? log.out.split("\n") : [])].map((f) => f.trim()).filter((f) => f && /\.(m?[jt]s|py|html|css|json)$/.test(f)))];
+        const texts = changed.map((f) => { try {
+            return readFileSync(join(cwd, f), "utf8");
+        }
+        catch {
+            return "";
+        } }).filter(Boolean);
+        if (!texts.length)
+            return [];
+        const optOut = texts.map((t) => t.match(/NO REUSE:\s*(.+)/)?.[1] ?? "").find((x) => x.trim().split(/\s+/).length >= 6);
+        if (optOut) {
+            if (!(c.comments ?? []).some((k) => k.text.includes(optOut.trim())))
+                this.comment(c.id, `Worker chose not to reuse ${strong.map((m) => m.id).join(", ")}: ${optOut.trim()}`, "system");
+            return [];
+        }
+        const lines = (t) => new Set(t.split("\n").map((l) => l.trim().replace(/\s+/g, " ")).filter((l) => l.length >= 20 && !/^(\/\/|\*|\/\*|#|import |export \{|\}|\)|return;)/.test(l)));
+        const mine = new Set(texts.flatMap((t) => [...lines(t)]));
+        const all = texts.join("\n");
+        const unused = (m) => {
+            const base = m.path.replace(/.*\//, "").replace(/\.\w+$/, "");
+            if (new RegExp(`from ['"][^'"]*${base.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(\\.\\w+)?['"]`).test(all))
+                return false;
+            let src;
+            try {
+                src = lines(readFileSync(m.path, "utf8"));
+            }
+            catch {
+                return null;
+            }
+            if (src.size < 5)
+                return null; // too small to tell copied from not
+            let same = 0;
+            for (const l of src)
+                if (mine.has(l))
+                    same++;
+            return same / src.size < 0.2;
+        };
+        const out = strong.filter((m) => unused(m) === true);
+        const judged = named.map((m) => unused(m)).filter((u) => u !== null);
+        if (judged.length && judged.every((u) => u === true))
+            out.push({ id: "REUSE FIRST on this card", summary: `none of the ${named.length} named source(s) was used`, path: named.map((x) => x.path).join(", ") });
+        return out;
+    }
+    /** The card doctor for this card (see doctor.ts). */
+    doctor(c) {
+        const cwd = this.cwdOf(c);
+        const path = checkPath(cwd);
+        const out = cardDoctor(cwd, { ...c, writes_tests: this.writesOwnTests(c) }, { missingPaths: missingCheckPaths, hasCommand: (n) => commandExists(cwd, n, path) });
+        // a new file the card must write, while a ready tool already covers the same ground: say so before it is rewritten
+        const fresh = (c.files ?? []).filter((f) => /\.(ts|mts|js|mjs|py)$/.test(f) && !existsSync(join(cwd, f)));
+        const strong = (c.reuse ?? []).filter((r) => r.hits.length >= 2 && (r.score >= 8 && r.kind !== "module" || r.score >= 10)).slice(0, 2);
+        if (fresh.length && strong.length)
+            out.push(`${fresh.join(", ")} ${fresh.length === 1 ? "does" : "do"} not exist yet, and ${strong.map((r) => r.id).join(", ")} already ${strong.length === 1 ? "covers" : "cover"} this ground (see READY TOOLS). Build ${fresh.length === 1 ? "it" : "them"} on top of ${strong.length === 1 ? "it" : "them"} — call, configure or import — rather than writing the same thing again.`);
+        return out;
+    }
+    /** Every capability source for a card's project: Tool Store, service packs, project modules, project and shared index. */
+    async capabilities(c) { return this.capabilitiesAt(this.cwdOf(c), this.projectDirOf(c)); }
+    /** The same for any project folder (the capability tool uses it outside a card); `home` holds the project index. */
+    async capabilitiesAt(cwd, home = cwd) {
+        const all = [];
+        try {
+            await this.rt.storeBridge.load();
+            all.push(...storeCaps(this.rt.storeBridge.list()));
+        }
+        catch { /* store off */ }
+        all.push(...packCaps(cwd));
+        const here = resolve(home);
+        all.push(...loadIndex(projectIndexPath(home)).caps);
+        // shared index: packages and packs from anywhere; modules from other projects as copy-from sources
+        for (const g of loadIndex(this.globalIndex()).caps) {
+            if (g.kind === "module" && g.project === here)
+                continue;
+            all.push(g.kind === "module" && g.project ? { ...g, how: `copy or vendor ${join(g.project, g.source)} (built in another project${g.origin?.card ? ` by ${g.origin.card}` : ""}; its check: ${g.test ?? "none"})` } : g);
+        }
+        // finished example projects (the harness's examples/ and capabilities.examples): tested tools to copy, not rebuild
+        const cc = this.rt.cfg.data.capabilities ?? {};
+        if (cc.use_examples !== false) {
+            const ownPacks = new Set(all.filter((x) => x.kind === "pack").map((x) => x.source.replace(/.*\//, "")));
+            all.push(...exampleCaps(exampleRoots(cc.examples ?? []), here).filter((x) => !(x.kind === "pack" && ownPacks.has(x.source.replace(/.*\//, "")))));
+        }
+        // the project's modules as they are now come last: their summary, exports and how-to win over older index entries,
+        // which keep what only the index knows (the card that built it, its check, how often it was used)
+        all.push(...projectModuleCaps(cwd));
+        const byId = new Map();
+        for (const x of all)
+            byId.set(x.id, { ...byId.get(x.id), ...x });
+        // a module with a current wiki page matches on what the page says it does and how it is used, not only on its file
+        // name and top comment (tracking.ts had six keywords and lost to a health-check script on a Traccar card)
+        if (this.cfg.wiki !== false) {
+            const idx = this.globalIndex();
+            for (const [id, x] of byId) {
+                if (x.kind !== "module")
+                    continue;
+                const page = readPage(idx, x, cwd);
+                if (!page)
+                    continue;
+                const words = capWords(page.split(/\n## (?:CHECK|GOTCHAS)/)[0].slice(0, 2500));
+                byId.set(id, { ...x, keywords: [...new Set([...x.keywords, ...words])].slice(0, 80), wiki: true });
+            }
+        }
+        return [...byId.values()];
+    }
+    /** Match ready tools to the card and keep them on it (shown in its prompt, its tool list and its doctor notes). */
+    async matchReuse(c) {
+        if (this.cfg.reuse === false)
+            return c;
+        const own = new Set((c.files ?? []).map((f) => `module:${relative(this.cwdOf(c), resolve(this.cwdOf(c), f))}`));
+        const m = matchCapabilities(cardWords(c), await this.capabilities(c), { title: c.title, max: Number(this.cfg.reuse_max ?? 6), exclude: (x) => own.has(x.id) });
+        const reuse = m.map(({ cap, score, hits }) => ({ id: cap.id, kind: cap.kind, summary: (cap.summary || cap.name).slice(0, 240), ...(cap.how ? { how: cap.how } : {}), score, hits }));
+        const update = { reuse };
+        // ready Tool Store tools need use_tool in a narrow tool list; the capability tool calls finished modules
+        if (c.tools?.length && reuse.length)
+            update.tools = [...new Set([...c.tools, ...(reuse.some((r) => r.kind === "store") ? ["tool_search", "use_tool"] : []), "capability"])];
+        return this.update(c.id, update);
+    }
+    globalIndex() { return globalIndexPath(this.rt.home, this.rt.cfg.data.capabilities?.global_path); }
+    /** New code files of the card whose exports an existing module already has. */
+    duplicates(c) {
+        const cwd = this.cwdOf(c);
+        const own = new Set((c.files ?? []).map((f) => relative(cwd, resolve(cwd, f))));
+        const existing = projectModuleCaps(cwd).filter((x) => !own.has(x.source));
+        return harvestCard(cwd, c).flatMap((n) => duplicateExports(n, existing).map((d) => ({ file: n.source, existing: d.cap.source, names: d.names })));
+    }
+    /**
+     * The memory of finished work: record the card's code modules in the project and shared capability index, count the
+     * ready tools it used, and store its tool-use mix (the board's reuse rate). Never fails the card.
+     */
+    harvest(c, by) {
+        try {
+            const cwd = this.cwdOf(c);
+            // who built it: a swarm agent's name stays on the module (the wiki and the Manager's track record use it)
+            const caps = harvestCard(cwd, c, by === "worker" && c.assignee && !isLocal(c) ? `worker:${c.assignee}` : by);
+            const calls = this.sessionCalls(c);
+            const usedIds = new Set();
+            for (const k of calls) {
+                if (k.name === "use_tool" && /^store:/.test(String(k.args.name ?? "")))
+                    usedIds.add(String(k.args.name));
+                if (k.name === "capability" && k.args.target)
+                    usedIds.add(`module:${String(k.args.target)}`);
+            }
+            // a matched module the card's files import counts as used
+            const src = (c.files ?? []).map((f) => { try {
+                return readFileSync(join(cwd, f), "utf8");
+            }
+            catch {
+                return "";
+            } }).join("\n");
+            for (const r of c.reuse ?? [])
+                if (r.kind === "module" && src.includes(r.id.slice(7).replace(/\.\w+$/, "").replace(/^.*\//, "/")))
+                    usedIds.add(r.id);
+            const ready = calls.filter((k) => ["use_tool", "capability", "adopt", "tool_search"].includes(k.name)).length;
+            this.update(c.id, { tool_use: { terminal: calls.filter((k) => k.name === "terminal").length, files: calls.filter((k) => ["read_file", "write_file", "patch"].includes(k.name)).length, ready, other: calls.length, ready_ids: [...usedIds] } });
+            // the index lives in the main checkout: written into a card's worktree it would block the merge (untracked .stitap/)
+            const home = this.projectDirOf(c);
+            saveIndex(projectIndexPath(home), caps, { touch: [...usedIds] });
+            const here = resolve(home);
+            saveIndex(this.globalIndex(), caps.map((x) => ({ ...x, id: `module:${here.replace(/.*\//, "")}/${x.source}`, project: here })));
+            // write the capability wiki pages for the modules this card built (never fails the card)
+            if (caps.length && this.cfg.wiki !== false) {
+                const prov = this.rt.providerFor("");
+                const signal = this.pendingAbort.signal;
+                const chat = async (system, user, maxTokens) => (await prov.chat({ messages: [{ role: "system", content: system }, { role: "user", content: user }], maxTokens, temperature: 0.2, stream: true, tier: "strong", signal })).content ?? "";
+                const cardText = `${c.key}: ${c.title}\n${c.summary ?? ""}\nAcceptance:\n${(c.acceptance ?? []).join("\n")}\nFailures on the way: ${(c.comments ?? []).filter((k) => /failed|missing|timed out|stuck/i.test(k.text)).map((k) => k.text.slice(0, 200)).slice(-4).join(" | ")}`;
+                const global = caps.map((x) => ({ ...x, id: `module:${here.replace(/.*\//, "")}/${x.source}`, project: here }));
+                const write = () => {
+                    const job = Promise.all(global.map((g) => buildPage(chat, this.globalIndex(), g, { cwd: here, card: cardText, test: c.test_cmd }).catch(() => null)))
+                        .then((ps) => { const n = ps.filter(Boolean).length; if (n)
+                        this.comment(c.id, `Wrote ${n} capability wiki page(s) so later cards can reuse this work from a short page.`, "system"); }).catch(() => { });
+                    // shutdown waits for it: closing the database first crashed `kanban run` after US0429 ("database is not open")
+                    this.pending.add(job);
+                    void job.finally(() => this.pending.delete(job));
+                };
+                // a card in a worktree: its files reach the main checkout (where the page's source path points) only when merged;
+                // written now, every page found no source and was silently dropped
+                if (c.worktree)
+                    this.afterMerge.set(c.id, write);
+                else
+                    write();
+            }
+            if (caps.length)
+                this.comment(c.id, `Recorded ${caps.length} reusable module(s) in the capability index: ${caps.map((x) => `${x.source} (${(x.exports ?? []).slice(0, 4).join(", ")})`).join("; ")}. Later cards find them as READY TOOLS; \`capability call\` runs their functions.`, "system");
+        }
+        catch (e) {
+            log.warn(`kanban: harvest failed: ${errMsg(e)}`);
+        }
+    }
+    /** Backfill the capability index from cards already done (their code modules, with their checks). */
+    harvestDone(boardId) {
+        let cards = 0, modules = 0;
+        for (const c of this.list("done", boardId)) {
+            if (c.type === "epic" || !c.files?.length)
+                continue;
+            const cwd = this.cwdOf(c);
+            const caps = harvestCard(cwd, c, "backfill");
+            if (!caps.length)
+                continue;
+            cards++;
+            modules += caps.length;
+            const home = this.projectDirOf(c);
+            saveIndex(projectIndexPath(home), caps);
+            const here = resolve(home);
+            saveIndex(this.globalIndex(), caps.map((x) => ({ ...x, id: `module:${here.replace(/.*\//, "")}/${x.source}`, project: here })));
+        }
+        return { cards, modules };
+    }
+    /** Tool calls made in the card's worker session(s). */
+    sessionCalls(c) {
+        if (!c.session_id)
+            return [];
+        const out = [];
+        try {
+            for (const m of this.rt.db.getMessages(c.session_id, { includeArchived: true })) {
+                for (const tc of (m.tool_calls ?? [])) {
+                    let args = {};
+                    try {
+                        args = typeof tc.arguments === "string" ? JSON.parse(tc.arguments || "{}") : tc.arguments ?? {};
+                    }
+                    catch { /* keep {} */ }
+                    out.push({ name: tc.name ?? tc.function?.name ?? "", args });
+                }
+            }
+        }
+        catch { /* no session */ }
+        return out;
+    }
+    /** Finished cards of the same board whose check passed before and fails now. */
+    async regressions(c) {
+        if (this.cfg.regression_gate === false)
+            return [];
+        const cwd = this.cwdOf(c);
+        const seen = new Set();
+        const out = [];
+        for (const d of this.list("done", c.board)) {
+            if (d.id === c.id || d.type === "epic" || !d.test_cmd || d.test_result?.code !== 0 || this.cwdOf(d) !== cwd || seen.has(d.test_cmd))
+                continue;
+            seen.add(d.test_cmd);
+            const r = await run("/bin/sh", ["-c", d.test_cmd], cwd, 120_000, { PATH: checkPath(cwd) });
+            if (r.code !== 0)
+                out.push({ key: d.key ?? d.id, cmd: d.test_cmd, code: r.code, out: r.out });
+            if (seen.size >= 15)
+                break;
+        }
+        return out;
     }
     /** Browser verification runs at the phase gate (and for hand-made cards with a spec), not after every story of a phase. */
     wantsVerification(c) { return c.kind === "gate" || (!c.kind && !!(c.spec || c.functional?.length)); }
@@ -412,7 +1307,22 @@ export class KanbanBoard {
     ready() {
         const all = this.list(); // only the active board is worked
         const done = new Set(this.listAll("done").map((c) => c.id)); // ...but a dependency may be finished on any board
-        return all.filter((c) => c.status === "ready" && c.type !== "epic" && !this.active.has(c.id) && c.depends_on.every((d) => done.has(d)));
+        return all.filter((c) => c.status === "ready" && c.type !== "epic" && !this.active.has(c.id) && c.depends_on.every((d) => done.has(d)) && (isLocal(c) || this.isSwarmAgent(c.assignee)));
+    }
+    /** a card assigned to a swarm agent (config agents.<name>.swarm) is worked here, as that agent */
+    isSwarmAgent(name) { const a = name ? (this.rt.cfg.data.agents ?? {})[name] : undefined; return !!a?.swarm && a.swarm.enabled !== false; }
+    /** cards each agent is working now */
+    activeByAgent() { const out = {}; for (const id of this.active) {
+        const c = this.get(id);
+        const a = c?.assignee && this.isSwarmAgent(c.assignee) ? c.assignee : "local";
+        out[a] = (out[a] ?? 0) + 1;
+    } return out; }
+    /** Hybrid mode: the keys of open cards assigned to an external worker, which the commit hook also accepts. */
+    writeExternalKeys(gitDir) {
+        try {
+            writeFileSync(join(gitDir, "stitap-external"), this.list().filter((x) => !isLocal(x) && x.status !== "done" && x.key).map((x) => x.key).filter(Boolean).map((k) => `${k}\n`).join(""));
+        }
+        catch { /* best effort */ }
     }
     /** Put cards that were left running by a crash or power cut back on the queue. */
     recover() {
@@ -420,11 +1330,27 @@ export class KanbanBoard {
         for (const c of this.listAll("running")) {
             if (this.active.has(c.id) || c.type === "epic")
                 continue; // an epic's status follows its stories
-            const exhausted = c.attempts >= (this.cfg.max_attempts ?? 3);
-            this.comment(c.id, `Interrupted by a restart or crash (attempt ${c.attempts}). ${exhausted ? "Attempts exhausted; blocked." : "Re-queued; the next worker resumes from the commits and notes on this card."}`, "system");
-            out.push(this.update(c.id, { status: exhausted ? "blocked" : "ready" }, { by: "system", reason: "interrupted" }));
+            // the attempt was cut short, it did not fail: it is not counted. A card that keeps getting interrupted (it may be what
+            // crashes the worker) is blocked after INTERRUPT_LIMIT interruptions instead.
+            const interrupts = (c.interrupts ?? 0) + 1;
+            const tooMany = interrupts >= INTERRUPT_LIMIT;
+            this.comment(c.id, `Interrupted by a restart or crash during attempt ${c.attempts}; that attempt is not counted (interruption ${interrupts} of ${INTERRUPT_LIMIT}). ${tooMany ? "Interrupted too often; blocked so a person can look." : "Re-queued; the next worker resumes from the commits and notes on this card."}`, "system");
+            out.push(this.update(c.id, { status: tooMany ? "blocked" : "ready", attempts: Math.max(0, c.attempts - 1), interrupts }, { by: "system", reason: "interrupted" }));
+            // a killed worker never ran endGit: its commit-key lock would refuse every other card's commit until the next run
+            this.releaseLock(c);
         }
         return out;
+    }
+    /** Remove the commit-key lock when it holds this card's key. */
+    releaseLock(c) {
+        if (!c.key)
+            return;
+        try {
+            const lock = join(this.cwdOf(c), ".git", "stitap-card");
+            if (existsSync(lock) && readFileSync(lock, "utf8").trim() === c.key)
+                rmSync(lock, { force: true });
+        }
+        catch { /* worktree or no repo: the next worker resets it */ }
     }
     /** "Stop" pressed by the user: no card is started until Resume/Dispatch. Survives a restart. */
     get paused() { return !!this.rt.db.getMeta("kanban_paused"); }
@@ -451,11 +1377,28 @@ export class KanbanBoard {
         // finished cards that ran in a worktree are merged first, so the next cards start from their work
         for (const c of this.listAll("done").filter((x) => x.worktree))
             await this.mergeCardWorktree(c.id).catch((e) => log.warn(`kanban worktree merge ${c.key}: ${errMsg(e)}`));
-        const slots = Math.max(0, this.cfg.workers - this.active.size);
-        const cards = this.ready().slice(0, slots);
-        for (const c of cards)
-            void this.work(c.id);
-        return cards.length;
+        // swarm: at most kanban.workers cards at once (never more than 30), and each agent within its own max_parallel
+        const total = Math.min(30, Math.max(1, this.cfg.workers));
+        let slots = Math.max(0, total - this.active.size);
+        const busy = this.activeByAgent();
+        const picked = [];
+        for (const c of this.ready()) {
+            if (slots <= 0)
+                break;
+            const agent = c.assignee && this.isSwarmAgent(c.assignee) ? c.assignee : "local";
+            const cap = agent === "local" ? total : Number(this.rt.cfg.data.agents?.[agent]?.swarm?.max_parallel ?? 2);
+            if ((busy[agent] ?? 0) >= cap)
+                continue;
+            busy[agent] = (busy[agent] ?? 0) + 1;
+            slots--;
+            picked.push(c);
+        }
+        for (const c of picked) {
+            const w = this.work(c.id).catch((e) => log.warn(`kanban work ${c.key}: ${errMsg(e)}`));
+            this.working.add(w);
+            void w.finally(() => this.working.delete(w));
+        }
+        return picked.length;
     }
     /** Each attempt must try something different, and from the second one on it must look things up on the web. */
     attemptPlan(n, max) {
@@ -467,7 +1410,7 @@ export class KanbanBoard {
             "LAST attempt. Throw away what does not work and rewrite the failing file from zero in the simplest possible way. If you still cannot finish, add a comment (kanban action=comment) that says exactly what is missing and why, so a person can step in.",
         ];
         const i = Math.min(Math.max(n, 1), plans.length) - 1;
-        return `ATTEMPT ${n} of ${max}. ${plans[i]}${n > 1 ? "\nBefore coding, run at least one web lookup (docs_lookup or web_search) and note in your report which page you used." : ""}`;
+        return `ATTEMPT ${n} of ${max}. ${plans[i]}${n > 1 && this.cfg.worker_web !== false ? "\nBefore coding, run at least one web lookup (docs_lookup or web_search) and note in your report which page you used." : ""}`;
     }
     /** A spec too long to read in one go (a whole design book): the worker searches it instead. */
     specIsLarge(c) {
@@ -478,25 +1421,108 @@ export class KanbanBoard {
             return false;
         }
     }
+    /**
+     * What earlier cards left for every later card: the project's shape, the checks that must keep passing, and the tools
+     * already installed. It changes only when a card finishes, so it stays in the cached start of the prompt card to card.
+     */
+    /** The board's memory; built once from the cards already done when the board has none yet. */
+    boardMemory(board) {
+        const k = `kanban_memory:${board ?? "default"}`;
+        const have = this.rt.db.getMeta(k);
+        if (have)
+            return have;
+        const doneAt = (x) => [...(x.history ?? [])].reverse().find((h) => h.to === "done")?.at ?? 0;
+        const mem = this.list("done", board).filter((x) => x.type !== "epic").sort((a, b) => doneAt(a) - doneAt(b))
+            .reduce((m, x) => remember(m, x, doneAt(x) || Date.now()), { lessons: [], episodes: [] });
+        this.rt.db.setMeta(k, mem);
+        return mem;
+    }
+    projectNotes(c) {
+        const cwd = this.cwdOf(c);
+        const lines = [];
+        const shape = projectShape(cwd);
+        if (shape)
+            lines.push(shape);
+        const done = this.list("done", c.board).filter((d) => d.test_cmd && d.id !== c.id && d.type !== "epic");
+        const checks = [...new Set(done.map((d) => d.test_cmd))];
+        if (checks.length)
+            lines.push(`Checks of finished cards (they must still pass after your change):\n${checks.slice(-12).map((t) => `- ${t}`).join("\n")}`);
+        let pkg = {};
+        try {
+            pkg = JSON.parse(readFileSync(join(cwd, "package.json"), "utf8"));
+        }
+        catch { /* none */ }
+        const tools = Object.keys({ ...(pkg.devDependencies ?? {}), ...(pkg.dependencies ?? {}) }).sort();
+        if (tools.length)
+            lines.push(`npm packages already installed in the project (their commands work in checks by name): ${tools.join(", ")}.`);
+        lines.push("`python` and `pip` work in checks and the terminal (they run python3 / pip3).");
+        const mem = memoryBlock(this.boardMemory(c.board), readVault(cwd, c.spec));
+        return `PROJECT NOTES (from the cards finished so far):\n${lines.join("\n")}${mem ? `\n\n${mem}` : ""}`;
+    }
     buildPrompt(c) {
         const deps = c.depends_on.map((d) => this.get(d)).filter(Boolean).map((d) => `- ${d.key ?? d.id} ${d.title}: ${(d.result ?? "").slice(0, 600)}`).join("\n");
         const parent = c.parent ? this.get(c.parent) : null;
         const thread = c.comments.map((x) => `- [${x.id ?? ""}]${x.reply_to ? ` (reply to ${x.reply_to})` : ""} ${x.by}: ${x.text}`).join("\n");
         const resumed = c.attempts > 1 || (c.commits?.length ?? 0) > 0;
+        // the spec lines and already-built files this card needs, so the worker does not hunt for them (cfg kanban.card_facts)
+        let facts = "", project = "";
+        if (this.cfg.card_facts !== false) {
+            try {
+                facts = factsBlock(this.cwdOf(c), c.spec, cardWords(c), { shape: false });
+            }
+            catch { /* optional */ }
+            try {
+                project = this.projectNotes(c);
+            }
+            catch { /* optional */ }
+        }
+        const factsGiven = /^FACTS FROM THE SPEC/m.test(facts);
+        // text that is the same for every card of this board goes FIRST: the model server keeps the longest shared start
+        // of the previous prompt, so a new card re-reads only what differs (system prompt + tools + this block stay cached)
+        const shared = [
+            "BOARD RULES (the same for every card on this board):",
+            "Stay on your card: its text, its specification file, the files it names and its comments are what you need. Do not read the design run's working files (.stitap/design/*/plan.json, outline.json, research.json, report.md, design logs; the source.md there is the spec) or other cards' work, and do not re-check work the comments say is finished — every file you read costs time. Write the files early, then run the definition of done.",
+            this.cfg.worker_web === false ? "This board has no web tools: the facts you need are in the card, its comments and the project's own notes files; write from them. The rule \"look up exact versions, commands and APIs\" means: use the versions and commands the card or research.md gives. If one is not there after one search, it is not on this computer: do not search other folders for it. Use the version you know best, mark it TODO_VERIFY in the file, comment on the card, and go on." : "",
+            c.spec ? `The specification is read-only for you. If it is wrong or unclear, comment on the card; never edit ${c.spec} or other docs/phase-*.md files.` : "",
+            project,
+        ].filter(Boolean).join("\n\n");
         const parts = [
+            shared,
+            "=== YOUR CARD ===",
             `Kanban card ${c.key ?? c.id} (${c.type ?? "task"}): ${c.title}`,
             parent ? `Epic: ${parent.key} ${parent.title}` : "",
             c.body,
-            c.spec ? (this.specIsLarge(c) ? `Specification file: ${c.spec}. It is long: do not read all of it. Search it (search_files or grep) for the names and headings this card mentions, read those parts, and follow its file names, names and choices exactly.` : `Specification file: ${c.spec} (read it fully before writing code; follow its file names, export names and structure exactly).`) : "",
+            facts,
+            readyToolsBlock((c.reuse ?? []).map((r) => ({ cap: { id: r.id, kind: r.kind, name: r.id, summary: r.summary, keywords: [], source: r.id, how: r.how }, hits: r.hits }))),
+            // the capability wiki: short pages on how to reuse the strongest matched modules (kanban.wiki: false turns it off)
+            this.cfg.wiki === false ? "" : wikiBlock(this.globalIndex(), (c.reuse ?? []).filter((r) => r.kind === "module").map((r) => ({ id: r.id, kind: "module", name: r.id, summary: r.summary, keywords: [], source: r.id.replace(/^(module|example):/, ""), how: r.how })), { cwd: this.cwdOf(c) }),
+            (() => {
+                if (this.cfg.reuse_required === "off")
+                    return "";
+                const min = Number(this.cfg.reuse_min_score ?? 18);
+                const req = (c.reuse ?? []).filter((r) => r.kind === "module" && /^example:|^module:[^/]+\//.test(r.id) && r.score >= min && r.hits.length >= 4 && /^copy /.test(r.how ?? "")).slice(0, 2);
+                return req.length ? `REUSE REQUIRED: ${req.map((r) => r.id).join(" and ")} ${req.length === 1 ? "is" : "are"} tested code from an earlier project that covers this card. Start by reading ${req.length === 1 ? "it" : "them"}, then copy into this project and adapt (or import). The check fails if the card's files neither import nor copy ${req.length === 1 ? "it" : "them"}, unless a card file starts with \`NO REUSE: <reason>\`.` : "";
+            })(),
+            (() => { const d = this.doctor(c); return d.length ? `CARD DOCTOR (problems the harness found in this card — handle them first):\n${d.map((x) => `- ${x}`).join("\n")}` : ""; })(),
+            c.spec ? (factsGiven ? `Specification file: ${c.spec}. The facts above are the parts of it this card needs. You may open or search it at most ${Number(this.cfg.spec_reads ?? 2)} times for this card, and only for something the card needs that is not above; after that the harness refuses further reads of it.` : this.specIsLarge(c) ? `Specification file: ${c.spec}. It is long: do not read all of it. Search it (search_files or grep) for the names and headings this card mentions, read those parts, and follow its file names, names and choices exactly.` : `Specification file: ${c.spec} (read it once before writing code; use the file names, names and structure it gives. Where it names nothing, such as export names, choose clear names yourself: do not search for them).`) : "",
             c.section ? `Your part of the spec: section "${c.section}". Do ONLY this section; other sections are separate cards.` : "",
             c.files?.length ? `Files this card must leave in place: ${c.files.join(", ")}${c.exports && Object.keys(c.exports).length ? `. Required exports: ${Object.entries(c.exports).map(([f, n]) => `${f} → ${n.join(", ")}`).join("; ")}` : ""}.` : "",
             c.acceptance?.length ? `Acceptance criteria:\n${c.acceptance.map((a) => `- ${a}`).join("\n")}` : "",
-            c.test_cmd ? (c.writes_tests ? `Definition of done: \`${c.test_cmd}\` must exit 0. This card writes those tests itself: make them check the acceptance criteria and test cases above with real assertions (no placeholders), then make the code pass them. Never weaken a test to make it pass, and never edit tests that belong to other cards.` : `Definition of done: \`${c.test_cmd}\` must exit 0. Run it yourself and fix your code until it does. The tests are provided: never write, edit or delete files under tests/.`) : "",
+            (() => {
+                if (!c.test_cmd || !this.writesOwnTests(c))
+                    return "";
+                const miss = missingCheckPaths(this.cwdOf(c), c.test_cmd);
+                if (!miss.length)
+                    return "";
+                const ex = (p) => /\.[a-z]+$/.test(p) ? p : /pytest/.test(c.test_cmd) ? `${p.replace(/\/$/, "")}/test_${(c.files?.[0] ?? "card").replace(/.*\//, "").replace(/\.[a-z]+$/, "").replace(/[^a-z0-9]+/gi, "_").toLowerCase()}.py` : `${p.replace(/\/$/, "")}/${(c.key ?? "card").toLowerCase()}.test.mjs`;
+                return `WHERE THE CHECK LOOKS: \`${c.test_cmd}\` runs ${miss.map((p) => `\`${p}\``).join(", ")}, which do${miss.length === 1 ? "es" : ""} not exist yet. Create ${miss.length === 1 ? "it" : "them"} exactly there — for example ${miss.map(ex).join(", ")}. Tests in any other folder (such as tests/) are NOT run by this check, so the card cannot pass with them.`;
+            })(),
+            c.test_cmd ? (this.writesOwnTests(c) ? `Definition of done: \`${c.test_cmd}\` must exit 0. This card writes those tests itself: make them check the acceptance criteria and test cases above with real assertions (no placeholders), then make the code pass them. Never weaken a test to make it pass, and never edit tests that belong to other cards.` : `Definition of done: \`${c.test_cmd}\` must exit 0. Run it yourself and fix your code until it does. The tests are provided: never write, edit or delete files under tests/.`) : "",
             c.key ? `Git: commit your work as you go; every commit message must start with "${c.key}" (for example "${c.key}: add cart view"). The card is NOT done while its files are uncommitted or no commit carries ${c.key}. If the work was already complete before this card, say so in a commit: git commit --allow-empty -m "${c.key}: already done by <KEY>".` : "",
-            c.spec ? `The specification is read-only for you. If it is wrong or unclear, comment on this card; never edit ${c.spec} or other docs/phase-*.md files.` : "",
             deps ? `Results of prerequisite cards:\n${deps}` : "",
             resumed ? `This is a resumed card (attempt ${c.attempts}). Do not start over: run "git log --oneline" and "git status", read the comments below and the previous result, and continue from where the work stopped.\nPrevious result:\n${c.result ?? "(none)"}${c.commits?.length ? `\nCommits so far:\n${c.commits.map((x) => `- ${x.hash.slice(0, 8)} ${x.message}`).join("\n")}` : ""}` : "",
             thread ? `Comments:\n${thread}` : "",
+            /INPUTS NEEDED FROM THE OWNER/.test(c.body ?? "") ? "Owner inputs: use the values this card or the spec already gives. A value you cannot find in one search is missing: do not keep searching. Write a clearly marked placeholder (TODO_OWNER: what is needed) or leave it out, comment on this card asking the owner for it, and finish the rest." : "",
             this.attemptPlan(c.attempts, this.cfg.max_attempts ?? 5),
             "Complete this card. Finish with a short report of what you did and the evidence (test output).",
         ];
@@ -511,6 +1537,19 @@ export class KanbanBoard {
             this.comment(c.id, `Not started: test file(s) missing: ${missing.join(", ")}. Copy the reference tests into the project first.`, "system");
             return this.update(c.id, { status: "blocked" }, { by: "system", reason: "test files missing" });
         }
+        // the checks run tools through npx/npm but the project has no package.json: a setup card goes first, no attempt is spent
+        const base = this.missingBase(c);
+        if (base.length) {
+            const b = this.baseCard(c, base);
+            this.comment(c.id, `Not started: the project has no package.json, and this card's check runs ${base.join(", ")} through npx/npm. ${b.key ?? b.id} "${b.title}" sets the project up first; this card waits for it.`, "system");
+            return this.update(c.id, { depends_on: [...new Set([...c.depends_on, b.id])] }, { by: "system", reason: "project base missing" });
+        }
+        // a done command the shell cannot even parse (a planner's unbalanced quotes) can never pass: block now, spend no attempts
+        const bad = c.test_cmd ? badShell(c.test_cmd) : null;
+        if (bad) {
+            this.comment(c.id, `Not started: the definition-of-done command is not valid shell (${bad}). Fix the command on the card (kanban update ${c.key ?? c.id} --test "…") and set it back to ready.\nCommand: ${c.test_cmd}`, "system");
+            return this.update(c.id, { status: "blocked" }, { by: "system", reason: "test command malformed" });
+        }
         this.active.add(c.id);
         c = this.update(c.id, { status: "running", attempts: c.attempts + 1 }, { by: "worker" });
         this.comment(c.id, `Attempt ${c.attempts} of ${this.cfg.max_attempts ?? 5} started. ${this.attemptPlan(c.attempts, this.cfg.max_attempts ?? 5).replace(/^ATTEMPT \d+ of \d+\. /, "")}`, "system");
@@ -520,7 +1559,21 @@ export class KanbanBoard {
             c = this.need(c.id);
             await this.beginGit(c);
             c = this.need(c.id);
-            const r = await this.rt.runHeadless({ prompt: this.buildPrompt(c), source: "kanban", title: `kanban: ${c.key ?? ""} ${c.title}`.trim(), goal: `${c.title}\n${c.body}`, cwd: this.cwdOf(c), onSession: (sid) => { c = this.update(c.id, { session_id: sid }, { by: "worker" }); }, approvalMode: this.rt.cfg.data.cron.approval_mode, ...(this.cfg.worker_tier && this.cfg.worker_tier !== "auto" ? { tier: this.cfg.worker_tier } : {}), ...(c.kind && this.cfg.tier_by_kind?.[c.kind] ? { prefer: this.cfg.tier_by_kind[c.kind] } : {}) });
+            // the card's own check, run now: a slow model that cannot tell what is left keeps exploring instead of finishing
+            const state = c.test_cmd || c.files?.length ? await this.stateNote(c) : "";
+            c = await this.matchReuse(c).catch(() => this.need(c.id));
+            const prompt = this.buildPrompt(c);
+            // facts from the spec are in the prompt: the worker may still open the spec, but only a few times (cfg kanban.spec_reads)
+            const specMeta = c.spec && /^FACTS FROM THE SPEC/m.test(prompt) ? { spec_file: resolve(this.cwdOf(c), c.spec), spec_read_budget: Number(this.cfg.spec_reads ?? 2) } : {};
+            const r = await this.rt.runHeadless({ prompt: prompt + state, meta: { ...specMeta, ...(c.files?.length ? { card_files: c.files } : {}), ...(c.test_cmd ? { check_paths: checkPathsOf(this.cwdOf(c), c.test_cmd) } : {}), stall_minutes: Number(this.cfg.stall_minutes ?? 45) },
+                ...(c.test_cmd || c.files?.length ? { probe: async () => { const q = await this.quickCheck(c.id); return q.done ? "DONE" : `${progressSignature(q.reason)} | work ${await workFingerprint(this.cwdOf(c))}`; } } : {}), source: "kanban", title: `kanban: ${c.key ?? ""} ${c.title}`.trim(), goal: `${c.title}\n${c.body}`, cwd: this.cwdOf(c), onSession: (sid) => { c = this.update(c.id, { session_id: sid }, { by: "worker" }); if (c.assignee && this.isSwarmAgent(c.assignee)) {
+                    try {
+                        this.rt.applyAgent(sid, c.assignee);
+                    }
+                    catch (e) {
+                        log.warn(`swarm agent ${c.assignee}: ${errMsg(e)}`);
+                    }
+                } }, ...(c.test_cmd || c.files?.length ? { check: () => this.quickCheck(c.id) } : {}), ...(c.tools?.length ? { tools: c.tools } : this.cfg.worker_web === false ? { tools: this.rt.tools.active(this.rt).filter((t) => t.toolset !== "web" && t.toolset !== "browser").map((t) => t.name) } : {}), approvalMode: this.rt.cfg.data.cron.approval_mode, maxMinutes: Number(this.cfg.attempt_minutes ?? 180), ...(this.cfg.worker_tier && this.cfg.worker_tier !== "auto" ? { tier: this.cfg.worker_tier } : {}), ...(c.kind && this.cfg.tier_by_kind?.[c.kind] ? { prefer: this.cfg.tier_by_kind[c.kind] } : {}) });
             c = this.update(c.id, { session_id: r.sessionId, result: r.final.slice(0, 8000) }, { by: "worker" });
             await this.endGit(c);
             if (this.stopped.delete(c.id)) {
@@ -602,6 +1655,11 @@ export class KanbanBoard {
             await removeWorktree(w, { deleteBranch: true, force: !ch.ahead });
             this.update(c.id, { worktree: undefined }, { by: "system" });
             this.comment(c.id, ch.ahead ? `Merged ${ch.ahead} commit(s) from ${w.branch} into ${w.base}; worktree removed.` : "Worktree removed (no commits to merge).", "system");
+            const pages = this.afterMerge.get(c.id);
+            if (pages) {
+                this.afterMerge.delete(c.id);
+                pages();
+            }
             await this.syncCommits(c.id).catch(() => 0);
         }
         catch (e) {
@@ -611,7 +1669,7 @@ export class KanbanBoard {
     }
     // ── views ─────────────────────────────────────────────────────
     fmt(c) {
-        return `${c.key ?? c.id} [${c.status}] ${c.type && c.type !== "task" ? `(${c.type}) ` : ""}p${c.priority} ${c.title}${c.depends_on.length ? ` (after ${c.depends_on.map((d) => this.get(d)?.key ?? d).join(",")})` : ""}`;
+        return `${c.key ?? c.id} [${c.status}] ${c.type && c.type !== "task" ? `(${c.type}) ` : ""}${isLocal(c) ? "" : `@${c.assignee} `}p${c.priority} ${c.title}${c.depends_on.length ? ` (after ${c.depends_on.map((d) => this.get(d)?.key ?? d).join(",")})` : ""}`;
     }
     show(ref) {
         const c = this.get(ref);
