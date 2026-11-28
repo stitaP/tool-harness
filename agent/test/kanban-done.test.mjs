@@ -145,3 +145,22 @@ test("check output lists every missing export, not only node's first one", async
   const h = missingExportsHint(d, ["tests/pay.test.mjs"], "SyntaxError: The requested module '../src/pay.ts' does not provide an export named 'billTotal'");
   assert.match(h, /2 name\(s\)/); assert.match(h, /billTotal, isPaid/); assert.match(h, /src\/pay\.ts/);
 });
+
+test("done: a card that keeps breaking earlier cards is split into one restore card per broken check, run in order", async () => {
+  const t = await setup("kanban:\n  enforce_commit_keys: false\n");
+  try {
+    const K = t.rt.kanban;
+    const a = story(K, { title: "Events stream", cwd: t.work, test_cmd: "node --test tests/a.test.mjs" });
+    const b = story(K, { title: "Tables API", cwd: t.work, test_cmd: "node --test tests/b.test.mjs" });
+    const c = story(K, { title: "Server wiring", cwd: t.work, test_cmd: "node --test tests/c.test.mjs", files: ["server.mjs"] });
+    const made = K.splitRegressions(K.get(c.key), `breaks the check of ${a.key}, ${b.key}`);
+    assert.equal(made.length, 2);
+    assert.match(made[0].title, new RegExp(`Restore ${a.key} after ${c.key}`));
+    assert.equal(made[0].test_cmd, `node --test tests/a.test.mjs && node --test tests/c.test.mjs`);
+    assert.deepEqual(made[1].depends_on, [made[0].id]);                  // one after another
+    const cc = K.get(c.key);
+    assert.ok(made.every((m) => cc.depends_on.includes(m.id)));         // the card waits on them
+    assert.equal(cc.attempts, 0);
+    assert.equal(K.splitRegressions(K.get(c.key), `breaks the check of ${a.key}, ${b.key}`).length, 0);   // not twice
+  } finally { await t.close(); }
+});

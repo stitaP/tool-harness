@@ -1,0 +1,35 @@
+We need answer user. Need parse. They ask: "Return this file unchanged except: add a one-line // comment above each exported function. Output only the code."
+
+We need modify provided code. Must output only code. Need be careful. We need add one-line // comment above each exported function. Exported functions: isDownloadedData, cardDoctor. Also exported interface DoctorCard? They said each exported function, not interface. So only functions. Add one-line // comment above each exported function. Probably immediately above function line, not JSDoc? "add a one-line // comment above each exported function." Existing has JSDoc above. Should we add // comment above function, maybe after JSDoc? One-line // comment above each exported function. Could place directly above function declaration, after existing JSDoc? That would be above function but after JSDoc. Or above JSDoc? "above each exported function" likely line before function. But existing JSDoc is above. To satisfy, add a // comment line above function declaration. Maybe after JSDoc. But "above each exported function" means directly above. We can insert:
+// One-line comment.
+export function isDownloadedData...
+and
+// One-line comment.
+export function cardDoctor...
+
+Need choose comments. One-line // comment. Could be descriptive. Must not change anything else. Output only code. No markdown. Ensure file unchanged except added comments.
+
+Need inspect full code. The user message truncated? It ends mid code: `... (runner ? `for example "${script}": "${runner}${runner === "`. Maybe truncated due length? We need return this file unchanged except add comment. We likely need reproduce full file? The provided text may be truncated in prompt? It ends abruptly. We should probably not attempt to complete? But task expects code. We need output only code. Could copy as much as given? But likely they expect full file. The message ends with incomplete string, maybe due token limit? We need handle. We should not invent missing code. But final answer should be code. Maybe we can copy the entire provided content and add comments. But if truncated, output truncated? The instruction: Return this file unchanged except... Output only the code. We should probably reproduce the code as provided, adding comments. But final answer may be evaluated by diff? Need be precise.
+
+Let's examine content. It starts:
+/**
+ * Card doctor...
+ ...
+ */
+import { existsSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+
+export interface DoctorCard { files?: string[]; test_cmd?: string; writes_tests?: boolean }
+
+const UI = ["react", ...];
+
+/** Files a model cannot author... */
+export function isDownloadedData(f: string): boolean {
+  return ...;
+}
+
+/** Card problems... */
+export function cardDoctor(...): string[] {
+  ...
+  const runner = ["vitest", "
+=====

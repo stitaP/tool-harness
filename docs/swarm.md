@@ -30,6 +30,39 @@ own tests pass and the tests of every finished card still pass, the same gate a 
 6. **Timeline.** Every probe, assignment, start, tool call, finish and bench goes to `<project>/.stitap/swarm.jsonl`. The
    timeline holds card keys, titles, tool names and file paths, never keys or prompts. The live view and the videos read it.
 
+## Fix a project with several agents: `kanban swarm fix`
+
+```bash
+harness -p swarm kanban swarm fix <project> --dry-run     # what the harness found and the cards it would make; changes nothing
+harness -p swarm kanban swarm fix <project>               # find, plan and fix with the 2 best agents
+harness -p swarm kanban swarm fix <project> --agents 4    # ...with 4 agents; or name them: --agents minimax,nemotron
+```
+
+You run one command; the harness does every step itself.
+
+1. **Finds what is wrong**, with no model involved:
+   - runs every test file on its own;
+   - syntax-checks every .js/.mjs/.cjs file (as modules when they use import/export);
+   - checks that every relative import exists;
+   - checks that every page's local stylesheets, scripts and images exist;
+   - notices JavaScript that no page loads;
+   - checks that `npm test` runs the tests;
+   - reads gap, TODO, fix and bug documents in the project root, one problem per section, with the files each section
+     names (a path that moved is matched by file name).
+2. **Plans cards that never share a file.** Problems that touch the same file go into one card. Each card writes its own
+   test (`tests/fix-NN-<name>.test.mjs`) and must keep the project's passing tests passing.
+3. **Prepares the project:**
+   - makes a git repository and first commit when there is none, so each card can build in its own worktree;
+   - lets the sandbox write to the project for this run;
+   - puts the cards on a new board, `fix-<project>-<time>`.
+4. **Runs the swarm** on that board with the chosen number of agents. The harness picks the healthy agents with the best
+   records. The board is pinned for this process only, so another swarm (an app build) can run on the same profile at the
+   same time.
+5. **Reports** in the wiki (`swarm/<project>.md`, section "Running cards at the same time"):
+   - the most cards built at once;
+   - the minutes with two or more cards building;
+   - worktrees merged, and merge conflicts sent to review.
+
 ## Same rules as one agent, one shared wiki
 
 A swarm agent works a card exactly as a single agent does:

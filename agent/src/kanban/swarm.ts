@@ -23,10 +23,10 @@ export type Kind = "ui" | "backend" | "ml" | "tests" | "docs" | "research" | "ge
 const KINDS: [Kind, RegExp][] = [
   ["tests", /\b(e2e|end[- ]to[- ]end|test suite|integration test|journey|regression|qa)\b/i],
   ["ml", /\b(regression|classifier|random forest|decision tree|machine learning|ml\b|model training|forecast|predict|clustering|neural|statistic)/i],
-  ["ui", /\b(screen|page|ui\b|ux|app\b|dashboard|chart|graph|3d|canvas|editor|wysiwyg|mobile|layout|css|html|fractal|mind ?map|video|tutorial)\b/i],
+  ["ui", /\b(screen|page|ui\b|ux|app\b|dashboard|chart|graph|3d|canvas|editor|wysiwyg|mobile|layout|css|html|fractal|mind ?map|video|tutorial|header|footer|component|markup|icon|form|font|style|theme|homepage)s?\b/i],
   ["docs", /\b(docs?|documentation|markdown|readme|guide|docusaurus|openapi|spec)\b/i],
   ["research", /\b(research|compare|evaluate|investigate|benchmark|survey)\b/i],
-  ["backend", /\b(api|server|route|database|driver|sql|queue|auth|sync|protocol|bluetooth|gps|service|module|storage|engine)\b/i],
+  ["backend", /\b(api|server|route|database|driver|sql|queue|auth|authentication|login|sync|protocol|bluetooth|gps|service|module|storage|engine|order|orders|payment|data|states)\b/i],
 ];
 export function kindOf(c: Pick<Card, "title" | "summary">): Kind {
   const t = `${c.title} ${c.summary ?? ""}`;
@@ -79,26 +79,37 @@ export class SwarmManager {
     try { appendFileSync(this.log, JSON.stringify({ at: new Date().toISOString(), type, ...data }) + "\n"); } catch { /* best effort */ }
   }
 
-  /** Give every ready card without a healthy agent to the best healthy agent for its kind (fewest cards in hand). */
+  /**
+   * Give each ready card to an agent. An agent keeps a waiting card only while it has room to start it; otherwise the card
+   * goes to the best agent with room. Strengths and track records are preferences, never a reason to leave an agent idle
+   * (PrakritTattva fix, 2026-11-28: every card went to the one agent with "general" strength while the other did nothing).
+   */
   assign(): number {
     const K = this.rt.kanban;
     const healthy = this.agents.filter((a) => a.healthy);
     if (!healthy.length) return 0;
-    const load: Record<string, number> = {};
-    for (const c of K.list()) if (c.assignee && ["ready", "running"].includes(c.status)) load[c.assignee] = (load[c.assignee] ?? 0) + 1;
+    const running: Record<string, number> = {}, waiting: Record<string, number> = {};
+    for (const c of K.list()) if (c.assignee && c.type !== "epic") { if (c.status === "running") running[c.assignee] = (running[c.assignee] ?? 0) + 1; else if (c.status === "ready") waiting[c.assignee] = (waiting[c.assignee] ?? 0) + 1; }
+    const room = (a: SwarmAgent) => a.max - (running[a.name] ?? 0) - (waiting[a.name] ?? 0);
     let n = 0;
-    for (const c of K.list("ready")) {
-      if (c.type === "epic") continue;
+    // a fixed order (priority, then card number) so the same board is always assigned the same way
+    const num = (c: { key?: string }) => Number((c.key ?? "").replace(/\D/g, "")) || 0;
+    for (const c of K.list("ready").filter((x) => x.type !== "epic").sort((x, y) => (y.priority ?? 0) - (x.priority ?? 0) || (x.key ?? "").length - (y.key ?? "").length || num(x) - num(y))) {
       const cur = this.agents.find((a) => a.name === c.assignee);
-      if (cur?.healthy) continue;                                   // already with a working agent
+      // keep it where it is when that agent is healthy, can start it soon, and no other agent is clearly less loaded (PrakritTattva:
+      // one agent kept 8 of 9 cards because it had room, while the other finished one and waited); or when nobody else has room
+      const loadOf = (a: SwarmAgent) => ((running[a.name] ?? 0) + (waiting[a.name] ?? 0)) / a.max;
+      const lighter = cur ? healthy.some((a) => a !== cur && room(a) > 0 && loadOf(a) < loadOf(cur) - 1 / cur.max) : false;
+      if (cur?.healthy && ((room(cur) >= 0 && !lighter) || !healthy.some((a) => a !== cur && room(a) > 0))) continue;
+      if (cur) waiting[cur.name] = (waiting[cur.name] ?? 1) - 1;
       const kind = kindOf(c);
-      const fit = healthy.filter((a) => a.strengths.includes(kind));
-      const pool = fit.length ? fit : healthy.filter((a) => a.strengths.includes("general")).length ? healthy.filter((a) => a.strengths.includes("general")) : healthy;
-      // room first, then the agent's track record on this kind of card (from the wiki, across earlier apps)
-      const score = (a: SwarmAgent) => (load[a.name] ?? 0) / a.max - 0.6 * successRate(this.records, a.name, kind);
-      const best = pool.sort((x, y) => score(x) - score(y))[0];
-      K.update(c.id, { assignee: best.name }, { by: "manager", reason: `swarm: ${kind} card → ${best.name}` });
-      load[best.name] = (load[best.name] ?? 0) + 1;
+      const fits = (a: SwarmAgent) => a.strengths.includes(kind) ? 1 : a.strengths.includes("general") ? 0.5 : 0;
+      // free room first, then strength, then the agent's record on this kind of card (from the wiki, across earlier apps)
+      const score = (a: SwarmAgent) => (room(a) > 0 ? 0 : 10) + ((running[a.name] ?? 0) + (waiting[a.name] ?? 0)) / a.max - 0.5 * fits(a) - 0.6 * successRate(this.records, a.name, kind);
+      const best = [...healthy].sort((x, y) => score(x) - score(y))[0];
+      if (best === cur) { waiting[cur.name] = (waiting[cur.name] ?? 0) + 1; continue; }
+      K.update(c.id, { assignee: best.name }, { by: "manager", reason: `swarm: ${kind} card → ${best.name}${cur ? ` (was ${cur.name}, ${cur.healthy ? "busy" : "benched"})` : ""}` });
+      waiting[best.name] = (waiting[best.name] ?? 0) + 1;
       this.event("assign", { card: c.key, kind, agent: best.name, from: c.assignee ?? null });
       n++;
     }
@@ -130,14 +141,27 @@ export function holdTicker(rt: Runtime): () => void {
   return () => clearInterval(t);
 }
 
-export interface SwarmRunOpts { project?: string; max?: number; intervalS?: number; minutes?: number; probeS?: number; probeOnly?: boolean; log?: (line: string) => void }
+export interface SwarmRunOpts { /** run only these agents (names from config) */ only?: string[]; /** run this many agents: the healthiest, fastest ones with the best records */ count?: number; /** work this board (pinned for this process) instead of the active one */ board?: string; project?: string; max?: number; intervalS?: number; minutes?: number; probeS?: number; probeOnly?: boolean; log?: (line: string) => void }
 
 /** Run the active board with the swarm until it is finished, blocked, out of time or a STOP file appears. */
 export async function runSwarm(rt: Runtime, o: SwarmRunOpts = {}): Promise<{ done: number; open: number; log: string; reason: string }> {
   const K = rt.kanban; const out = o.log ?? ((l: string) => console.log(l));
-  const agents = swarmAgents(rt);
+  if (o.board) rt.kanban.boards.pin(o.board);
+  // cards of this board left "running" by a stopped swarm go back in the queue (this board only)
+  const back = rt.kanban.recover(rt.kanban.boards.activeId());
+  if (back.length) (o.log ?? console.log)(`swarm: re-queued ${back.length} card(s) left running by an earlier stop: ${back.map((c) => c.key).join(", ")}`);
+  const all = swarmAgents(rt);
+  const agents = o.only?.length ? all.filter((a) => o.only!.includes(a.name)) : all;
+  if (o.only?.length) for (const n of o.only) if (!all.some((a) => a.name === n)) throw new Error(`no swarm agent named "${n}" (have: ${all.map((a) => a.name).join(", ")})`);
   if (!agents.length) throw new Error("no swarm agents: add agents.<name>.swarm in config.yaml");
   const project = o.project ?? K.list().find((c) => c.cwd)?.cwd ?? process.cwd();
+  try { ensureRepo(project, out); } catch (e) { out(`  git check skipped: ${(e as Error).message.split("\n")[0]}`); }
+  // cards held for review only because their worktree could not merge: try the merge again now
+  for (const c of rt.kanban.list("review").filter((x) => x.worktree && (x.comments ?? []).some((k) => /^Could not merge/.test(k.text)))) {
+    rt.kanban.update(c.id, { status: "done" }, { by: "system", reason: "retry the worktree merge" });
+    await rt.kanban.mergeCardWorktree(c.id).catch(() => undefined);
+    const after = rt.kanban.get(c.id); out(`  ${c.key}: worktree merge retried → ${after?.status}`);
+  }
   const mgr = new SwarmManager(rt, agents, project);
   (rt.cfg.data.kanban as any).workers = Math.min(30, o.max ?? agents.reduce((n, a) => n + a.max, 0));
   out(`swarm: ${agents.length} agents, at most ${(rt.cfg.data.kanban as any).workers} cards at once; probing endpoints…`);
@@ -145,6 +169,16 @@ export async function runSwarm(rt: Runtime, o: SwarmRunOpts = {}): Promise<{ don
   for (const a of agents) {
     out(`  ${a.healthy ? "✓" : "✗"} ${a.name.padEnd(10)} ${a.def.model?.name ?? "(main model)"} strengths ${a.strengths.join(",")} max ${a.max} (${Math.round(((a as any).probeMs ?? 0) / 1000)} s)`);
     mgr.event("probe", { agent: a.name, healthy: a.healthy, ms: (a as any).probeMs, model: a.def.model?.name ?? rt.cfg.data.model.name, strengths: a.strengths });
+  }
+  if (o.count && o.count > 0) {
+    // keep the N best agents: healthy first, then the better overall record, then the faster probe
+    const rec = (a: SwarmAgent) => { const r = mgr.records[a.name] ?? {}; const d = Object.values(r).reduce((n, x) => n + x.done, 0), f = Object.values(r).reduce((n, x) => n + x.failed, 0); return (d + 1) / (d + f + 2); };
+    const keep = new Set([...agents].filter((a) => a.healthy).sort((x, y) => rec(y) - rec(x) || ((x as any).probeMs ?? 0) - ((y as any).probeMs ?? 0)).slice(0, o.count).map((a) => a.name));
+    for (const a of agents) if (a.healthy && !keep.has(a.name)) { a.healthy = false; mgr.event("bench", { agent: a.name, reason: `not one of the ${o.count} agent(s) chosen for this run` }); }
+    // the card limit follows the agents kept, not every agent in the config
+    (rt.cfg.data.kanban as any).workers = Math.min(30, o.max ?? agents.filter((a) => keep.has(a.name)).reduce((n, a) => n + a.max, 0));
+    out(`swarm: running ${keep.size} agent(s): ${[...keep].join(", ")}, at most ${(rt.cfg.data.kanban as any).workers} cards at once`);
+    if (keep.size < o.count) out(`swarm: only ${keep.size} healthy agent(s) for the ${o.count} asked`);
   }
   if (o.probeOnly) return { done: 0, open: 0, log: mgr.log, reason: "probe only" };
   mgr.assign();
@@ -218,9 +252,20 @@ export function ensureRepo(dir: string, log: (l: string) => void = console.log):
     if (!existsSync(gi)) writeFileSync(gi, ".stitap/\n.stitap-worktrees/\n*.log\nnode_modules/\nSTOP\n");
     git("add", "-A");
     // the project's commit-key hook (one card key per commit) does not apply to the project's first commit
-    git("-c", "core.hooksPath=/dev/null", "-c", "user.name=stitaP swarm", "-c", "user.email=swarm@example.invalid", "commit", "-qm", "Project start: design");
+    git("-c", "core.hooksPath=/dev/null", "-c", "user.name=stitaP swarm", "-c", "user.email=swarm@example.invalid", "commit", "-qm", "Project start (before the swarm)");
     log(`  first commit made in ${dir} (cards need it to build in their own worktrees)`);
-  } else if (git("status", "--porcelain")) log(`  warning: ${dir} has uncommitted changes; cards run in the shared checkout until they are committed`);
+  } else {
+    // work left uncommitted in the main checkout (a stopped run, cards that ran before worktrees) blocks every worktree and
+    // later merges: stash it (kept in `git stash list`, not deleted) so cards get their own worktrees again
+    const dirty = git("status", "--porcelain").split("\n").filter((l) => l && !/\.stitap(-worktrees|-protected)?(\/|$)/.test(l.slice(3)));
+    if (dirty.length) {
+      // the harness's own files stay out of the stash: listed in this repo's local ignore file (.git/info/exclude), never
+      // as pathspec excludes (git refuses an exclude of an already ignored path and leaves the stash half done)
+      try { const ex = join(dir, ".git", "info", "exclude"); const have = existsSync(ex) ? readFileSync(ex, "utf8") : ""; const add = [".stitap/", ".stitap-worktrees/", ".stitap-protected"].filter((x) => !have.split("\n").includes(x)); if (add.length) { mkdirSync(join(dir, ".git", "info"), { recursive: true }); writeFileSync(ex, `${have}${have && !have.endsWith("\n") ? "\n" : ""}${add.join("\n")}\n`); } } catch { /* a worktree's .git is a file: skip */ }
+      git("-c", "user.name=stitaP swarm", "-c", "user.email=swarm@example.invalid", "stash", "push", "--include-untracked", "-m", `swarm start ${new Date().toISOString()}: ${dirty.length} uncommitted change(s) left in the checkout`);
+      log(`  stashed ${dirty.length} uncommitted change(s) left in ${dir} (git stash list) so cards build in their own worktrees`);
+    }
+  }
 }
 
 export interface BuildAppsOpts extends SwarmRunOpts { searches?: number; videos?: boolean; videoDir?: string; stopFile?: string }
@@ -261,9 +306,9 @@ async function buildAppsHeld(rt: Runtime, dirs: string[], o: BuildAppsOpts): Pro
       board = r.board.name;
     }
     ensureRepo(d, out);
-    const a = rt.kanban.boards.approve(board, {});
-    out(`  approved ${a.approved.length} card(s); "${a.board.name}" is the active board`);
-    rt.kanban.boards.use(board);
+    const a = rt.kanban.boards.approve(board, { use: false } as any);
+    rt.kanban.boards.pin(board);
+    out(`  approved ${a.approved.length} card(s); this swarm works board "${a.board.name}"`);
     const r = await runSwarm(rt, { ...o, project: d });
     if (o.videos !== false) await recordSwarmVideos(d, app, o.videoDir ?? join(swarmMediaDir(), "out"), out);
     if (r.reason === "board finished") writeFileSync(marker, new Date().toISOString());
@@ -280,6 +325,26 @@ async function buildAppsHeld(rt: Runtime, dirs: string[], o: BuildAppsOpts): Pro
  *   wiki/agents/records.json  the same numbers the Manager reads when it assigns cards
  * Written from the timeline and the board, never by a model: these pages are facts.
  */
+/** How well the swarm ran cards at the same time, from its timeline and the board. */
+export function concurrency(evs: any[], cards: { key?: string; comments?: { text: string }[] }[]) {
+  const t = (e: any) => Date.parse(e.at);
+  const open = new Map<string, number>(); const spans: [number, number, string][] = [];
+  for (const e of evs) {
+    if (!e.card) continue;
+    if ((e.type === "start" || e.type === "tool") && !open.has(e.card)) open.set(e.card, t(e));
+    if ((e.type === "done" || e.type === "failed") && open.has(e.card)) { spans.push([open.get(e.card)!, t(e), e.agent]); open.delete(e.card); }
+  }
+  const end = evs.length ? t(evs[evs.length - 1]) : 0;
+  for (const [k, s0] of open) spans.push([s0, end, k]);
+  const pts = spans.flatMap(([a, b]) => [[a, 1], [b, -1]] as [number, number][]).sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+  let cur = 0, peak = 0, last = 0, parallelMs = 0, busyMs = 0;
+  for (const [x, d] of pts) { if (cur >= 2) parallelMs += x - last; if (cur >= 1) busyMs += x - last; cur += d; peak = Math.max(peak, cur); last = x; }
+  const agentsAtOnce = new Set(spans.map((s) => s[2])).size;
+  const merged = cards.filter((c) => (c.comments ?? []).some((k) => /^Merged \d+ commit|Worktree removed/.test(k.text))).length;
+  const conflicts = cards.filter((c) => (c.comments ?? []).some((k) => /^Could not merge/.test(k.text))).length;
+  return { peak, parallelMin: Math.round(parallelMs / 6000) / 10, busyMin: Math.round(busyMs / 6000) / 10, agentsAtOnce, merged, conflicts, finished: spans.filter((s) => s[1] !== end || !open.size).length };
+}
+
 export function writeSwarmWiki(rt: Runtime, project: string, mgr: SwarmManager): string[] {
   const root = swarmWikiDir(rt); const app = basename(project);
   mkdirSync(join(root, "swarm"), { recursive: true }); mkdirSync(join(root, "agents"), { recursive: true });
@@ -301,6 +366,10 @@ export function writeSwarmWiki(rt: Runtime, project: string, mgr: SwarmManager):
     ...mgr.agents.map((a) => { const x = by.get(a.name); return `| ${a.name} | ${a.def.model?.name ?? "main"} | ${x?.done.length ?? 0} | ${x?.failed.length ?? 0} | ${x?.tools ?? 0} |`; }), "",
     "## Who built what", "", ...[...by.entries()].filter(([, x]) => x.done.length).map(([a, x]) => `- **${a}**: ${x.done.join(", ")}`), "",
     "## Cards still open", "", ...(cards.filter((c) => c.status !== "done").map((c) => `- ${c.key} [${c.status}] ${c.title}${c.assignee ? ` (${c.assignee})` : ""}`).slice(0, 60)), "",
+    "## Running cards at the same time", "", ...(() => { const c = concurrency(evs, cards); return [
+      `- Most cards built at once: ${c.peak} (by ${c.agentsAtOnce} agent(s) over the run)`,
+      `- Minutes with two or more cards building at once: ${c.parallelMin} of ${c.busyMin} busy minutes`,
+      `- Worktrees merged into the main branch: ${c.merged}; merge conflicts sent to review: ${c.conflicts}`]; })(), "",
     "## Benched agents", "", ...(benched.length ? benched.map((b) => `- ${b}`) : ["- none"]), "",
     "## Modules recorded for reuse", "", ...(mods.length ? mods.map((m) => `- \`${m.source}\` (${(m.exports ?? []).slice(0, 6).join(", ")}) built by ${m.origin?.by ?? "?"} on ${m.origin?.card ?? "?"}`) : ["- none yet"]), ""];
   const out: string[] = [];

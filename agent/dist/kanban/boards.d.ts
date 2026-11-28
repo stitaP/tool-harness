@@ -47,6 +47,14 @@ export declare class Boards {
     private all;
     /** Make sure a default board exists and that every ticket belongs to a board (tickets made before boards existed are adopted). */
     private ensure;
+    /**
+     * A board pinned for this process only (a swarm working its own board): this process lists, ticks and creates cards
+     * on it, while the profile's active board (the web UI, other swarms, `kanban run`) stays as it is. Several swarms can
+     * then share one profile, each on its own board.
+     */
+    private pinned?;
+    pin(ref: string | null): BoardInfo | null;
+    pinnedId(): string | undefined;
     activeId(): string;
     active(): BoardInfo;
     get(ref: string): BoardInfo | null;

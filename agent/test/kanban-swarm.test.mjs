@@ -137,3 +137,110 @@ test("swarm: results go to the wiki (run page, agent pages, records) and the Man
     assert.ok(existsSync(join(root, "agents", "ui1.md")));
   } finally { await t.close(); }
 });
+
+test("swarm fix: finds failing tests, syntax errors, missing imports, broken pages, gap sections; cards never share a file", async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const F = await import(dist("kanban/fixer.js"));
+  const d = mkdtempSync(join(tmpdir(), "fix-"));
+  for (const x of ["js/lib", "tests", "css"]) mkdirSync(join(d, x), { recursive: true });
+  writeFileSync(join(d, "js/lib/auth.js"), "export const login = () => 1;\n");
+  writeFileSync(join(d, "js/lib/math.js"), "export const add = (a, b) => a - b;\n");
+  writeFileSync(join(d, "js/lib/broken.js"), "export const x = ;\n");
+  writeFileSync(join(d, "js/lib/uses.js"), "import { y } from './nowhere.js';\nexport const z = y;\n");
+  writeFileSync(join(d, "tests/math.test.mjs"), "import test from 'node:test'; import assert from 'node:assert/strict'; import { add } from '../js/lib/math.js';\ntest('add', () => assert.equal(add(2, 2), 4));\n");
+  writeFileSync(join(d, "index.html"), '<link rel="stylesheet" href="css/missing.css"><h1>Hi</h1>');
+  writeFileSync(join(d, "fix-gaps.md"), "# Gaps\n## Overview\nx\n### 1. Auth\n**Files to modify:** `server/auth.js`\n### 2. Math rounding\n**Files:** `js/lib/math.js`\n");
+  const ps = await F.findProblems(d);
+  const kinds = (k) => ps.filter((p) => p.kind === k);
+  assert.equal(kinds("test").length, 1); assert.deepEqual(kinds("test")[0].files, ["tests/math.test.mjs", "js/lib/math.js"]);
+  assert.ok(kinds("syntax").some((p) => p.files[0] === "js/lib/broken.js"));
+  assert.ok(kinds("import").some((p) => p.files[0] === "js/lib/uses.js" && /nowhere/.test(p.detail)));
+  assert.ok(kinds("page").some((p) => /missing\.css/.test(p.detail)));
+  assert.ok(kinds("page").some((p) => /No page loads the JavaScript/.test(p.title)));
+  assert.ok(kinds("script").length === 1);
+  const gaps = kinds("gap"); assert.deepEqual(gaps.map((g) => g.title), ["Auth", "Math rounding"]);
+  assert.deepEqual(gaps[0].files, ["js/lib/auth.js"]);           // moved path matched by name
+  // the failing math test and the "Math rounding" gap share js/lib/math.js: one card
+  const groups = F.groupProblems(ps);
+  const owners = new Map();
+  for (const [i, g] of groups.entries()) for (const f of g.flatMap((p) => p.files)) { if (/test/.test(f)) continue; assert.ok(!owners.has(f) || owners.get(f) === i, `${f} in two cards`); owners.set(f, i); }
+  assert.ok(groups.some((g) => g.some((p) => p.kind === "test") && g.some((p) => p.title === "Math rounding")));
+});
+
+test("swarm fix: the board gets one ready card per group, each writing its own test, pinned for this process only", async () => {
+  const t = await setup(cfg);
+  try {
+    const F = await import(dist("kanban/fixer.js"));
+    const K = t.rt.kanban;
+    const activeBefore = K.boards.activeId();
+    const ps = [{ kind: "gap", files: ["a.js"], title: "A", detail: "a" }, { kind: "gap", files: ["a.js", "b.js"], title: "B", detail: "b" }, { kind: "gap", files: ["c.js"], title: "C", detail: "c" }];
+    const plan = F.planFixBoard(t.rt, t.work, ps);
+    assert.equal(plan.cards.length, 2);
+    const b = K.boards.get(plan.board);
+    const cards = K.list(undefined, b.id).filter((c) => c.type !== "epic");
+    assert.ok(cards.every((c) => c.status === "ready" && c.writes_tests && /tests\/fix-\d\d-/.test(c.test_cmd)));
+    assert.equal(K.boards.activeId(), activeBefore);               // the profile's active board is untouched
+    K.boards.pin(plan.board);
+    assert.equal(K.boards.activeId(), b.id);                       // ...this process works the fix board
+    assert.equal(K.ready().length, 2);
+    K.boards.pin(null);
+    assert.equal(K.boards.activeId(), activeBefore);
+  } finally { await t.close(); }
+});
+
+test("swarm: the Manager spreads cards so no agent sits idle while another has a queue", async () => {
+  const t = await setup(cfg.replace("swarm: { strengths: [ui, general], max_parallel: 2 }", "swarm: { strengths: [general], max_parallel: 2 }"));
+  try {
+    const S = await import(dist("kanban/swarm.js"));
+    const K = t.rt.kanban;
+    const mgr = new S.SwarmManager(t.rt, S.swarmAgents(t.rt), t.work);
+    // five "general" cards: ui1 has the general strength, be1 does not; be1 must still get work (it has room for 1)
+    for (let i = 0; i < 5; i++) story(K, { title: `Tidy names ${i}`, cwd: t.work });
+    mgr.assign();
+    const by = (a) => K.list("ready").filter((c) => c.assignee === a).length;
+    assert.ok(by("be1") >= 1, "the agent without the strength still gets a card");
+    assert.ok(by("ui1") >= 2);
+    assert.equal(by("ui1") + by("be1"), 5);
+  } finally { await t.close(); }
+});
+
+test("swarm: a waiting card moves from a busy agent to one that is clearly less loaded", async () => {
+  const t = await setup(cfg.replace("swarm: { strengths: [ui, general], max_parallel: 2 }", "swarm: { strengths: [general], max_parallel: 3 }").replace("swarm: { strengths: [backend, ml], max_parallel: 1 }", "swarm: { strengths: [backend], max_parallel: 3 }"));
+  try {
+    const S = await import(dist("kanban/swarm.js"));
+    const K = t.rt.kanban;
+    const mgr = new S.SwarmManager(t.rt, S.swarmAgents(t.rt), t.work);
+    const cs = []; for (let i = 0; i < 4; i++) cs.push(story(K, { title: `Tidy names ${i}`, cwd: t.work }));
+    for (const c of cs) K.update(c.id, { assignee: "ui1" });     // all four waiting on ui1 (as after a restart)
+    mgr.assign();
+    const by = (a) => K.list("ready").filter((c) => c.assignee === a).length;
+    assert.ok(by("be1") >= 1 && by("ui1") <= 3, `ui1 ${by("ui1")}, be1 ${by("be1")}`);
+    assert.ok(Math.abs(by("ui1") - by("be1")) <= 2);
+  } finally { await t.close(); }
+});
+
+test("swarm: stray work in the checkout is stashed at start, and untracked files in a merge's way are moved aside", async () => {
+  const { mkdtempSync, writeFileSync, existsSync, readFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { execFileSync } = await import("node:child_process");
+  const S = await import(dist("kanban/swarm.js"));
+  const W = await import(dist("runtime/worktree.js"));
+  const d = mkdtempSync(join(tmpdir(), "swarm-repo-"));
+  const git = (...a) => execFileSync("git", a, { cwd: d, encoding: "utf8" }).trim();
+  writeFileSync(join(d, "a.txt"), "1");
+  S.ensureRepo(d, () => {});                                         // first commit
+  assert.ok(git("log", "--oneline").length > 0);
+  writeFileSync(join(d, "stray.js"), "left over");
+  S.ensureRepo(d, () => {});                                         // stray work → stash
+  assert.equal(git("status", "--porcelain"), "");
+  assert.match(git("stash", "list"), /uncommitted change/);
+  // a branch adds b.js; the checkout has an untracked b.js in the way
+  git("checkout", "-q", "-b", "kanban/X"); writeFileSync(join(d, "b.js"), "branch"); git("add", "b.js"); git("-c", "user.name=t", "-c", "user.email=t@e", "commit", "-qm", "X");
+  git("checkout", "-q", "main"); writeFileSync(join(d, "b.js"), "in the way");
+  await W.mergeWorktree({ root: d, branch: "kanban/X" }, "merge X");
+  assert.equal(readFileSync(join(d, "b.js"), "utf8"), "branch");
+  assert.ok(existsSync(join(d, ".stitap", "merge-backup")));
+});

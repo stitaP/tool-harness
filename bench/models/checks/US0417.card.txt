@@ -1,0 +1,45 @@
+POS payments with UPI QR, cash, card, and mixed in test mode
+
+USER STORY
+As a cashier, I want to accept UPI QR, cash, card, and mixed payments in test mode, so that real money handling is avoided during build and testing.
+
+CONTEXT CAPSULE (read this first)
+- What: Build cashier POS payment capture for UPI QR, cash, card, and mixed payments using test mode, reusing UPI/payment modules from examples/oat-and-ember-bakes where applicable.
+- Why: The POS goal includes payments, and the spec requires test mode for every payment with no real keys in repository.
+- Where it sits: epic E2 "Billing, tables, and POS" of DineFlow Systems Plan
+- Spec: .stitap/design/dineflow-systems-plan-2026-11-25-rb00b/source.md (the design this board was made from; research notes are next to it in research.md)
+- Files: src/modules/payments.ts, src/modules/upi.ts, src/modules/statement.ts, tests/e2-s7-pos-payments.test.mjs
+
+INPUTS NEEDED FROM THE OWNER (never make these up; if this card and the spec do not give one, ask on this ticket and use a TODO_OWNER placeholder meanwhile)
+- Test UPI ID or merchant account for test mode, payment gateway test credentials, and whether card payments use recorded/manual card terminal mode.
+
+REUSE FIRST (tested code from the owner's earlier project; copy into this project and adapt names, roles, prices and data paths — do not rewrite it)
+- /Users/prasu/Documents/GitHub/tool-harness/examples/oat-and-ember-bakes/src/modules/upi.ts (direct UPI QR to the bank account, no gateway)
+- /Users/prasu/Documents/GitHub/tool-harness/examples/oat-and-ember-bakes/src/modules/paytm.ts (Paytm dynamic QR + status)
+- /Users/prasu/Documents/GitHub/tool-harness/examples/oat-and-ember-bakes/src/modules/payments.ts (test-mode payment system)
+- /Users/prasu/Documents/GitHub/tool-harness/examples/oat-and-ember-bakes/src/modules/statement.ts (match UPI payments from the bank statement)
+
+STEPS
+1. Reuse UPI QR, status check, payment-screenshot UTR check, and test-mode payment modules from examples/oat-and-ember-bakes.
+2. Add cashier POS payment recording for cash, card, UPI QR, and mixed payments in test mode.
+3. Ensure no real payment keys are committed and keys come from environment variables.
+
+HOW TO CHECK IT WORKS
+- Command: node --test tests/e2-s7-pos-payments.test.mjs  (must exit 0)
+
+TEST CASES
+- Input: bill total 100, cash tendered 100. Expected: payment recorded as cash and bill paid.
+- Input: bill total 100, UPI QR generated. Expected: UPI status check flow runs in test mode.
+
+HOW TO UNDO IT
+- Remove payment recording changes and revert tests.
+
+REFERENCES (from the research; read before coding)
+- https://github.com/Raktim94/nodedr-restaurant-pos
+
+RULES
+- Reuse first (owner's rule for every project): this owner's earlier projects are the base. Before writing any module, read the REUSE FIRST sources on this card and run use_tool("capability", {action: "search", query: …}); copy and adapt tested code instead of rewriting it. The check fails when a strong earlier match is ignored.
+- Stack (fixed): plain Node.js ES modules on node:http, TypeScript in src/modules/ (Node runs .ts directly), JSON/JSONL under data/, app screens as plain HTML/JS under apps/console/public/<app>/, live updates over the SSE channel, tests with `node --test`. No React, .tsx, Prisma, ORM or npx tools.
+- Build what the spec and this card say; if they disagree or something is unclear, comment on this ticket instead of guessing.
+- Look up exact versions, commands and APIs in the references or official docs before using them.
+- Commit with the ticket key first. Size: M.

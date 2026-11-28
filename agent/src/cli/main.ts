@@ -4,6 +4,7 @@ import { enrichBoard, describeEnrich } from "../kanban/enrich.js";
 import { designToBoard } from "../kanban/design.js";
 import { existsSync, readFileSync, statSync, watch, openSync, readSync, closeSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { homedir } from "node:os";
 import { spawn } from "node:child_process";
 import { Runtime, VERSION } from "../runtime/runtime.js";
 import { ConfigStore, resolveHome } from "../config.js";
@@ -26,8 +27,8 @@ interface Flags { profile?: string; cwd?: string; model?: string; yolo?: boolean
 export function parseArgs(argv: string[]): { cmd: string[]; flags: Flags } {
   const flags: Flags = {};
   const cmd: string[] = [];
-  const valueFlags: Record<string, string> = { "--probe-s": "probe-s", "--interval": "interval", "--minutes": "minutes", "--only": "only", "--card": "card", "--epic": "epic", "--scope": "scope", "--max": "max", "--searches": "searches", "--stories": "stories", "-p": "profile", "--profile": "profile", "--cwd": "cwd", "-m": "model", "--model": "model", "--resume": "resume", "-r": "resume", "--port": "port", "--host": "host", "-q": "query", "--query": "query", "--format": "format", "--deliver": "deliver", "--out": "out", "--facts": "facts", "--rounds": "rounds", "--attempts": "attempts", "--facts-checked": "factsChecked", "--redo": "redo", "--topics": "topics", "--research-context": "researchContext", "--budget-mb": "budgetMb", "--brief": "brief", "--projects": "projects", "--concurrency": "concurrency", "--days": "days", "--name": "name", "--skills": "skills", "--goal": "goal", "--base-url": "base-url", "--provider": "provider", "--context-window": "context-window", "--project": "project", "--tests": "tests", "--key": "key", "--test": "test", "--type": "type", "--parent": "parent", "--reply": "reply", "--to": "to", "--board": "board", "--file": "file", "--path": "path", "--desc": "desc", "--folder": "folder", "--in": "in", "--title": "title", "--status": "status", "--assignee": "assignee", "--external": "external" };
-  const BOOL = new Set(["--probe", "--force", "--resolve", "--include-done", "--apply", "--writes-tests", "--commit", "--check-links", "--primary", "--with-boards", "--no-prior-art", "--no-research", "--no-video", "--no-phone", "--fresh", "--lean", "--replan", "--regap", "--enrich", "--yes", "--yolo", "--json", "-v", "--verbose", "-f", "--follow", "--errors", "--now", "--gateway", "--no-open", "-h", "--help", "--version"]);
+  const valueFlags: Record<string, string> = { "--agents": "agents", "--probe-s": "probe-s", "--interval": "interval", "--minutes": "minutes", "--only": "only", "--card": "card", "--epic": "epic", "--scope": "scope", "--max": "max", "--searches": "searches", "--stories": "stories", "-p": "profile", "--profile": "profile", "--cwd": "cwd", "-m": "model", "--model": "model", "--resume": "resume", "-r": "resume", "--port": "port", "--host": "host", "-q": "query", "--query": "query", "--format": "format", "--deliver": "deliver", "--out": "out", "--facts": "facts", "--rounds": "rounds", "--attempts": "attempts", "--facts-checked": "factsChecked", "--redo": "redo", "--topics": "topics", "--research-context": "researchContext", "--budget-mb": "budgetMb", "--brief": "brief", "--projects": "projects", "--concurrency": "concurrency", "--days": "days", "--name": "name", "--skills": "skills", "--goal": "goal", "--base-url": "base-url", "--provider": "provider", "--context-window": "context-window", "--project": "project", "--tests": "tests", "--key": "key", "--test": "test", "--type": "type", "--parent": "parent", "--reply": "reply", "--to": "to", "--board": "board", "--file": "file", "--path": "path", "--desc": "desc", "--folder": "folder", "--in": "in", "--title": "title", "--status": "status", "--assignee": "assignee", "--external": "external" };
+  const BOOL = new Set(["--dry-run", "--probe", "--force", "--resolve", "--include-done", "--apply", "--writes-tests", "--commit", "--check-links", "--primary", "--with-boards", "--no-prior-art", "--no-research", "--no-video", "--no-phone", "--fresh", "--lean", "--replan", "--regap", "--enrich", "--yes", "--yolo", "--json", "-v", "--verbose", "-f", "--follow", "--errors", "--now", "--gateway", "--no-open", "-h", "--help", "--version"]);
   let queryFromRest = false;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -42,6 +43,7 @@ export function parseArgs(argv: string[]): { cmd: string[]; flags: Flags } {
     else if (a === "--yes") flags.yes = true;
     else if (a === "--yolo") flags.yolo = true;
     else if (a === "--probe") flags.probe = true;
+    else if (a === "--dry-run") flags.dryRun = true;
     else if (a === "--json") flags.json = true;
     else if (a === "-v" || a === "--verbose") flags.verbose = true;
     else if (a === "-f" || a === "--follow") flags.follow = true;
@@ -108,7 +110,7 @@ ${bold("Automation")}
   harness kanban design <doc|folder|url> --project <dir> [--board n] [--searches 12] [--no-research] [--no-prior-art] [--lean] [--fresh] [--replan] [--regap]   researched draft board (MF010 features, US0101 stories); resumes an unfinished run, --lean for slow models and small builds
   harness kanban approve <board> [keys…]   reviewed draft tickets → ready
   harness kanban wiki [build [--only a,b] [--max N] [--force] | show <module> | check]   capability wiki: a short how-to-reuse page per module (written from its code and tests, checked against its exports), shown to later cards with the ready tools
-  harness kanban swarm [build <app dirs…> | video [project] [--title App]] [--max N] [--interval S] [--minutes M] [--probe] [--probe-s S] [--no-video]   several models work the active board at once (build: design → approve → swarm → videos for each app folder, one after another; live view at /swarm in the web UI) (config agents.<name>.swarm: model, key, strengths, max_parallel); the Manager assigns each card to the best healthy agent; at most 30 cards at once; timeline in .stitap/swarm.jsonl; touch STOP to finish
+  harness kanban swarm [fix <project> | build <app dirs…> | video [project] [--title App]] [--agents N|a,b] [--board name] [--max N] [--interval S] [--minutes M] [--probe] [--probe-s S] [--no-video]   several models work the active board at once (fix: the harness checks a project — tests, syntax, imports, pages, gap docs — plans cards that never share a file and fixes them with N agents, 2 by default; build: design → approve → swarm → videos for each app folder, one after another; live view at /swarm in the web UI) (config agents.<name>.swarm: model, key, strengths, max_parallel); the Manager assigns each card to the best healthy agent; at most 30 cards at once; timeline in .stitap/swarm.jsonl; touch STOP to finish
   harness kanban goldfish [board] [--card KEY | --epic KEY] [--scope board,epics,cards] [--max N] [--include-done] [--resolve] [--apply]   fresh-context review (Google Elephant-Goldfish Model personas): zoom-out on the board, design critic + structural on epics, implementation readiness + codebase fit on cards; comments on the cards and a report; --resolve proposes fixes, --apply writes them
   harness kanban done <key> | enrich [board] | import … [--enrich] | projects | project new|show|update|use|archive|unarchive|delete|folder add/set/rm|attach … | boards | board new <name> [--project <dir>] [--in <project>] [--desc ..] | board show|update <name> [--to ..] [--desc ..] [--project <dir>] [--in <project>] | board project <name> --project <dir> | update <key> [--title ..] [--status ..] [--folder ..] | rm <key> --yes | board use|rename|archive|unarchive|clear|delete|save|restore <name> [--yes] | move <keys> --to <board> | link <key> <type> <key> | list | board | report | show <key> | add "<title>" [--type epic | --parent MF001] [--goal ..] [--test "<cmd>"] | comment <key> "<text>" [--reply <id>] | run | resume | test <key> | verify <key> | gentests <key> | regression [key] | sync <key> | import <planDir> --project <dir> [--tests <dir>]
   harness kanban hybrid [--apply] [--external claude]   split the board: small self-contained cards to the local model, hard ones (UI, security, integration, money, no test) to an external worker; assign <key> local|claude|<name>; add … --assignee <name>
@@ -271,8 +273,27 @@ export async function main(argv: string[]): Promise<void> {
         else if (sub === "swarm") {
           // kanban swarm [build <app dirs…>] [--max N] [--interval S] [--minutes M] [--probe]: several models work at once; the Manager assigns cards
           const S = await import("../kanban/swarm.js");
-          const o = { max: f.max ? Number(f.max) : undefined, intervalS: f.interval ? Number(f.interval) : undefined, minutes: f.minutes ? Number(f.minutes) : undefined, probeS: f["probe-s"] ? Number(f["probe-s"]) : undefined, probeOnly: !!f.probe };
-          if (a1 === "build") {
+          const agentsArg = f.agents ? String(f.agents) : "";
+          const o = { board: f.board as string | undefined, count: /^\d+$/.test(agentsArg) ? Number(agentsArg) : undefined, only: agentsArg && !/^\d+$/.test(agentsArg) ? agentsArg.split(",").map((x) => x.trim()).filter(Boolean) : undefined, max: f.max ? Number(f.max) : undefined, intervalS: f.interval ? Number(f.interval) : undefined, minutes: f.minutes ? Number(f.minutes) : undefined, probeS: f["probe-s"] ? Number(f["probe-s"]) : undefined, probeOnly: !!f.probe };
+          if (a1 === "fix") {
+            // kanban swarm fix <project> [--agents N|a,b] [--max N] [--dry-run]: find what is wrong, plan cards that never share files, fix with the swarm
+            const F = await import("../kanban/fixer.js");
+            const dir = resolve(a2 ?? process.cwd());
+            // the workers' sandbox may write only to listed folders: the project asked to be fixed is added for this run
+            const term = (rt.cfg.data as any).terminal ?? {};
+            if (Array.isArray(term.sandbox_write) && !term.sandbox_write.some((w: string) => dir.startsWith(resolve(w.replace(/^~(?=\/)/, homedir()))))) { term.sandbox_write.push(dir); console.log(`fix: sandbox may write to ${dir} for this run`); }
+            if (!f.dryRun) S.ensureRepo(dir);
+            console.log(`fix: checking ${dir}`);
+            const ps = await F.findProblems(dir, (l) => console.log(l));
+            if (!ps.length) { console.log("fix: no problems found (tests pass, syntax, imports, pages and gap docs are clean)"); return; }
+            for (const p of ps) console.log(`  - [${p.kind}] ${p.title}${p.files.length ? ` (${p.files.join(", ")})` : ""}`);
+            if (f.dryRun) { const pv = F.previewFix(ps); console.log(`fix (dry run): ${pv.length} card(s) for ${ps.length} problem(s); no two cards share a file; nothing created`); for (const c of pv) console.log(`  ${c.title}${c.files.length ? ` — ${c.files.join(", ")}` : ""}`); return; }
+            const plan = F.planFixBoard(rt, dir, ps);
+            console.log(`fix: board "${plan.board}" with ${plan.cards.length} card(s) for ${plan.problems} problem(s); no two cards share a file`);
+            for (const c of plan.cards) console.log(`  ${c.key} ${c.title}`);
+            const r = await S.runSwarm(rt, { ...o, board: plan.board, project: dir, count: o.count ?? (o.only ? undefined : 2) });
+            console.log(`fix: ${r.done} done, ${r.open} open (${r.reason}); timeline ${r.log}`);
+          } else if (a1 === "build") {
             const dirs = rest.slice(2).filter((x) => !x.startsWith("-"));
             if (!dirs.length) throw new Error("usage: kanban swarm build <app folder>… (each with design/*.md)");
             const r = await S.buildApps(rt, dirs, { ...o, searches: f.searches ? Number(f.searches) : undefined, videos: !f.noVideo });

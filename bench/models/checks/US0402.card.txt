@@ -1,0 +1,34 @@
+Build installable web app shell server
+
+USER STORY
+As a restaurant owner, I want one installable web app shell served by the Node server, so that all role apps can be opened from one place later.
+
+CONTEXT CAPSULE (read this first)
+- What: Create the built-in Node HTTP server entrypoint and static installable web app shell with manifest and service worker placeholder.
+- Why: The installable web app shell is a prerequisite for every stakeholder app and must exist before feature epics add routes.
+- Where it sits: epic E1 "Foundations and shared platform" of DineFlow Systems Plan
+- Spec: .stitap/design/dineflow-systems-plan-2026-11-25-rb00b/source.md (the design this board was made from; research notes are next to it in research.md)
+- Files: apps/console/server.mjs, apps/console/public/manifest.webmanifest, apps/console/public/sw.js, public/manifest.webmanifest, public/sw.js
+
+STEPS
+1. Create the Node built-in http server entrypoint for the console app.
+2. Serve the installable web app manifest and service worker from the required public paths.
+3. Add basic health endpoint and static shell response.
+4. Run the Node built-in test runner command for the server shell tests.
+
+HOW TO CHECK IT WORKS
+- Command: node --test tests/E1-S2-server-shell.test.mjs  (must exit 0)
+
+TEST CASES
+- Given the server is running, when requesting the service worker path, then it returns the service worker response.
+
+HOW TO UNDO IT
+- Remove the server entrypoint and public shell files added for this story.
+
+REFERENCES (from the research; read before coding)
+- https://github.com/Raktim94/nodedr-restaurant-pos
+
+RULES
+- Build what the spec and this card say; if they disagree or something is unclear, comment on this ticket instead of guessing.
+- Look up exact versions, commands and APIs in the references or official docs before using them.
+- Commit with the ticket key first. Size: M.

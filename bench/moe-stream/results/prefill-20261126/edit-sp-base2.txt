@@ -1,0 +1,36 @@
+We need answer user. Need parse. They ask: "Return this file unchanged except: add a one-line // comment above each exported function. Output only the code."
+
+We need modify provided code. Must output only code. Need be careful. We need add one-line // comment above each exported function. Exported functions: isDownloadedData, cardDoctor. Also exported interface DoctorCard? They said each exported function, not interface. So only functions. Add one-line // comment above each exported function. Probably immediately above function line, not JSDoc? "one-line // comment above each exported function" means add a line like `// Handles ...` above. Should not alter otherwise. Output only code.
+
+Need preserve file unchanged except additions. We should not add comments to interface. Add above isDownloadedData:
+// Check whether a path points at data a model cannot author.
+Maybe one-line. Above cardDoctor:
+// Find card problems that retrying cannot fix.
+
+Need ensure no extra text. The final answer should be code block? "Output only the code." Probably just code, no markdown? They said output only the code. We can output raw code. But final answer likely should be code block? To be safe, only code, no explanation.
+
+Need copy entire file exactly, with additions. Must be careful with backticks and template literals. We can copy. Add comments above exported functions.
+
+Let's inspect code. It starts:
+/**
+ * Card doctor...
+ */
+import ...
+
+export interface DoctorCard { ... }
+
+const UI = ...
+
+/** Files a model cannot author... */
+export function isDownloadedData(f: string): boolean {
+...
+}
+
+/** Card problems... */
+export function cardDoctor(...): string[] {
+...
+
+Need add one-line // comment above each exported function. Should we keep JSDoc? "except: add a one-line // comment above each exported function." So keep JSDoc? Add above JSDoc or above function? "above each exported function" likely directly above function declaration, maybe after JSDoc? If JSDoc is above, adding // above function would be between JSDoc and function, which is odd. Maybe add above the JSDoc? But "above each exported function" could mean line before function. To not change existing, maybe add // comment above the JSDoc? Hmm.
+
+They want add a one-line // comment above each exported function. If there's existing JSDoc, adding directly above function would be after JSDoc, not above function? Actually above function means before function declaration, could be after JSDoc? The JSDoc is also above. To satisfy, maybe put // comment immediately above function line, after JSDoc. But that might be weird. Or put // comment above the JSDoc? That is above function indirectly. But "above each exported function" likely means before the function, maybe before JSDoc. To be safe, add a line directly above the function declaration
+=====

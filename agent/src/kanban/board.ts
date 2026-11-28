@@ -819,7 +819,10 @@ export class KanbanBoard {
       const broken = await this.regressions(c);
       if (broken.length) {
         const detail = `breaks the check of ${broken.map((b) => b.key).join(", ")}`;
-        this.comment(c.id, `This card's own check passes, but it breaks earlier cards (their checks passed before):\n${broken.map((b) => `- ${b.key}: \`${b.cmd}\` → exit ${b.code}\n${tail(b.out, 600)}`).join("\n")}\nFix the change so those checks pass again.`, "system");
+        // its own check passes now: lock its test files, so the next attempts fix the code instead of rewriting the test
+        // (DineFlow US0451: after passing 6/6 it rewrote its own test on attempts 3-4 and went back to 3/7)
+        const locked = this.lockTests(c);
+        this.comment(c.id, `This card's own check passes, but it breaks earlier cards (their checks passed before):\n${broken.map((b) => `- ${b.key}: \`${b.cmd}\` → exit ${b.code}\n${tail(b.out, 600)}`).join("\n")}\nFix the change so those checks pass again.${locked.length ? `\nLocked now that they pass (in .stitap-protected): ${locked.join(", ")}. Change the code, not these tests.` : ""}`, "system");
         return { card: this.update(c.id, { status: retry(detail) }, { by: "system", reason: "breaks earlier cards" }), passed: false, detail };
       }
       // reuse gate: a new file that re-exports what an existing module already does (kanban.reuse_gate: warn | block | off)
@@ -849,6 +852,13 @@ export class KanbanBoard {
     const same = sig && c.last_failure === sig ? (c.same_failures ?? 1) + 1 : 1;
     this.update(id, { last_failure: sig, same_failures: same });
     if (this.active.has(id)) return "running";
+    // out of attempts only because it breaks earlier cards: split the repair into one small card per broken card
+    // (its own check passes, so the card itself works; two attempts at the regressions are enough to know it needs help)
+    const outOfTries = c.attempts >= Number((this.cfg as any).split_after ?? 2);
+    if (outOfTries && /^breaks the check of /.test(detail) && (this.cfg as any).split_regressions !== false) {
+      const made = this.splitRegressions(this.need(id), detail);
+      if (made.length) return "ready";   // it waits on the new cards (depends_on), then gets a fresh attempt to close
+    }
     if (c.attempts >= (this.cfg.max_attempts ?? 5)) return "blocked";
     const limit = Number((this.cfg as any).same_failure_limit ?? 2);
     if (limit > 0 && same >= limit && c.attempts >= limit) {
@@ -858,6 +868,63 @@ export class KanbanBoard {
       return "blocked";
     }
     return "ready";
+  }
+
+  /**
+   * A card whose own check passes but which keeps breaking earlier cards' checks (a rewrite that dropped what they relied
+   * on) gets one follow-up card per broken card: "make <its check> pass again without breaking <this card's check>". The
+   * follow-ups run one after another (they edit the same files), the card waits on them (depends_on) and gets fresh
+   * attempts to close. DineFlow US0451 used all five attempts on four regressions at once; one at a time is a card a
+   * small model can finish.
+   */
+  splitRegressions(c: Card, detail: string): Card[] {
+    const keys = (detail.match(/^breaks the check of (.+)$/m)?.[1] ?? "").split(/,\s*/).map((k) => k.trim()).filter(Boolean);
+    const already = new Set(this.list(undefined, c.board).filter((x) => (x.links ?? []).includes(c.key!) && /^Restore /.test(x.title)).map((x) => x.title));
+    const made: Card[] = [];
+    let prev: Card | undefined;
+    for (const k of keys) {
+      const old = this.get(k); if (!old?.test_cmd) continue;
+      const title = `Restore ${k} after ${c.key}: \`${old.test_cmd}\` passes again`;
+      if (already.has(title)) continue;
+      const body = [
+        `${c.key} (${c.title}) changed code that ${k} (${old.title}) relied on: ${k}'s check passed before ${c.key} and fails now.`,
+        `Make \`${old.test_cmd}\` pass again WITHOUT breaking ${c.key}'s check \`${c.test_cmd}\` (both must pass; the check runs both).`,
+        `Change the code, not the tests: both cards' tests are the specification.`,
+        `How it worked before ${c.key}: find the commit before ${c.key}'s first one (\`git log --format=%h --grep=${c.key} --reverse | head -1\`, then use <that>^) and read the old code with \`git show <that>^:<file>\` for the files ${k}'s test uses. Bring that behaviour into the current code; do not revert ${c.key}'s work.`,
+        `Files ${c.key} changed: ${(c.files ?? []).join(", ") || "(see its commits)"}.`,
+      ].join("\n");
+      const n = this.create({ title, board: c.board, parent: c.parent, cwd: c.cwd, files: c.files, priority: c.priority, test_cmd: `${old.test_cmd} && ${c.test_cmd}`, summary: `regression of ${k} after ${c.key}`, body,
+        depends_on: prev ? [prev.id] : [], ...(c.assignee ? { assignee: c.assignee } : {}) } as any);
+      this.update(n.id, { status: "ready", links: [c.key!, k] } as any, { by: "system", reason: `split from ${c.key}` });
+      made.push(n); prev = n;
+    }
+    if (made.length) {
+      this.update(c.id, { depends_on: [...new Set([...(c.depends_on ?? []), ...made.map((m) => m.id)])], attempts: 0, same_failures: 0 } as any, { by: "system", reason: "split into regression cards" });
+      this.comment(c.id, `Split: this card's own check passes, but it still breaks ${keys.join(", ")} after ${c.attempts} attempt(s). The harness made one card per broken check, run one after another: ${made.map((m) => m.key).join(", ")}. This card waits for them, then gets fresh attempts to close.`, "system");
+    }
+    return made;
+  }
+
+  /**
+   * Add the test files of a card's check to the project's .stitap-protected (file tools never write there), with a note
+   * naming the card. Returns the files newly locked. Shared helpers are not locked: only files named in the check.
+   */
+  lockTests(c: Card): string[] {
+    if (!c.test_cmd) return [];
+    const home = this.projectDirOf(c);
+    const cwd = this.cwdOf(c);
+    const own = checkPathsOf(cwd, c.test_cmd).filter((f) => /(\.|-)(test|spec)\.|(^|\/)tests?\//.test(f) && !f.endsWith("/"));
+    // and the test helpers those tests import from the tests folder: rewriting a shared helper broke the check twice (US0451)
+    const helpers = own.flatMap((f) => { let src = ""; try { src = readFileSync(join(cwd, f), "utf8"); } catch { return []; }
+      return [...src.matchAll(/from\s+['"](\.{1,2}\/[^'"]+)['"]/g)].map((m) => relative(cwd, resolve(cwd, dirname(f), m[1]))).filter((h) => /^tests?\//.test(h) && existsSync(join(cwd, h))); });
+    const files = [...new Set([...own, ...helpers])];
+    if (!files.length) return [];
+    const p = join(home, ".stitap-protected");
+    let have = ""; try { have = readFileSync(p, "utf8"); } catch { /* new */ }
+    const lines = have.split("\n").map((l) => l.trim());
+    const add = files.filter((f) => !lines.includes(f));
+    if (add.length) { try { writeFileSync(p, `${have}${have && !have.endsWith("\n") ? "\n" : ""}# locked by kanban: ${c.key}'s check passed\n${add.join("\n")}\n`); } catch { return []; } }
+    return add;
   }
 
   /**
@@ -1121,9 +1188,10 @@ export class KanbanBoard {
   }
 
   /** Put cards that were left running by a crash or power cut back on the queue. */
-  recover(): Card[] {
+  /** `board`: only that board's cards (a swarm restarting must not re-queue the cards another swarm on the profile is running). */
+  recover(board?: string): Card[] {
     const out: Card[] = [];
-    for (const c of this.listAll("running")) {
+    for (const c of board ? this.list("running", board) : this.listAll("running")) {
       if (this.active.has(c.id) || c.type === "epic") continue;   // an epic's status follows its stories
       // the attempt was cut short, it did not fail: it is not counted. A card that keeps getting interrupted (it may be what
       // crashes the worker) is blocked after INTERRUPT_LIMIT interruptions instead.
@@ -1164,7 +1232,8 @@ export class KanbanBoard {
   async tick(): Promise<number> {
     if (!this.cfg.enabled || this.paused) return 0;
     // finished cards that ran in a worktree are merged first, so the next cards start from their work
-    for (const c of this.listAll("done").filter((x) => x.worktree)) await this.mergeCardWorktree(c.id).catch((e) => log.warn(`kanban worktree merge ${c.key}: ${errMsg(e)}`));
+    // only this process's board (the pinned or active one): two swarms on one profile never merge each other's cards
+    for (const c of this.list("done").filter((x) => x.worktree)) await this.mergeCardWorktree(c.id).catch((e) => log.warn(`kanban worktree merge ${c.key}: ${errMsg(e)}`));
     // swarm: at most kanban.workers cards at once (never more than 30), and each agent within its own max_parallel
     const total = Math.min(30, Math.max(1, this.cfg.workers));
     let slots = Math.max(0, total - this.active.size);
@@ -1368,7 +1437,7 @@ export class KanbanBoard {
   private async openCardWorktree(c: Card): Promise<void> {
     const base = this.cwdOf({ ...c, worktree: undefined });
     if (!(await this.gitDir(base))) return;
-    const dirty = (await run("git", ["status", "--porcelain", "--untracked-files=normal"], base)).out.split("\n").filter((l) => l && !l.includes(".stitap-worktrees"));
+    const dirty = (await run("git", ["status", "--porcelain", "--untracked-files=normal"], base)).out.split("\n").filter((l) => l && !l.includes(".stitap-worktrees") && !l.endsWith(".stitap-protected"));
     if (dirty.length) { this.comment(c.id, `Worktree skipped: the main checkout has ${dirty.length} uncommitted change(s) (${dirty.slice(0, 3).join(", ")}), which a worktree would not contain. Commit them to run cards in worktrees. This attempt runs in the main checkout.`, "system"); return; }
     try {
       const w = await createWorktree(base, c.key ?? c.id, "kanban/");

@@ -1,0 +1,27 @@
+We need answer user. Need parse. They ask: "Return this file unchanged except: add a one-line // comment above each exported function. Output only the code."
+
+We need modify code accordingly. Need be careful. We need output only code, likely no explanation. Need add one-line // comment above each exported function. Exported functions: isDownloadedData, cardDoctor. Also exported interface DoctorCard? They said each exported function, not interface. So only functions. Add one-line // comment above each exported function. Must keep file unchanged except that. Output only code.
+
+We need decide comments. One-line // comment above each exported function. Could be any comment? Probably add a one-line comment. Should not alter other code. Need preserve exact code. We can add e.g. `// Check whether a file is downloaded data the model cannot author.` above isDownloadedData. Above cardDoctor: `// Find card problems that retrying cannot fix.` But must not change content. Ensure one-line comment. Output only code. Probably include original comments etc.
+
+Need maybe not add comment above interface because not function. The first exported function is isDownloadedData. Above it currently there is UI const and comment. Add line before function. Above cardDoctor add line before function. Keep JSDoc? The instruction: add a one-line // comment above each exported function. Does that mean above function declaration, perhaps before JSDoc? "above" could mean immediately above. If JSDoc exists, adding // above JSDoc? Hmm. To be safe, add one-line // comment above the function, likely before JSDoc? But "above each exported function" might mean directly above function declaration, but JSDoc is above. Adding // above JSDoc would be above function but not immediately. Better maybe add // comment above the JSDoc? That changes structure. Or add after JSDoc? No, above function means before JSDoc? Ambiguous.
+
+Maybe they expect just add a comment line above exported function. For isDownloadedData, JSDoc is above. Add `// ...` above JSDoc? That is above function. For cardDoctor, JSDoc above. Add // above JSDoc. But maybe "above each exported function" means directly above the function keyword, ignoring JSDoc? To satisfy, could put // comment between JSDoc and function? That is above function but below JSDoc. But "above" likely means before. Hmm.
+
+Let's read code. First exported function:
+```
+/** Files a model cannot author... */
+export function isDownloadedData(f: string): boolean {
+```
+Add one-line // comment above each exported function. Could add:
+```
+// Reports whether a file is downloaded data the model cannot author.
+/** Files a model cannot author... */
+export function ...
+```
+But that's above JSDoc, not directly above function. Or:
+```
+/** Files ... */
+// Reports whether...
+export function
+=====
