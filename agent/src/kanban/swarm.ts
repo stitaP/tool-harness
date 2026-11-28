@@ -11,7 +11,7 @@
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { wikiDir } from "./wiki.js";
 import { globalIndexPath, loadIndex } from "./capabilities.js";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { hostname } from "node:os";
@@ -204,6 +204,25 @@ export async function recordSwarmVideos(project: string, app: string, outDir: st
   }
 }
 
+/**
+ * Cards build in their own git worktrees only when the app's checkout has a commit and no uncommitted changes; otherwise
+ * every agent edits the same folder at once (GridSight, 2026-11-28: a fresh repo with no commit). Make the first commit
+ * (with a .gitignore for the harness's own files) when there is none, and report a dirty checkout.
+ */
+export function ensureRepo(dir: string, log: (l: string) => void = console.log): void {
+  const git = (...a: string[]) => execFileSync("git", a, { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+  if (!existsSync(join(dir, ".git"))) git("init", "-q", "-b", "main");
+  let head = true; try { git("rev-parse", "--verify", "HEAD"); } catch { head = false; }
+  if (!head) {
+    const gi = join(dir, ".gitignore");
+    if (!existsSync(gi)) writeFileSync(gi, ".stitap/\n.stitap-worktrees/\n*.log\nnode_modules/\nSTOP\n");
+    git("add", "-A");
+    // the project's commit-key hook (one card key per commit) does not apply to the project's first commit
+    git("-c", "core.hooksPath=/dev/null", "-c", "user.name=stitaP swarm", "-c", "user.email=swarm@example.invalid", "commit", "-qm", "Project start: design");
+    log(`  first commit made in ${dir} (cards need it to build in their own worktrees)`);
+  } else if (git("status", "--porcelain")) log(`  warning: ${dir} has uncommitted changes; cards run in the shared checkout until they are committed`);
+}
+
 export interface BuildAppsOpts extends SwarmRunOpts { searches?: number; videos?: boolean; videoDir?: string; stopFile?: string }
 
 /**
@@ -231,14 +250,20 @@ async function buildAppsHeld(rt: Runtime, dirs: string[], o: BuildAppsOpts): Pro
     const title = (await import("node:fs")).readFileSync(join(docDir, doc), "utf8").match(/^#\s+(.+)$/m)?.[1] ?? slug;
     const app = title.split(":")[0].trim();
     out(`── ${app} (${d})`);
-    const has = rt.kanban.boards.list?.().find?.((b: any) => b.name === slug);
-    if (!has || !rt.kanban.list(undefined, has.id).some((c) => c.type !== "epic")) {
+    // the app's board: the newest board of this project folder that has cards (a design names it after the folder, or
+    // "<folder> (2)" when that name is taken), else a new design
+    const mine = rt.kanban.boards.list({ archived: false } as any).filter((b: any) => b.name === slug || b.name.startsWith(`${slug} (`))
+      .filter((b: any) => rt.kanban.list(undefined, b.id).some((c) => c.type !== "epic"));
+    let board = mine.at(-1)?.name as string | undefined;
+    if (!board) {
       const r = await designToBoard(rt, { source: join(docDir, doc), project: d, board: slug, maxSearches: o.searches ?? 6, onProgress: (p) => out(`  [${p.stage}] ${p.message}`) });
       out(`  draft board "${r.board.name}": ${r.stories} stories in ${r.epics} epics`);
+      board = r.board.name;
     }
-    const a = rt.kanban.boards.approve(slug, {});
+    ensureRepo(d, out);
+    const a = rt.kanban.boards.approve(board, {});
     out(`  approved ${a.approved.length} card(s); "${a.board.name}" is the active board`);
-    rt.kanban.boards.use(slug);
+    rt.kanban.boards.use(board);
     const r = await runSwarm(rt, { ...o, project: d });
     if (o.videos !== false) await recordSwarmVideos(d, app, o.videoDir ?? join(swarmMediaDir(), "out"), out);
     if (r.reason === "board finished") writeFileSync(marker, new Date().toISOString());
