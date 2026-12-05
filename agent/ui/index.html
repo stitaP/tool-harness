@@ -272,6 +272,57 @@ body.proxied .ctlhome { display: inline-block; }
 .tbar input { flex: 1; min-width: 160px; padding: 6px 8px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--bg); color: var(--text); }
 .tbar label { font-size: 12px; color: var(--muted); display: flex; gap: 5px; align-items: center; }
 
+/* ── Studio: Beautiful Telemetry Stats, API Console, Functioning & Local Qwen Runner ── */
+.modal.wide .box { width: min(1160px, 100%); max-height: 92vh; }
+.modal .hd .stabs { flex-wrap: wrap; }
+.sb-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+.sb-acts .btn { padding: 5px 8px; font-size: 12px; text-align: center; }
+.st-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.st-head .sub { color: var(--muted); font-size: 12.5px; }
+.st-pills { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.kpi { position: relative; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--panel-2); padding: 12px 14px; overflow: hidden; }
+.kpi::before { content: ""; position: absolute; left: 0; top: 0; right: 0; height: 3px; background: var(--accent); opacity: .75; }
+.kpi.ok::before { background: var(--ok); }
+.kpi.warn::before { background: var(--warn); }
+.kpi.blue::before { background: #3b82f6; }
+.kpi.purple::before { background: #a855f7; }
+.kpi .kl { font-size: 11px; text-transform: uppercase; letter-spacing: .55px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.kpi .kv2 { font-size: 23px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.25; margin: 4px 0 3px; }
+.kpi .kv2 small { font-size: 12px; font-weight: 500; color: var(--muted); }
+.kpi .ks { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.st-card { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--panel); padding: 12px 14px; margin-bottom: 12px; }
+.st-card h5 { margin: 0 0 8px; font-size: 13px; font-weight: 650; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rate-bars { display: grid; gap: 8px; }
+.rb-row { display: grid; grid-template-columns: minmax(140px, 220px) 1fr 165px; gap: 10px; align-items: center; font-size: 12.5px; }
+@media (max-width: 720px) { .rb-row { grid-template-columns: 1fr; gap: 4px; } }
+.rb-track { height: 10px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 999px; overflow: hidden; display: flex; }
+.rb-gen { height: 100%; background: var(--ok); }
+.rb-con { height: 100%; background: #3b82f6; }
+.api-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.api-table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.api-table th { text-align: left; padding: 8px 10px; background: var(--panel-2); color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .45px; white-space: nowrap; }
+.api-table td { padding: 8px 10px; border-top: 1px solid var(--border); vertical-align: top; white-space: nowrap; }
+.api-table td.wrap { white-space: normal; min-width: 170px; }
+.pbadge { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; border-radius: 999px; padding: 1px 8px; border: 1px solid var(--border); background: var(--panel-2); text-transform: uppercase; }
+.pbadge.nvidia { border-color: rgba(118,185,0,.5); color: #76b900; }
+.pbadge.openrouter { border-color: rgba(99,102,241,.5); color: #818cf8; }
+.pbadge.local { border-color: rgba(234,88,12,.5); color: var(--accent); }
+.pbadge.ok { border-color: rgba(34,197,94,.45); color: var(--ok); }
+.pbadge.err { border-color: rgba(239,68,68,.5); color: var(--err); }
+.console-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 12px; }
+@media (max-width: 860px) { .console-grid { grid-template-columns: 1fr; } }
+.code-console { width: 100%; min-height: 210px; padding: 10px 12px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--bg); color: var(--text); font: 12px/1.45 var(--mono); resize: vertical; }
+.preset-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.outbox { border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); padding: 10px 12px; font: 12px/1.45 var(--mono); white-space: pre-wrap; max-height: 240px; overflow-y: auto; }
+.logbox { border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); padding: 8px 10px; font: 11.5px/1.4 var(--mono); white-space: pre-wrap; max-height: 180px; overflow-y: auto; color: var(--muted); }
+.tok-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; max-height: 180px; overflow-y: auto; }
+.tok-chip { border: 1px solid var(--border); border-radius: 6px; background: var(--panel-2); padding: 2px 6px; font: 11.5px var(--mono); display: inline-flex; gap: 5px; align-items: baseline; }
+.tok-chip small { color: var(--muted); font-size: 10px; }
+.model-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; margin-bottom: 10px; }
+.mcard { border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel-2); padding: 9px 11px; cursor: pointer; }
+.mcard.sel { border-color: var(--accent); background: var(--user); }
+
 /* kanban tab + full board */
 .kbcounts { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .kbpill { border: 1px solid var(--border); border-radius: 999px; padding: 2px 9px; font-size: 12px; background: var(--panel); }
@@ -521,7 +572,7 @@ a.flink code { color: inherit; }
     </div>
     <div class="pane" id="pane-kanban">
       <div class="plist" id="kbSide"><div class="hint2" style="padding:8px">Loading board…</div></div>
-      <div class="pform"><button class="btn primary" id="kbOpen">Open full board</button><button class="btn" id="kbReviewBtn" title="Approve stories with a tick and comment on them, epic by epic (works well on a phone)">✅ Review stories</button><div class="err" id="kbErr"></div></div>
+      <div class="pform"><button class="btn primary" id="kbOpen">Open full board</button><button class="btn" id="kbReviewBtn" title="Approve stories with a tick and comment on them, epic by epic (works well on a phone)">✅ Review stories</button><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="kbSideSwarm" title="Test Swarm agents and switch between Single Agent and Swarm">Swarm &amp; Test</button><a class="btn" href="/boards" target="_blank" rel="noopener">All boards ↗</a><a class="btn" href="/swarm" target="_blank" rel="noopener">Live swarm ↗</a></div><div class="err" id="kbErr"></div></div>
     </div>
     <div class="pane" id="pane-rag">
       <div class="dz" id="ragDrop"><b>Share documents</b><div class="hint2">Drop files here or click. Word, Excel, PowerPoint, PDF, OpenDocument, RTF, HTML, CSV, text and code are converted to markdown.</div><input type="file" id="ragFile" multiple hidden></div>
@@ -539,6 +590,7 @@ a.flink code { color: inherit; }
       <span class="pill" id="goalPill" hidden></span>
       <button class="pill cwdpill" id="cwdBtn" title="Working folder for this chat — click to change">📁 <span id="cwdName">…</span></button>
       <span class="pill" id="modelPill"></span>
+      <button class="iconbtn" id="studioBtn" title="Model Stats, NVIDIA &amp; OpenRouter Console, Agent Functioning &amp; Local Qwen LLM">📊 Studio</button>
       <button class="iconbtn" id="docsBtn" title="Documents of this chat: design documents, reports, pages (/open)" aria-label="Documents">📄</button>
       <button class="iconbtn" id="panelBtn" title="Toggle side panel">▤</button>
     </div>
@@ -561,8 +613,16 @@ a.flink code { color: inherit; }
     <div class="stats">
       <div class="stat"><div class="l"><span>Tokens consumed</span><span id="stTokCalls"></span></div><div class="v" id="stTok">–</div><div class="s" id="stTokSub"></div></div>
       <div class="stat"><div class="l"><span>Generation rate</span><span id="stRateTag"></span></div><div class="v" id="stRate">–</div><div class="s" id="stRateSub">No model calls yet.</div></div>
+      <div class="stat"><div class="l"><span>Consumption rate</span><span id="stConsumeTag"></span></div><div class="v" id="stConsume">–</div><div class="s" id="stConsumeSub">Waiting for prompt ingestion.</div></div>
+      <div class="stat"><div class="l"><span>API Incalls / Outcalls</span><span id="stCallsTag"></span></div><div class="v" id="stCalls">–</div><div class="s" id="stCallsSub">No API telemetry recorded yet.</div></div>
       <div class="stat"><div class="l"><span>Context window</span><span id="stCtxPct"></span></div><div class="v" id="stCtx">–</div><div class="meter"><i id="stCtxBar" style="width:0"></i></div><div class="s" id="stCtxSub"></div></div>
       <div class="stat"><div class="l"><span>GPU memory</span><span id="stGpuUtil"></span></div><div class="v" id="stGpu">–</div><div class="meter"><i id="stGpuBar" style="width:0"></i></div><div class="s" id="stGpuSub"></div></div>
+    </div>
+    <div class="sb-acts">
+      <button class="btn" id="sbOpenStats" title="Open full telemetry &amp; per-API stats">📊 Full Stats</button>
+      <button class="btn" id="sbOpenConsole" title="Connect NVIDIA / OpenRouter via snippet console">🔌 API Console</button>
+      <button class="btn" id="sbOpenFunc" title="Dedicated agent configuration &amp; functioning">⚙ Functioning</button>
+      <button class="btn" id="sbOpenLocal" title="Run local GGUF LLM with Qwen tokenizer optimizer">🧠 Local Qwen</button>
     </div>
     <h4>Plan</h4><div id="todos" class="kv">No plan yet.</div>
     <h4>Goal</h4><div id="goal" class="kv">None — use <b>/goal</b> to keep the agent working until done.</div>
@@ -590,8 +650,13 @@ a.flink code { color: inherit; }
   <button class="btn" id="dvClose">Close</button></div>
   <div class="dvmain"><nav class="dvlist" id="dvList"></nav><div class="dvbody" id="dvBody"></div></div>
 </div>
-<div class="modal" id="settings"><div class="box"><div class="hd"><b>Settings</b><div class="stabs"><button class="on" data-st="agents">Agents</button><button data-st="tools">Tools</button><button data-st="general">General</button><button data-st="bench">Benchmarks</button></div><button class="btn" id="settingsClose">Close</button></div>
+<div class="modal" id="settings"><div class="box"><div class="hd"><b id="settingsTitle">Agent Studio &amp; Settings</b><div class="stabs"><button data-st="stats">Stats &amp; APIs</button><button data-st="console">API Console</button><button data-st="functioning">Functioning</button><button data-st="local">Local Qwen</button><button class="on" data-st="agents">Agents</button><button data-st="swarm">Swarm</button><button data-st="tools">Tools</button><button data-st="general">General</button><button data-st="bench">Benchmarks</button></div><button class="btn" id="settingsClose">Close</button></div>
+  <div class="bd" id="stStats" hidden></div>
+  <div class="bd" id="stConsole" hidden></div>
+  <div class="bd" id="stFunctioning" hidden></div>
+  <div class="bd" id="stLocal" hidden></div>
   <div class="bd" id="stAgents"></div>
+  <div class="bd" id="stSwarm" hidden></div>
   <div class="bd" id="stTools" hidden></div>
   <div class="bd" id="stGeneral" hidden></div>
   <div class="bd" id="stBench" hidden></div>
@@ -618,8 +683,11 @@ a.flink code { color: inherit; }
   <button class="btn kbact" id="kbDispatch" title="Start workers on ready cards">Run workers</button>
   <button class="btn kbact" id="kbEnrich" title="Look up the technical words in the tickets on official sites (MDN, W3C, nodejs.org) and add short notes with links">Add web notes</button>
   <button class="btn kbact" id="kbResume" title="Re-queue cards interrupted by a crash or restart, then dispatch">Resume interrupted</button>
+  <button class="btn kbact" id="kbSwarmBtn" title="Configure &amp; test Swarm agents or switch to Single Agent">Swarm</button>
+  <a class="btn kbact" href="/boards" target="_blank" rel="noopener" title="Open All Boards dashboard">Boards ↗</a>
   <button class="btn" id="kbClose">Close</button></div>
   <div id="kbBanner"></div>
+  <div class="kbfilters" id="kbAgentsBar" style="gap:8px;flex-wrap:wrap"></div>
   <div class="kbfilters" id="kbFilters"></div>
   <div class="kbmain"><div class="kbbody" id="kbBody"></div><div class="kbside" id="kbSideDetail"></div></div></div>
 <div id="kbZoom"><img alt=""></div>
@@ -860,12 +928,13 @@ function connect() {
 const fmtN = (n) => Number(n || 0).toLocaleString();
 const fmtGB = (b) => (b / 1073741824).toFixed(b >= 10 * 1073741824 ? 0 : 1) + " GB";
 const fmtTps = (t) => t >= 10 ? t.toFixed(0) : t >= 1 ? t.toFixed(1) : t.toFixed(2);
-let statsBusy = false;
+let statsBusy = false, lastStatsSnapshot = null;
 async function refreshStats() {
   if (statsBusy || document.hidden || $("app").classList.contains("no-right")) return;
   statsBusy = true;
   try {
     const st = await api(`api/stats${sid ? "?session=" + encodeURIComponent(sid) : ""}`);
+    lastStatsSnapshot = st;
     const u = st.session || st.total;
     $("stTokCalls").textContent = `${u.calls} call${u.calls === 1 ? "" : "s"}`;
     // "in" is the whole prompt every call; with a prompt cache most of it is reused, not computed again
@@ -874,19 +943,41 @@ async function refreshStats() {
     $("stTok").innerHTML = `${fmtN(u.input + u.output)} <small>${st.session ? "this chat" : "all chats"}</small>${chats}`;
     $("stTokSub").innerHTML = `${inPart} · ${fmtN(u.output)} out${st.session ? `<br>All chats: ${fmtN(st.total.input + st.total.output)}` : ""}`;
 
-    const r = st.rate, live = r.live && r.live.busy ? r.live : null;
+    const r = st.rate || {}, gen = st.generation || {}, con = st.consumption || {}, tel = st.telemetry || { totals: {}, models: [] }, tt = tel.totals || {};
+    const live = r.live && r.live.busy ? r.live : null;
+    const genTpsVal = live && live.tps !== null ? live.tps : (gen.tps ?? r.last?.genTps ?? null);
     if (live && live.tps !== null) {
       $("stRate").innerHTML = `${fmtTps(live.tps)} <small>tok/s</small>`;
       $("stRateTag").innerHTML = `<span class="live">● generating</span>`;
-    } else if (r.last) {
-      $("stRate").innerHTML = `${fmtTps(r.last.genTps)} <small>tok/s</small>`;
-      $("stRateTag").textContent = "last call";
+    } else if (genTpsVal !== null && genTpsVal > 0) {
+      $("stRate").innerHTML = `${fmtTps(genTpsVal)} <small>tok/s</small>`;
+      $("stRateTag").textContent = tt.gen_tpm ? `${fmtN(tt.gen_tpm)} tok/m` : "last call";
     } else { $("stRate").textContent = "–"; $("stRateTag").textContent = live ? "● generating" : ""; }
     const sub = [];
-    if (r.avg) sub.push(`avg ${fmtTps(r.avg)} tok/s (last 10 calls)`);
-    if (r.last && r.last.promptTps) sub.push(`prefill ${fmtTps(r.last.promptTps)} tok/s`);
+    if (gen.avg_tps || r.avg) sub.push(`avg ${fmtTps(gen.avg_tps || r.avg)} tok/s`);
+    if (gen.tpm || tt.gen_tpm) sub.push(`${fmtN(Math.round(gen.tpm || tt.gen_tpm))} tok/min`);
     if (live) sub.push(`${live.busy}/${live.slots} slot${live.slots === 1 ? "" : "s"} busy · ${fmtN(live.decoded)} tok so far`);
     $("stRateSub").textContent = sub.join(" · ") || "No model calls yet.";
+
+    const conTpsVal = con.tps ?? r.last?.promptTps ?? con.avg_tps ?? r.consumeAvg ?? null;
+    if (conTpsVal !== null && conTpsVal > 0) {
+      $("stConsume").innerHTML = `${fmtTps(conTpsVal)} <small>tok/s</small>`;
+      $("stConsumeTag").textContent = (con.tpm || tt.consume_tpm) ? `${fmtN(Math.round(con.tpm || tt.consume_tpm))} tok/m` : "ingest";
+    } else {
+      $("stConsume").textContent = "–";
+      $("stConsumeTag").textContent = "";
+    }
+    const conSub = [];
+    if (con.avg_tps || r.consumeAvg) conSub.push(`avg ${fmtTps(con.avg_tps || r.consumeAvg)} tok/s`);
+    if (con.total_tokens || tt.input_tokens) conSub.push(`${fmtN(con.total_tokens || tt.input_tokens)} in`);
+    if (con.cached_tokens || tt.cached_tokens) conSub.push(`${fmtN(con.cached_tokens || tt.cached_tokens)} cached`);
+    $("stConsumeSub").textContent = conSub.join(" · ") || "Waiting for prompt ingestion.";
+
+    const outcalls = tt.outcalls ?? u.calls ?? 0, incalls = tt.incalls_total ?? 0;
+    $("stCalls").innerHTML = `${fmtN(outcalls)} <small>out</small> · ${fmtN(incalls)} <small>in</small>`;
+    $("stCallsTag").innerHTML = tt.in_flight ? `<span class="live">● ${tt.in_flight} active</span>` : `${(tel.models || []).length} API${(tel.models || []).length === 1 ? "" : "s"}`;
+    const errPart = (tt.rate_limited || tt.errors) ? ` · ${tt.rate_limited || 0} 429 · ${tt.errors || 0} err` : " · 0 err";
+    $("stCallsSub").textContent = `${fmtN(tt.outcalls_ok || 0)} ok${errPart} · ${fmtN(tt.incalls_tool_calls || 0)} tools`;
 
     const win = (st.context && st.context.window) || st.context_window || 0;
     const at = st.compact_at;
@@ -1009,16 +1100,24 @@ function kbSideRender() {
   const d = kbData, box = $("kbSide"); if (!d) return;
   if (!d.total) { box.innerHTML = '<div class="hint2" style="padding:8px">The board is empty. Ask the agent to run <b>kanban import</b> on a plan folder, or add cards with the kanban tool.</div>'; return; }
   const pct = Math.round(((d.counts.done || 0) / d.total) * 100);
+  const avail = d.available_agents || [];
+  const freeAgents = avail.filter((a) => a.name !== "default" && a.free);
+  const selAgents = d.board.agents || [];
   let h = `<div class="kbcounts" style="margin-bottom:6px"><select id="kbSideBoard" class="kbboard" style="width:100%;max-width:none" title="Board the workers serve">${d.boards.filter((b) => !b.archived).map((b) => `<option value="${esc(b.id)}" ${b.active ? "selected" : ""}>${b.active ? "▶ " : ""}${esc(b.name)} (${b.done}/${b.cards})</option>`).join("")}</select></div><div class="kbcounts">${kbPills(d, false)}</div>
-    <div class="kbprog"><i style="width:${pct}%"></i></div><div class="hint2" style="margin:4px 0 10px">${d.counts.done} of ${d.total} tickets done (${pct}%) · ${d.epics.length} phases · ${d.workers} worker${d.workers === 1 ? "" : "s"}${d.enabled ? "" : " · workers disabled"}</div>`;
+    <div class="kbprog"><i style="width:${pct}%"></i></div><div class="hint2" style="margin:4px 0 6px">${d.counts.done} of ${d.total} tickets done (${pct}%) · ${d.epics.length} phases · ${d.workers} worker${d.workers === 1 ? "" : "s"}${d.enabled ? "" : " · workers disabled"}</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
+      <button class="btn" id="kbSideUseFree" style="font-size:11.5px;padding:4px 8px" title="Assign free unassigned agents (${esc(freeAgents.map((a) => a.name).join(", ") || "auto")}) and start board work">⚡ Use Free Agent (${freeAgents.length})</button>
+      <span class="hint2" style="font-size:11px">${selAgents.length ? selAgents.map((a) => `@${esc(a)}`).join(", ") : d.board.use_free_agents ? "auto free agents" : "auto"}</span>
+    </div>`;
   const cur = d.epics.find((e) => e.done < e.total);
   if (cur) h += `<div class="pitem click" data-e="${esc(cur.key)}"><div class="n">Current phase</div><div class="d">${esc(cur.title)}</div><div class="kbprog" style="margin-top:4px"><i style="width:${cur.total ? Math.round(cur.done / cur.total * 100) : 0}%"></i></div><div class="m">${cur.done}/${cur.total} done${cur.running ? ` · ${cur.running} running` : ""}${cur.blocked ? ` · ${cur.blocked} blocked` : ""}</div></div>`;
   h += `<b style="font-size:12px">Working now</b>`;
-  h += d.working.length ? d.working.map((w) => `<div class="pitem click" data-k="${esc(w.key)}"><div class="n">${w.active ? '<span class="live"></span>' : ""}${esc(w.key)} <span class="m">attempt ${w.attempts}${w.active ? "" : " · no live worker"}</span></div><div class="d">${esc(w.title)}</div>
+  h += d.working.length ? d.working.map((w) => `<div class="pitem click" data-k="${esc(w.key)}"><div class="n">${w.active ? '<span class="live"></span>' : ""}${esc(w.key)} <span class="m">attempt ${w.attempts} · ${esc(w.assignee || "local")}${w.assignee_model ? ` (${esc(w.assignee_model.split("/").pop())})` : ""}${w.active ? "" : " · no live worker"}</span></div><div class="d">${esc(w.title)}</div>
       ${w.activity.slice(-2).map((a) => `<div class="d" style="-webkit-line-clamp:2">${a.tools.length ? "⚙ " + esc(a.tools.join(", ")) : esc(a.role)}: ${esc(a.text)}</div>`).join("")}</div>`).join("") : '<div class="hint2" style="padding:4px 0 8px">No ticket is running.</div>';
   h += `<b style="font-size:12px">Recent changes</b>` + d.recent.slice(0, 8).map((r) => `<div class="pitem click" data-k="${esc(r.key)}"><div class="n">${esc(r.key)} <span class="m">${esc(r.from || "new")} → <span class="st-${esc(r.to)}">${esc(r.to)}</span></span></div><div class="d">${esc(kbShort(r.title))}</div><div class="m">${esc(r.by)} · ${kbAgo(r.at)}${r.reason ? " · " + esc(r.reason) : ""}</div></div>`).join("");
   box.innerHTML = h;
   if ($("kbSideBoard")) $("kbSideBoard").onchange = async (e) => { try { await api("api/kanban/boards", { method: "POST", body: JSON.stringify({ action: "use", board: e.target.value }) }); kbBoardId = ""; kbEpic = ""; kbSel = null; await kbLoad(); } catch (x) { alert(x.message); } };
+  if ($("kbSideUseFree")) $("kbSideUseFree").onclick = async () => { try { await api("api/kanban/board-agents", { method: "POST", body: JSON.stringify({ board: d.board.id, use_free_agents: true, only_free: true, assign: true, dispatch: true }) }); await kbLoad(); } catch (x) { $("kbErr").textContent = x.message; } };
   box.querySelectorAll(".kbpill[data-s]").forEach((p) => p.onclick = () => { kbFilt.clear(); kbTagF.clear(); kbQ = ""; kbEpic = ""; if ($("kbSearch")) $("kbSearch").value = ""; kbFilt.add(p.dataset.s); kbSel = null; $("kb").classList.remove("detail"); kbOpenOverlay(); });
   box.querySelectorAll("[data-k]").forEach((x) => x.onclick = () => kbGo(x.dataset.k));
   box.querySelectorAll("[data-e]").forEach((x) => x.onclick = () => { kbEpic = x.dataset.e; kbOpenOverlay(); kbGo(x.dataset.e); });
@@ -1046,7 +1145,10 @@ function kbTagKeys(c) {
 }
 function kbTags(c) {
   const t = (key, cls, txt, title) => `<span class="tag tagf ${cls}${kbTagF.has(key) ? " on" : ""}" data-t="${key}" title="${esc(title || "Click to filter by this tag")}">${txt}</span>`;
-  return [c.review_flags && c.review_flags.length ? t("flag", "bad", "⚑ needs review", c.review_flags.join("\n")) : "", c.kind === "tests" ? t("tests", "", "tests") : c.kind === "gate" ? t("gate", "", "gate") : "", c.type === "bug" ? t("bug", "bad", "bug") : "",
+  const agBadge = c.assignee && c.assignee !== "local"
+    ? `<span class="tag" title="Model: ${esc(c.assignee_model || c.assignee)}">@${esc(c.assignee)}${c.assignee_model ? ` · ${esc(c.assignee_model.split("/").pop())}` : ""}</span>`
+    : (c.assignee_model ? `<span class="tag" title="Main model: ${esc(c.assignee_model)}">${esc(c.assignee_model.split("/").pop())}</span>` : "");
+  return [agBadge, c.review_flags && c.review_flags.length ? t("flag", "bad", "⚑ needs review", c.review_flags.join("\n")) : "", c.kind === "tests" ? t("tests", "", "tests") : c.kind === "gate" ? t("gate", "", "gate") : "", c.type === "bug" ? t("bug", "bad", "bug") : "",
     c.test ? t(c.test.code === 0 ? "pass" : "fail", c.test.code === 0 ? "ok" : "bad", `tests ${c.test.code === 0 ? "pass" : "fail"}`) : "",
     c.verification ? t(c.verification.ok ? "vok" : "vfail", c.verification.ok ? "ok" : "bad", `verify ${c.verification.ok ? "ok" : "fail"}`) : "", c.commits ? t("commit", "", `${c.commits} commit${c.commits === 1 ? "" : "s"}`) : "",
     c.cases ? t("cases", "", `${c.cases} cases`, "test cases written for this ticket") : "", c.attempts > 1 ? t("retry", "", `try ${c.attempts}`) : "", c.display === "waiting" ? t("waits", "", `waits on ${esc(c.waits_on[0])}${c.waits_on.length > 1 ? " +" + (c.waits_on.length - 1) : ""}`) : ""].join("");
@@ -1070,6 +1172,41 @@ function kbRender() {
   if ($("kbApprove")) $("kbApprove").onclick = () => kbApproveBoard(d.board, false);
   if ($("kbApproveRun")) $("kbApproveRun").onclick = () => kbApproveBoard(d.board, true);
   if ($("kbMakeActive")) $("kbMakeActive").onclick = () => kbBoardAct("use", d.board.id);
+
+  // Per-board agent selector + Use Free Unassigned Agent bar
+  const ab = $("kbAgentsBar");
+  if (ab) {
+    const avail = d.available_agents || [];
+    const sel = new Set(d.board.agents || []);
+    const freeCnt = avail.filter((a) => a.name !== "default" && a.free).length;
+    ab.innerHTML = `<span class="hint2" style="font-weight:600">Board agents:</span>` +
+      avail.map((a) => `<label class="kbpill ${sel.has(a.name) ? "on" : ""}" style="cursor:pointer;display:inline-flex;gap:5px;align-items:center" title="Model: ${esc(a.model)} · strengths: ${esc((a.strengths || []).join(", "))} · busy: ${a.busy_count}, queued: ${a.queued_count}${a.has_key ? "" : " (API key missing)"}">
+        <input type="checkbox" data-bd-agent="${esc(a.name)}" ${sel.has(a.name) ? "checked" : ""} style="width:auto;margin:0">
+        <span>${esc(a.name)}</span><small style="opacity:.7">(${esc(a.model.split("/").pop())})</small>
+        ${a.free ? '<span class="tag ok" style="font-size:10px;padding:0 5px">free</span>' : !a.has_key ? '<span class="tag bad" style="font-size:10px;padding:0 5px">no key</span>' : a.busy_count ? `<span class="tag" style="font-size:10px;padding:0 5px">${a.busy_count} busy</span>` : ""}
+      </label>`).join("") +
+      `<label class="kbpill ${d.board.use_free_agents ? "on" : ""}" style="cursor:pointer;display:inline-flex;gap:5px;align-items:center" title="Automatically pick free unassigned agents for ready stories on this board"><input type="checkbox" id="kbFreeToggle" ${d.board.use_free_agents ? "checked" : ""} style="width:auto;margin:0"><span>Auto-use free agents (${freeCnt})</span></label>` +
+      `<button class="btn primary" id="kbUseFreeBtn" style="padding:3px 9px;font-size:12px" title="Find free unassigned agents, match models to stories, and dispatch">⚡ Use Free Unassigned Agent</button>` +
+      `<button class="btn" id="kbAssignModelsBtn" style="padding:3px 9px;font-size:12px" title="Let Tool Harness match best models to every open story on this board">🧠 Auto-Assign Models</button>` +
+      `<span class="hint2" id="kbAllocMsg"></span>`;
+    const saveBoardAgents = async (extra = {}) => {
+      const checked = [...ab.querySelectorAll("input[data-bd-agent]:checked")].map((x) => x.dataset.bdAgent);
+      const r = await api("api/kanban/board-agents", {
+        method: "POST",
+        body: JSON.stringify({ board: d.board.id, agents: checked, use_free_agents: $("kbFreeToggle").checked, assign: true, ...extra }),
+      });
+      kbData = r.summary || kbData;
+      kbSideRender(); kbRender();
+      if ($("kbAllocMsg") && r.allocation) {
+        const n = r.allocation.assignments.length;
+        $("kbAllocMsg").textContent = n ? `Assigned ${n} stor${n === 1 ? "y" : "ies"} across ${r.allocation.candidates.join(", ")}` : `Pool: ${r.allocation.candidates.join(", ")}`;
+      }
+    };
+    ab.querySelectorAll("input[data-bd-agent]").forEach((cb) => cb.onchange = () => saveBoardAgents({ reassign: true }).catch((e) => { if ($("kbAllocMsg")) $("kbAllocMsg").textContent = e.message; }));
+    $("kbFreeToggle").onchange = () => saveBoardAgents().catch((e) => { if ($("kbAllocMsg")) $("kbAllocMsg").textContent = e.message; });
+    $("kbUseFreeBtn").onclick = () => saveBoardAgents({ use_free_agents: true, only_free: true, assign: true, reassign: true, dispatch: true }).catch((e) => { if ($("kbAllocMsg")) $("kbAllocMsg").textContent = e.message; });
+    $("kbAssignModelsBtn").onclick = () => saveBoardAgents({ reassign: true, assign: true }).catch((e) => { if ($("kbAllocMsg")) $("kbAllocMsg").textContent = e.message; });
+  }
   const sel = $("kbEpic"); sel.innerHTML = '<option value="">All phases</option>' + d.epics.map((e) => `<option value="${esc(e.key)}">${esc(e.title)} (${e.done}/${e.total})</option>`).join(""); sel.value = kbEpic;
   const f = $("kbFilters"); const tagN = {}; for (const c of d.cards) if (c.type !== "epic") for (const k of kbTagKeys(c)) tagN[k] = (tagN[k] || 0) + 1;
   f.innerHTML = kbPills(d, true) + '<span style="opacity:.4">|</span>' + KB_TAGS.filter(([k]) => tagN[k] || kbTagF.has(k)).map(([k, l]) => `<span class="kbpill tagf${kbTagF.has(k) ? " on" : ""}" data-t="${k}" title="Show only tickets tagged: ${l}">${l} <b>${tagN[k] || 0}</b></span>`).join("") + (kbFilt.size || kbTagF.size || kbQ || kbEpic ? '<span class="clear" id="kbClear">clear filters</span>' : "");
@@ -1152,6 +1289,7 @@ async function kbDetail(key, quiet) {
       <span class="tag ${c.status === "done" ? "ok" : c.status === "blocked" ? "bad" : ""}" title="${esc(KB_HELP[display] || "")}">${esc(display)}</span> ${c.active ? '<span class="live"></span>worker running' : ""} <span class="m">attempts ${c.attempts}</span></div>
       <button class="btn" id="kbDetClose" title="Close (Esc)">✕</button></div>
     ${ix >= 0 ? `<div class="kbnav"><button class="btn" id="kbPrev" ${ix === 0 ? "disabled" : ""} title="Previous ticket in this phase (k)">← prev</button><span class="pos">${ix + 1} of ${sib.length} in phase</span><button class="btn" id="kbNext" ${ix === sib.length - 1 ? "disabled" : ""} title="Next ticket in this phase (j)">next →</button></div>` : ""}
+    ${c.type !== "epic" ? `<div class="kbform" style="margin:6px 0"><span class="hint2">Model for story:</span><select id="kbStoryAgent" ${c.active ? "disabled" : ""}>${(c.available_agents || [{ name: "default", model: c.assignee_model || "main" }]).map((a) => `<option value="${esc(a.name)}" ${(c.assignee ? c.assignee === a.name : a.name === "default") ? "selected" : ""}>${esc(a.name)} (${esc(a.model.split("/").pop())})${a.free ? " · free" : ""}</option>`).join("")}</select></div>` : ""}
     ${c.session_id ? `<div style="margin:8px 0"><button class="btn primary" id="kbWatch">Watch agent session</button></div>` : ""}
     ${kbReviewBlock(c)}
     ${(c.waits_on || []).length ? `<div class="hint2" style="margin:6px 0">Waiting for: ${c.waits_on.map((k) => link(k)).join(", ")}</div>` : ""}
@@ -1175,6 +1313,7 @@ async function kbDetail(key, quiet) {
     <div style="margin-top:8px"><textarea id="kbCm" rows="2" style="width:100%;box-sizing:border-box" placeholder="Add a comment for the agent or reviewers"></textarea><button class="btn" id="kbCmAdd">Comment</button><span class="err" id="kbCmErr"></span></div>`;
   box.scrollTop = keepScroll;
   $("kbDetClose").onclick = kbCloseDetail;
+  if ($("kbStoryAgent")) $("kbStoryAgent").onchange = () => kbCardPatch(c, { assignee: $("kbStoryAgent").value });
   kbReviewWire(c);
   if ($("kbPrev")) $("kbPrev").onclick = () => kbGo(sib[ix - 1]);
   if ($("kbNext")) $("kbNext").onclick = () => kbGo(sib[ix + 1]);
@@ -1584,20 +1723,32 @@ async function loadAgents() {
 }
 function renderAgentList() {
   const box = $("stAgents");
-  box.innerHTML = `<div class="hint2" style="margin-bottom:8px">Agents are saved under <b>agents:</b> in config.yaml. Start a chat with one from the picker next to “New chat”, switch with <b>/agent name</b>, or let the main agent delegate to one (delegate_task agent=name).</div>`;
+  box.innerHTML = `<div class="hint2" style="margin-bottom:8px">Agents are saved under <b>agents:</b> in config.yaml. Start a chat with one from the picker next to “New chat”, switch with <b>/agent name</b>, delegate to one, or enable them for <b>Swarm</b> in the Swarm tab.</div>`;
   for (const a of agentsCache) {
+    const sw = a.swarm ? `swarm ${a.swarm.enabled === false ? "off" : "on"} (${(a.swarm.strengths || []).join(",") || "general"} · max ${a.swarm.max_parallel || 2})` : "";
+    const keyInfo = a.model && a.model.api_key_env ? `${a.model.api_key_env} ${a.has_key ? "✓" : "missing"}` : "";
     const d = el("div", "pitem", `<div class="n">${esc(a.name)}</div><div class="d">${esc(a.description || "(no description)")}</div>
-      <div class="m">${esc([a.tool_profile && `profile ${a.tool_profile}`, a.tools && `${a.tools.length} tools`, a.model && a.model.name && `model ${a.model.name}`, a.max_iterations && `${a.max_iterations} steps`].filter(Boolean).join(" · ") || "inherits all settings")}</div>
-      <div class="row"><button class="btn" data-a="edit">Edit</button><button class="btn" data-a="chat">New chat with it</button><button class="btn danger" data-a="del">Delete</button></div>`);
+      <div class="m">${esc([a.tool_profile && `profile ${a.tool_profile}`, a.tools && `${a.tools.length} tools`, a.model && a.model.name && `model ${a.model.name}`, keyInfo, sw, a.max_iterations && `${a.max_iterations} steps`].filter(Boolean).join(" · ") || "inherits all settings")}</div>
+      <div class="row"><button class="btn" data-a="edit">Edit</button><button class="btn" data-a="chat">New chat with it</button>${a.swarm ? '<button class="btn" data-a="probe">Test</button>' : ""}<button class="btn danger" data-a="del">Delete</button><span class="hint2" data-r="probe"></span></div>`);
     d.querySelector('[data-a="edit"]').onclick = () => agentForm(a);
     d.querySelector('[data-a="chat"]').onclick = async () => { $("agentPick").value = a.name; $("settings").classList.remove("on"); await newSession(); };
+    if (d.querySelector('[data-a="probe"]')) d.querySelector('[data-a="probe"]').onclick = async (ev) => {
+      const btn = ev.currentTarget, out = d.querySelector('[data-r="probe"]');
+      btn.disabled = true; out.textContent = "Testing…";
+      try {
+        const r = await api("api/swarm/probe", { method: "POST", body: JSON.stringify({ agents: [a.name] }) });
+        const x = (r.results || [])[0];
+        out.textContent = x ? `${x.healthy ? "✓" : "✕"} HTTP ${x.status} (${Math.round(x.ms)} ms)${x.reply ? " · " + x.reply.slice(0, 60) : x.error ? " · " + x.error.slice(0, 80) : ""}` : "no result";
+      } catch (e) { out.textContent = e.message; }
+      btn.disabled = false;
+    };
     d.querySelector('[data-a="del"]').onclick = async () => { if (!confirm(`Delete agent "${a.name}"? Chats already using it keep their current prompt.`)) return; await api(`api/agents/${encodeURIComponent(a.name)}`, { method: "DELETE" }); await loadAgents(); renderAgentList(); };
     box.appendChild(d);
   }
   const add = el("button", "btn primary", "＋ New agent"); add.onclick = () => agentForm(null); box.appendChild(add);
 }
 function agentForm(a) {
-  const v = a || {}, m = v.model || {};
+  const v = a || {}, m = v.model || {}, sw = v.swarm || {};
   const box = $("stAgents");
   const opt = (vals, cur, inherit) => (inherit ? `<option value="">${inherit}</option>` : "") + vals.map((x) => `<option ${x === cur ? "selected" : ""}>${x}</option>`).join("");
   box.innerHTML = `<div class="sform">
@@ -1612,7 +1763,12 @@ function agentForm(a) {
     <h5>Model (empty = the main model)</h5>
     <label>Model name</label><input id="agModel" value="${esc(m.name || "")}" placeholder="qwen3-coder-30b">
     <label>Server URL</label><input id="agBase" value="${esc(m.base_url || "")}" placeholder="http://127.0.0.1:8081/v1">
+    <label>API key env var</label><input id="agKeyEnv" value="${esc(m.api_key_env || "")}" placeholder="NVIDIA_API_KEY (optional)">
     <label>Temperature</label><input id="agTemp" type="number" step="0.1" min="0" max="2" value="${m.temperature ?? ""}">
+    <h5>Swarm (optional)</h5>
+    <label>Swarm member</label><select id="agSwOn"><option value="off" ${!v.swarm ? "selected" : ""}>Not in swarm</option><option value="on" ${v.swarm && sw.enabled !== false ? "selected" : ""}>Enabled in swarm</option><option value="disabled" ${v.swarm && sw.enabled === false ? "selected" : ""}>Configured (disabled)</option></select>
+    <label>Strengths (comma-separated)</label><input id="agSwStr" value="${esc((sw.strengths || []).join(", "))}" placeholder="backend, ui, tests, docs, ml, research, general">
+    <label>Max parallel cards</label><input id="agSwMax" type="number" min="1" max="10" value="${sw.max_parallel ?? ""}" placeholder="1">
     <h5>Behaviour</h5>
     <label>Personality</label><input id="agPers" value="${esc(v.personality || "")}" placeholder="optional">
     <label>Steps per turn</label><input id="agIter" type="number" min="1" max="1000" value="${v.max_iterations ?? ""}" placeholder="inherit">
@@ -1620,13 +1776,101 @@ function agentForm(a) {
   </div>`;
   $("agCancel").onclick = renderAgentList;
   $("agSave").onclick = async () => {
+    const swMode = $("agSwOn").value;
+    const swStr = $("agSwStr").value.split(",").map((x) => x.trim()).filter(Boolean);
     const body = {
       name: $("agName").value.trim(), rename_from: v.name, description: $("agDesc").value, instructions: $("agInstr").value,
       tool_profile: $("agProfile").value || undefined, tools: [...$("agTools").querySelectorAll("input:checked")].map((x) => x.value),
-      model: { name: $("agModel").value, base_url: $("agBase").value, temperature: $("agTemp").value }, personality: $("agPers").value, max_iterations: $("agIter").value,
+      model: { name: $("agModel").value, base_url: $("agBase").value, api_key_env: $("agKeyEnv").value, temperature: $("agTemp").value },
+      ...(swMode !== "off" ? { swarm: { enabled: swMode === "on", strengths: swStr.length ? swStr : ["general"], max_parallel: Number($("agSwMax").value) || 1 } } : {}),
+      personality: $("agPers").value, max_iterations: $("agIter").value,
     };
     try { await api("api/agents", { method: "POST", body: JSON.stringify(body) }); await loadAgents(); renderAgentList(); }
     catch (e) { $("agErr").textContent = e.message; }
+  };
+}
+async function renderSwarm() {
+  const box = $("stSwarm");
+  box.innerHTML = '<div class="hint2">Loading swarm agents…</div>';
+  let s; try { s = await api("api/swarm/status"); } catch (e) { box.innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
+  const modeLabel = s.running ? `Swarm running on "${esc(s.board)}" (${s.workers} worker${s.workers === 1 ? "" : "s"})`
+    : s.mode === "swarm_ready" ? `Swarm ready (${s.workers} workers, worktrees ${s.worktrees ? "on" : "off"})`
+    : `Single agent mode on "${esc(s.board)}" (${s.workers} worker, worktrees ${s.worktrees ? "on" : "off"})`;
+  box.innerHTML = `<div class="pitem" style="margin-bottom:10px">
+    <div class="n">${modeLabel}</div>
+    <div class="d">Active board: <b>${esc(s.board)}</b> · ${s.paused ? "paused" : "live"} · <a href="/boards" target="_blank" rel="noopener">All boards ↗</a> · <a href="/swarm" target="_blank" rel="noopener">Live swarm view ↗</a></div>
+    <div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px">
+      <button class="btn" id="swSingle">Use Single Agent</button>
+      ${s.running ? '<button class="btn danger" id="swStop">Stop Swarm</button>' : '<button class="btn primary" id="swStart">Start Swarm</button>'}
+      <span class="hint2" id="swModeMsg"></span>
+    </div>
+  </div>
+  <div class="pitem" style="margin-bottom:10px">
+    <div class="n">Test Swarm Agents</div>
+    <div class="d">Send a test prompt directly to every configured Swarm agent endpoint (even disabled ones) to verify API keys, latency, and replies.</div>
+    <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;align-items:center">
+      <input id="swPrompt" value="Reply OK." placeholder="Test prompt…" style="flex:1;min-width:180px">
+      <button class="btn primary" id="swProbeAll">Test all swarm agents</button>
+      <span class="hint2" id="swProbeMsg"></span>
+    </div>
+  </div>
+  <div id="swList"></div>`;
+  const list = $("swList");
+  if (!s.agents.length) list.innerHTML = '<div class="hint2">No Swarm agents configured yet. Add one under the Agents tab with Swarm enabled.</div>';
+  for (const a of s.agents) {
+    const p = a.last_probe;
+    const probeTxt = p ? `${p.healthy ? "✓" : "✕"} HTTP ${p.status} · ${Math.round(p.ms)} ms${p.reply ? ` · "${p.reply.slice(0, 70)}"` : p.error ? ` · ${p.error.slice(0, 90)}` : ""}` : "Not tested yet";
+    const row = el("div", "pitem", `<div class="n">${esc(a.name)} ${a.manager ? '<span class="tag">manager</span>' : ""} <span class="tag">${a.has_key ? "key ✓" : "key missing"}</span></div>
+      <div class="d">${esc(a.model)} · ${esc(a.base_url)}</div>
+      <div class="m">strengths: ${esc((a.strengths || []).join(", "))} · key env: ${esc(a.api_key_env || "(none)")}</div>
+      <div class="row" style="margin-top:6px;flex-wrap:wrap;gap:8px;align-items:center">
+        <label style="display:inline-flex;gap:4px;align-items:center;font-size:12px"><input type="checkbox" data-sw-en ${a.enabled ? "checked" : ""}> Enabled</label>
+        <label style="display:inline-flex;gap:4px;align-items:center;font-size:12px">Max parallel <input type="number" min="1" max="10" data-sw-max value="${a.max_parallel}" style="width:54px"></label>
+        <button class="btn" data-sw-test>Test</button>
+        <span class="hint2" data-sw-res>${esc(probeTxt)}</span>
+      </div>`);
+    const saveCfg = async () => {
+      const en = row.querySelector("[data-sw-en]").checked, mx = Number(row.querySelector("[data-sw-max]").value) || 1;
+      await api("api/swarm/agent", { method: "POST", body: JSON.stringify({ name: a.name, enabled: en, max_parallel: mx }) });
+      await loadAgents();
+    };
+    row.querySelector("[data-sw-en]").onchange = () => saveCfg().catch((e) => { row.querySelector("[data-sw-res]").textContent = e.message; });
+    row.querySelector("[data-sw-max]").onchange = () => saveCfg().catch((e) => { row.querySelector("[data-sw-res]").textContent = e.message; });
+    row.querySelector("[data-sw-test]").onclick = async (ev) => {
+      const btn = ev.currentTarget, out = row.querySelector("[data-sw-res]");
+      btn.disabled = true; out.textContent = "Testing…";
+      try {
+        const r = await api("api/swarm/probe", { method: "POST", body: JSON.stringify({ agents: [a.name], prompt: $("swPrompt").value }) });
+        const x = (r.results || [])[0];
+        out.textContent = x ? `${x.healthy ? "✓" : "✕"} HTTP ${x.status} · ${Math.round(x.ms)} ms${x.reply ? ` · "${x.reply.slice(0, 70)}"` : x.error ? ` · ${x.error.slice(0, 90)}` : ""}` : "no result";
+      } catch (e) { out.textContent = e.message; }
+      btn.disabled = false;
+    };
+    list.appendChild(row);
+  }
+  $("swProbeAll").onclick = async () => {
+    $("swProbeAll").disabled = true; $("swProbeMsg").textContent = "Probing all agents…";
+    try {
+      const r = await api("api/swarm/probe", { method: "POST", body: JSON.stringify({ prompt: $("swPrompt").value }) });
+      const ok = (r.results || []).filter((x) => x.healthy).length;
+      $("swProbeMsg").textContent = `${ok}/${(r.results || []).length} healthy`;
+      renderSwarm();
+    } catch (e) { $("swProbeMsg").textContent = e.message; $("swProbeAll").disabled = false; }
+  };
+  $("swSingle").onclick = async () => {
+    $("swModeMsg").textContent = "Switching…";
+    try { const r = await api("api/swarm/mode", { method: "POST", body: JSON.stringify({ mode: "single" }) }); $("swModeMsg").textContent = `Single agent active (dispatched ${r.dispatched})`; setTimeout(renderSwarm, 400); }
+    catch (e) { $("swModeMsg").textContent = e.message; }
+  };
+  if ($("swStart")) $("swStart").onclick = async () => {
+    $("swModeMsg").textContent = "Starting swarm…";
+    try { const r = await api("api/swarm/mode", { method: "POST", body: JSON.stringify({ mode: "swarm" }) }); $("swModeMsg").textContent = `Started with ${(r.agents || []).join(", ")}`; setTimeout(renderSwarm, 400); }
+    catch (e) { $("swModeMsg").textContent = e.message; }
+  };
+  if ($("swStop")) $("swStop").onclick = async () => {
+    $("swModeMsg").textContent = "Stopping…";
+    try { await api("api/swarm/stop", { method: "POST", body: "{}" }); setTimeout(renderSwarm, 400); }
+    catch (e) { $("swModeMsg").textContent = e.message; }
   };
 }
 async function renderGeneral() {
@@ -1734,18 +1978,536 @@ async function renderTools() {
     catch (e) { $("toolMsg").textContent = e.message; }
   };
 }
-$("settingsBtn").onclick = async () => {
+const STUDIO_TABS = ["stats", "console", "functioning", "local", "swarm", "tools", "bench"];
+const SETTINGS_CONTAINERS = { stats: "stStats", console: "stConsole", functioning: "stFunctioning", local: "stLocal", agents: "stAgents", swarm: "stSwarm", tools: "stTools", general: "stGeneral", bench: "stBench" };
+let settingsTabSeq = 0;
+async function openSettingsTab(tab) {
+  const seq = ++settingsTabSeq;
   $("settings").classList.add("on");
-  try { if (!toolsCache.length) toolsCache = await api("api/tools"); await loadAgents(); renderAgentList(); } catch (e) { $("stAgents").textContent = e.message; }
-};
+  $("settings").classList.toggle("wide", STUDIO_TABS.includes(tab));
+  document.querySelectorAll(".stabs button").forEach((x) => x.classList.toggle("on", x.dataset.st === tab));
+  for (const [k, id] of Object.entries(SETTINGS_CONTAINERS)) $(id).hidden = k !== tab;
+  const targetId = SETTINGS_CONTAINERS[tab] || "stAgents";
+  if (tab !== "console" || !$(targetId).innerHTML) $(targetId).textContent = "Loading…";
+  try {
+    if ((tab === "tools" || tab === "agents") && !toolsCache.length) toolsCache = await api("api/tools");
+    if (tab === "agents" || tab === "swarm" || tab === "functioning") await loadAgents();
+    if (seq !== settingsTabSeq) return;
+    if (tab === "stats") await renderTelemetryStats();
+    else if (tab === "console") { if (!$("pcSnippet")) await renderProviderConsole(); }
+    else if (tab === "functioning") await renderFunctioning();
+    else if (tab === "local") await renderLocalLlm();
+    else if (tab === "swarm") await renderSwarm();
+    else if (tab === "bench") await renderBench();
+    else if (tab === "general") await renderGeneral();
+    else if (tab === "tools") await renderTools();
+    else renderAgentList();
+  } catch (e) {
+    $(targetId).textContent = e.message;
+  }
+}
+$("settingsBtn").onclick = () => openSettingsTab("agents");
+if ($("studioBtn")) $("studioBtn").onclick = () => openSettingsTab("stats");
+if ($("sbOpenStats")) $("sbOpenStats").onclick = () => openSettingsTab("stats");
+if ($("sbOpenConsole")) $("sbOpenConsole").onclick = () => openSettingsTab("console");
+if ($("sbOpenFunc")) $("sbOpenFunc").onclick = () => openSettingsTab("functioning");
+if ($("sbOpenLocal")) $("sbOpenLocal").onclick = () => openSettingsTab("local");
+if ($("kbSideSwarm")) $("kbSideSwarm").onclick = () => openSettingsTab("swarm");
+if ($("kbSwarmBtn")) $("kbSwarmBtn").onclick = () => openSettingsTab("swarm");
 $("settingsClose").onclick = () => $("settings").classList.remove("on");
 $("settings").onclick = (e) => { if (e.target === $("settings")) $("settings").classList.remove("on"); };
-document.querySelectorAll(".stabs button").forEach((b) => b.onclick = () => {
-  document.querySelectorAll(".stabs button").forEach((x) => x.classList.toggle("on", x === b));
-  $("stAgents").hidden = b.dataset.st !== "agents"; $("stGeneral").hidden = b.dataset.st !== "general"; $("stTools").hidden = b.dataset.st !== "tools"; $("stBench").hidden = b.dataset.st !== "bench";
-  if (b.dataset.st === "bench") renderBench(); else if (b.dataset.st === "general") renderGeneral(); else if (b.dataset.st === "tools") renderTools(); else renderAgentList();
-});
+document.querySelectorAll(".stabs button").forEach((b) => b.onclick = () => openSettingsTab(b.dataset.st));
 loadAgents().catch(() => {});
+
+// ── Studio Tab 1: Beautiful Model Stats & API Incalls/Outcalls Telemetry ──
+async function renderTelemetryStats() {
+  const box = $("stStats");
+  box.textContent = "Loading telemetry…";
+  const [st, tel] = await Promise.all([
+    api(`api/stats${sid ? "?session=" + encodeURIComponent(sid) : ""}`),
+    api("api/telemetry"),
+  ]);
+  lastStatsSnapshot = st;
+  const t = tel.totals || st.telemetry?.totals || {};
+  const models = tel.models || st.telemetry?.models || [];
+  const gen = st.generation || {}, con = st.consumption || {};
+  const maxRate = Math.max(1, ...models.map((m) => Math.max(m.gen_tps || 0, m.consume_tps || 0)));
+  const relTime = (ts) => {
+    if (!ts) return "–";
+    const s = Math.max(0, Math.round((Date.now() - ts) / 1000));
+    return s < 60 ? `${s}s ago` : s < 3600 ? `${Math.floor(s / 60)}m ago` : `${Math.floor(s / 3600)}h ago`;
+  };
+  const badgeCls = (k) => k === "nvidia" ? "nvidia" : k === "openrouter" ? "openrouter" : k === "local" ? "local" : "";
+  const rateBarsHtml = models.length ? models.map((m) => {
+    const gw = Math.min(100, ((m.gen_tps || 0) / maxRate) * 100);
+    const cw = Math.min(100, ((m.consume_tps || 0) / maxRate) * 100);
+    return `<div class="rb-row">
+      <div><b>${esc(m.model)}</b> <span class="pbadge ${badgeCls(m.provider_kind)}">${esc(m.provider_kind)}</span></div>
+      <div>
+        <div class="rb-track" title="Generation rate (${fmtTps(m.gen_tps || 0)} tok/s)"><div class="rb-gen" style="width:${gw.toFixed(1)}%"></div></div>
+        <div class="rb-track" style="margin-top:3px" title="Consumption rate (${fmtTps(m.consume_tps || 0)} tok/s)"><div class="rb-con" style="width:${cw.toFixed(1)}%"></div></div>
+      </div>
+      <div class="hint2">Gen <b>${fmtTps(m.gen_tps || 0)}</b> tok/s · Con <b>${fmtTps(m.consume_tps || 0)}</b> tok/s</div>
+    </div>`;
+  }).join("") : '<div class="hint2">No per-API telemetry recorded yet. Run a chat or test an endpoint in API Console to populate live metrics.</div>';
+
+  const rowsHtml = models.map((m) => `<tr>
+    <td class="wrap"><b>${esc(m.model)}</b><div class="hint2"><span class="pbadge ${badgeCls(m.provider_kind)}">${esc(m.provider_kind)}</span> ${esc(m.role)} · ${esc(m.base_url)}</div></td>
+    <td><b>${fmtN(m.outcalls)}</b><div class="hint2">${fmtN(m.outcalls_ok)} ok · ${fmtN(m.rate_limited)} 429 · ${fmtN(m.errors)} err${m.in_flight ? ` · <span class="live">${m.in_flight} active</span>` : ""}</div></td>
+    <td><b>${fmtN(m.incalls_total)}</b><div class="hint2">${fmtN(m.incalls_inbound)} req · ${fmtN(m.incalls_responses)} resp · ${fmtN(m.incalls_tool_calls)} tools</div></td>
+    <td><b>${m.gen_tps ? fmtTps(m.gen_tps) : "–"}</b> <small>tok/s</small><div class="hint2">${fmtN(m.gen_tpm || 0)} tok/min · last ${m.last_gen_tps ? fmtTps(m.last_gen_tps) : "–"}</div></td>
+    <td><b>${m.consume_tps ? fmtTps(m.consume_tps) : "–"}</b> <small>tok/s</small><div class="hint2">${fmtN(m.consume_tpm || 0)} tok/min · last ${m.last_consume_tps ? fmtTps(m.last_consume_tps) : "–"}</div></td>
+    <td><b>${fmtN(m.input_tokens + m.output_tokens)}</b><div class="hint2">${fmtN(m.input_tokens)} in · ${fmtN(m.cached_tokens)} cached · ${fmtN(m.output_tokens)} out</div></td>
+    <td><b>${m.avg_ms ? Math.round(m.avg_ms) + " ms" : "–"}</b><div class="hint2">${m.last_status ? `<span class="pbadge ${m.last_status >= 200 && m.last_status < 300 ? "ok" : "err"}">HTTP ${m.last_status}</span> ` : ""}${relTime(m.last_at)}</div></td>
+  </tr>`).join("");
+
+  box.innerHTML = `
+    <div class="st-head">
+      <div><h4 style="margin:0">Model Telemetry, Generation &amp; Consumption Rates</h4><div class="sub">Persistent per-API incalls, outcalls, rate limits, throughput &amp; token accounting</div></div>
+      <div class="st-pills">
+        <button class="btn" id="telRefresh">↻ Refresh</button>
+        <button class="btn" id="telGoConsole">🔌 Connect NVIDIA / OpenRouter</button>
+        <button class="btn" id="telGoLocal">🧠 Local Qwen</button>
+        <button class="btn" id="telReset">Reset counters</button>
+      </div>
+    </div>
+    <div class="kpi-grid">
+      <div class="kpi ok"><div class="kl"><span>Generation Rate</span><span>output</span></div><div class="kv2">${fmtTps(gen.tps || t.gen_tps || 0)} <small>tok/s</small></div><div class="ks">${fmtN(Math.round(gen.tpm || t.gen_tpm || 0))} tok/min · avg ${fmtTps(gen.avg_tps || 0)} tok/s · ${fmtN(t.output_tokens || 0)} out tok</div></div>
+      <div class="kpi blue"><div class="kl"><span>Consumption Rate</span><span>ingest</span></div><div class="kv2">${fmtTps(con.tps || t.consume_tps || 0)} <small>tok/s</small></div><div class="ks">${fmtN(Math.round(con.tpm || t.consume_tpm || 0))} tok/min · avg ${fmtTps(con.avg_tps || 0)} tok/s · ${fmtN(t.input_tokens || 0)} in tok</div></div>
+      <div class="kpi"><div class="kl"><span>Total Outcalls</span><span>API requests</span></div><div class="kv2">${fmtN(t.outcalls || 0)} <small>${t.in_flight ? `(${t.in_flight} live)` : "sent"}</small></div><div class="ks">${fmtN(t.outcalls_ok || 0)} ok · ${fmtN(t.rate_limited || 0)} 429 rate limits · ${fmtN(t.errors || 0)} errors</div></div>
+      <div class="kpi purple"><div class="kl"><span>Total Incalls</span><span>responses + tools + inbound</span></div><div class="kv2">${fmtN(t.incalls_total || 0)} <small>total</small></div><div class="ks">${fmtN(t.incalls_responses || 0)} API replies · ${fmtN(t.incalls_tool_calls || 0)} tool calls · ${fmtN(t.incalls_inbound || 0)} /v1 inbound</div></div>
+      <div class="kpi warn"><div class="kl"><span>Cache &amp; Latency</span><span>efficiency</span></div><div class="kv2">${t.input_tokens ? Math.round(((t.cached_tokens || 0) / t.input_tokens) * 100) + "%" : "0%"} <small>cached</small></div><div class="ks">${fmtN(t.cached_tokens || 0)} cached tokens across ${models.length} endpoint${models.length === 1 ? "" : "s"}</div></div>
+    </div>
+    <div class="st-card">
+      <h5><span>Throughput by Model API</span><span class="hint2"><span style="color:var(--ok)">■</span> Generation tok/s &nbsp; <span style="color:#3b82f6">■</span> Consumption tok/s</span></h5>
+      <div class="rate-bars">${rateBarsHtml}</div>
+    </div>
+    <div class="st-card">
+      <h5><span>Per-Model API Incalls &amp; Outcalls Breakdown</span><span class="hint2">${models.length} recorded API endpoint${models.length === 1 ? "" : "s"}</span></h5>
+      <div class="api-wrap"><table class="api-table">
+        <thead><tr><th>Model &amp; Endpoint</th><th>Outcalls</th><th>Incalls</th><th>Generation Rate</th><th>Consumption Rate</th><th>Tokens</th><th>Latency / Last</th></tr></thead>
+        <tbody>${rowsHtml || '<tr><td colspan="7" class="hint2">No API calls tracked yet.</td></tr>'}</tbody>
+      </table></div>
+    </div>`;
+  $("telRefresh").onclick = () => renderTelemetryStats();
+  $("telGoConsole").onclick = () => openSettingsTab("console");
+  $("telGoLocal").onclick = () => openSettingsTab("local");
+  $("telReset").onclick = async () => {
+    await api("api/telemetry/reset", { method: "POST", body: "{}" });
+    renderTelemetryStats();
+    refreshStats();
+  };
+}
+
+// ── Studio Tab 2: NVIDIA & OpenRouter Snippet Console + Start Agent ──
+let providerPresetsCache = null;
+async function renderProviderConsole() {
+  const box = $("stConsole");
+  box.textContent = "Loading provider presets & API keys…";
+  const [prRes, keyRes] = await Promise.all([
+    providerPresetsCache ? Promise.resolve({ presets: providerPresetsCache }) : api("api/providers/presets"),
+    api("api/providers/keys"),
+  ]);
+  providerPresetsCache = prRes.presets || [];
+  const presets = providerPresetsCache;
+  const keysList = keyRes.keys || [];
+  const findKey = (n) => keysList.find((k) => k.env_name === n) || { env_name: n, has_key: false, preview: "" };
+  const orKey = findKey("OPENROUTER_API_KEY"), nvKey = findKey("NVIDIA_API_KEY");
+
+  box.innerHTML = `
+    <div class="st-head">
+      <div><h4 style="margin:0">OpenRouter &amp; NVIDIA Key Vault + Code Console</h4><div class="sub">Store separate <b>OPENROUTER_API_KEY</b> and <b>NVIDIA_API_KEY</b> secrets in <code>.env</code>, paste &amp; run any code snippet (including OpenRouter <code>/api/alpha/decisions</code>), and launch your Swarm.</div></div>
+      <div class="st-pills"><button class="btn" id="pcGoStats">📊 View API Incalls/Outcalls</button><button class="btn" id="pcGoSwarm">🐝 Open Swarm</button></div>
+    </div>
+    <div class="st-card">
+      <h5><span>Dedicated Provider Keys (stored separately in <code>.env</code>)</span><span class="hint2" id="pkMsg"></span></h5>
+      <div class="console-grid">
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+          <span class="pbadge openrouter">OPENROUTER_API_KEY</span>
+          <span class="hint2" id="pkOrStatus">${orKey.has_key ? `✓ Saved (${esc(orKey.preview)})` : "Missing"}</span>
+          <input id="pkOpenrouter" type="password" placeholder="sk-or-v1-..." style="flex:1;min-width:170px">
+          <button class="btn primary" id="pkSaveOr">Save OpenRouter Key</button>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+          <span class="pbadge nvidia">NVIDIA_API_KEY</span>
+          <span class="hint2" id="pkNvStatus">${nvKey.has_key ? `✓ Saved (${esc(nvKey.preview)})` : "Missing"}</span>
+          <input id="pkNvidia" type="password" placeholder="nvapi-..." style="flex:1;min-width:170px">
+          <button class="btn" id="pkSaveNv">Save NVIDIA Key</button>
+        </div>
+      </div>
+    </div>
+    <div class="preset-bar" id="pcPresets"></div>
+    <div class="console-grid">
+      <div class="st-card">
+        <h5><span>1. Code Sample Console (OpenRouter / NVIDIA cURL, JS, Python)</span><span style="display:flex;gap:6px"><button class="btn" id="pcCopyBtn">📋 Copy</button><button class="btn" id="pcParseBtn">Parse Snippet ▸</button></span></h5>
+        <textarea class="code-console" id="pcSnippet" spellcheck="false" placeholder="Paste code sample from openrouter.ai (e.g. /api/alpha/decisions or /api/v1/chat/completions) or build.nvidia.com…"></textarea>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+          <button class="btn primary" id="pcExecTest">▶ Run Code Sample</button>
+          <button class="btn primary" id="pcExecMainStart">🚀 Set Main &amp; Start Agent</button>
+          <button class="btn" id="pcExecSwarm">🐝 Save Swarm Agent</button>
+          <button class="btn primary" id="pcExecStartSwarm">⚡ Save &amp; Run Swarm on Work</button>
+        </div>
+        <div class="hint2" id="pcMsg" style="margin-top:6px"></div>
+      </div>
+      <div class="st-card">
+        <h5><span>2. Parsed Request &amp; Swarm Agent Config</span><span class="pbadge" id="pcKindBadge">custom</span></h5>
+        <div class="sform">
+          <label>Sample Endpoint URL</label><input id="pcEndpointUrl" placeholder="https://openrouter.ai/api/alpha/decisions">
+          <label>Agent Base URL (/v1)</label><input id="pcBaseUrl" placeholder="https://openrouter.ai/api/v1">
+          <label>Model ID</label><input id="pcModel" placeholder="antdigital/lingdt-decision-fast-1.0:free or qwen/...">
+          <label>API Key Env Var</label><input id="pcKeyEnv" value="OPENROUTER_API_KEY">
+          <label>Override Key (optional)</label><input id="pcApiKey" type="password" placeholder="Uses saved vault key above if blank">
+          <label>Prompt / State</label><input id="pcPrompt" value="Confirm connection and summarize readiness in one short sentence.">
+          <label>Raw JSON Body (Alpha/Custom)</label><textarea id="pcRawJson" style="min-height:68px" placeholder='Optional raw JSON payload (e.g. {"model":...,"state":...,"questions":...})'></textarea>
+          <label>Temperature / Max tok</label><div style="display:flex;gap:6px"><input id="pcTemp" type="number" step="0.1" placeholder="0.2" style="width:90px"><input id="pcMaxTok" type="number" placeholder="256" style="width:110px"></div>
+          <label>Extra Body (JSON)</label><input id="pcExtra" placeholder='e.g. {"reasoning_effort":"medium"}'>
+          <label>Agent Name / Strengths</label><div style="display:flex;gap:6px"><input id="pcAgentName" value="openrouter-agent" style="flex:1"><input id="pcStrengths" value="general,ui,backend" style="flex:1" title="Comma-separated Swarm strengths"></div>
+          <label>Enable in Swarm</label><div style="display:flex;gap:10px;align-items:center"><input id="pcSwarmEn" type="checkbox" checked style="width:auto"> <label style="color:var(--text)">Max parallel</label><input id="pcMaxPar" type="number" min="1" max="8" value="2" style="width:70px"></div>
+        </div>
+      </div>
+    </div>
+    <div class="st-card">
+      <h5><span>3. Console Execution Output</span><span class="hint2" id="pcMeta"></span></h5>
+      <div class="outbox" id="pcOut">Select an OpenRouter or NVIDIA preset, enter OPENROUTER_API_KEY above, then click Run Code Sample or ⚡ Save &amp; Run Swarm on Work.</div>
+    </div>`;
+
+  const applyParsedToForm = (p) => {
+    $("pcEndpointUrl").value = p.endpoint_url || (p.base_url ? `${p.base_url.replace(/\/+$/, "")}/chat/completions` : "");
+    $("pcBaseUrl").value = p.base_url || "";
+    $("pcModel").value = p.model || "";
+    $("pcKeyEnv").value = p.api_key_env || p.api_key_env_suggested || "OPENROUTER_API_KEY";
+    if (p.api_key) $("pcApiKey").value = p.api_key;
+    if (p.prompt) $("pcPrompt").value = p.prompt;
+    $("pcRawJson").value = p.raw_payload ? JSON.stringify(p.raw_payload, null, 2) : "";
+    $("pcTemp").value = p.temperature !== undefined ? String(p.temperature) : "";
+    $("pcMaxTok").value = p.max_tokens !== undefined ? String(p.max_tokens) : "";
+    $("pcExtra").value = p.extra_body ? JSON.stringify(p.extra_body) : "";
+    $("pcKindBadge").textContent = p.provider_kind || "custom";
+    $("pcKindBadge").className = `pbadge ${p.provider_kind === "nvidia" ? "nvidia" : p.provider_kind === "openrouter" ? "openrouter" : ""}`;
+    if (p.provider_kind === "nvidia") $("pcAgentName").value = "nvidia-agent";
+    else if (p.provider_kind === "openrouter") $("pcAgentName").value = "openrouter-agent";
+  };
+
+  const saveVaultKey = async (envName, inputEl, statusEl) => {
+    const val = inputEl.value.trim();
+    if (!val) { $("pkMsg").textContent = `Enter a value for ${envName} first.`; return; }
+    const res = await api("api/providers/keys", { method: "POST", body: JSON.stringify({ env_name: envName, value: val }) });
+    const entry = (res.keys || []).find((k) => k.env_name === envName);
+    statusEl.textContent = entry?.has_key ? `✓ Saved (${entry.preview})` : "Saved";
+    inputEl.value = "";
+    $("pkMsg").textContent = `${envName} saved securely to .env`;
+    await loadAgents();
+  };
+  $("pkSaveOr").onclick = () => saveVaultKey("OPENROUTER_API_KEY", $("pkOpenrouter"), $("pkOrStatus")).catch((e) => { $("pkMsg").textContent = e.message; });
+  $("pkSaveNv").onclick = () => saveVaultKey("NVIDIA_API_KEY", $("pkNvidia"), $("pkNvStatus")).catch((e) => { $("pkMsg").textContent = e.message; });
+
+  const bar = $("pcPresets");
+  for (const pr of presets) {
+    const b = el("button", "chip", pr.label);
+    b.onclick = () => {
+      $("pcSnippet").value = pr.snippet;
+      applyParsedToForm(pr);
+      $("pcMsg").textContent = `Loaded preset: ${pr.label} (${pr.api_key_env})`;
+    };
+    bar.appendChild(b);
+  }
+  const defPreset = presets.find((x) => x.id === "openrouter-decisions") || presets[0];
+  if (defPreset) {
+    $("pcSnippet").value = defPreset.snippet;
+    applyParsedToForm(defPreset);
+  }
+
+  $("pcCopyBtn").onclick = async () => {
+    try {
+      await navigator.clipboard?.writeText($("pcSnippet").value);
+      $("pcMsg").textContent = "Code sample copied to clipboard.";
+    } catch {
+      $("pcSnippet").select();
+      $("pcMsg").textContent = "Selected snippet for copy.";
+    }
+  };
+  $("pcBaseUrl").oninput = () => {
+    const b = $("pcBaseUrl").value.trim().replace(/\/+$/, "");
+    if (b && (!$("pcEndpointUrl").value.trim() || /\/chat\/completions\/?$/i.test($("pcEndpointUrl").value.trim()))) {
+      $("pcEndpointUrl").value = `${b}/chat/completions`;
+    }
+  };
+
+  const doParse = async () => {
+    const r = await api("api/providers/parse", { method: "POST", body: JSON.stringify({ snippet: $("pcSnippet").value }) });
+    applyParsedToForm(r);
+    $("pcMsg").textContent = `Parsed ${r.format} snippet (${r.provider_kind}) · endpoint ${r.endpoint_url || r.base_url} · key env ${r.api_key_env_suggested}`;
+    return r;
+  };
+  $("pcParseBtn").onclick = () => doParse().catch((e) => { $("pcMsg").textContent = e.message; });
+  $("pcGoStats").onclick = () => openSettingsTab("stats");
+  $("pcGoSwarm").onclick = () => openSettingsTab("swarm");
+
+  const runConsole = async (applyMode, startSwarmAfter = false) => {
+    $("pcMsg").textContent = "Executing against provider API…";
+    $("pcMeta").textContent = "";
+    let extraBody;
+    if ($("pcExtra").value.trim()) {
+      try { extraBody = JSON.parse($("pcExtra").value.trim()); }
+      catch { throw new Error("Extra Body must be valid JSON"); }
+    }
+    let rawPayload;
+    if ($("pcRawJson").value.trim()) {
+      try { rawPayload = JSON.parse($("pcRawJson").value.trim()); }
+      catch { throw new Error("Raw JSON Body must be valid JSON"); }
+    }
+    const strengths = $("pcStrengths").value.split(",").map((x) => x.trim()).filter(Boolean);
+    const payload = {
+      snippet: $("pcSnippet").value,
+      endpoint_url: $("pcEndpointUrl").value.trim() || undefined,
+      base_url: $("pcBaseUrl").value.trim(),
+      model: $("pcModel").value.trim(),
+      api_key_env: $("pcKeyEnv").value.trim(),
+      api_key: $("pcApiKey").value.trim() || undefined,
+      save_secret: Boolean($("pcApiKey").value.trim()),
+      prompt: $("pcPrompt").value.trim() || "Reply OK.",
+      raw_payload: rawPayload,
+      temperature: $("pcTemp").value ? Number($("pcTemp").value) : undefined,
+      max_tokens: $("pcMaxTok").value ? Number($("pcMaxTok").value) : undefined,
+      extra_body: extraBody,
+      apply_mode: applyMode,
+      agent_name: $("pcAgentName").value.trim() || "custom-api",
+      swarm_enabled: $("pcSwarmEn").checked,
+      strengths: strengths.length ? strengths : ["general"],
+      max_parallel: Number($("pcMaxPar").value) || 2,
+      start_prompt: applyMode === "main_and_start" ? ($("pcPrompt").value.trim() || "Check workspace status and await instructions.") : undefined,
+      skip_probe: startSwarmAfter && !$("pcEndpointUrl").value.includes("chat/completions") && !rawPayload ? true : false,
+    };
+    const r = await api("api/providers/execute", { method: "POST", body: JSON.stringify(payload) });
+    const p = r.probe || {};
+    const u = p.usage || {};
+    $("pcMeta").textContent = p.endpoint_url
+      ? `${r.provider_kind.toUpperCase()} · ${p.endpoint_url} · HTTP ${p.status} · ${Math.round(p.ms || 0)} ms · ${u.input || 0} in / ${u.output || 0} out${(p.gen_tps || p.consume_tps) ? ` · gen ${fmtTps(p.gen_tps || 0)} tok/s · consume ${fmtTps(p.consume_tps || 0)} tok/s` : ""}`
+      : `${r.provider_kind.toUpperCase()} · configured`;
+    $("pcOut").textContent = p.ok ? (p.reply || "(empty reply)") : p.status ? `ERROR (HTTP ${p.status}): ${p.error || "Unknown error"}` : "Saved configuration.";
+    const appliedNote = r.applied?.target === "main" ? " · Main model updated!" : r.applied?.target === "agent" ? ` · Saved agent "${r.applied.name}"` : "";
+    let swarmNote = "";
+    if (startSwarmAfter) {
+      try {
+        const swRes = await api("api/swarm/mode", { method: "POST", body: JSON.stringify({ mode: "swarm" }) });
+        swarmNote = ` · Swarm STARTED (${(swRes.agents || []).join(", ")}, workers=${swRes.workers})`;
+      } catch (se) {
+        swarmNote = /already running/i.test(se.message) ? " · Swarm already running!" : ` · Swarm start: ${se.message}`;
+      }
+    }
+    $("pcMsg").textContent = `${p.ok !== false ? "✓ OK" : "✕ Probe Failed"} · ${r.api_key_env}: ${r.has_key ? "key present" : "missing"}${appliedNote}${swarmNote}`;
+    await loadAgents();
+    info = await api("api/info");
+    $("foot").textContent = `${info.model} · v${info.version}`;
+    if (r.session_id) {
+      await refreshSessions();
+      await openSession(r.session_id);
+      $("settings").classList.remove("on");
+      notice(`🚀 Started agent session with ${r.model} (${r.provider_kind}) via ${r.base_url}`);
+    }
+    refreshStats();
+  };
+  $("pcExecTest").onclick = () => runConsole("test_only", false).catch((e) => { $("pcMsg").textContent = e.message; });
+  $("pcExecMainStart").onclick = () => runConsole("main_and_start", false).catch((e) => { $("pcMsg").textContent = e.message; });
+  $("pcExecSwarm").onclick = () => runConsole("agent", false).catch((e) => { $("pcMsg").textContent = e.message; });
+  $("pcExecStartSwarm").onclick = () => runConsole("agent", true).catch((e) => { $("pcMsg").textContent = e.message; });
+}
+
+// ── Studio Tab 3: Dedicated Agent Configuration & Live Functioning UI ──
+async function renderFunctioning() {
+  const box = $("stFunctioning");
+  box.textContent = "Loading agent functioning status…";
+  const d = await api("api/agent/functioning");
+  const tel = d.telemetry?.totals || {};
+  const board = d.board;
+  const mainModelName = typeof d.main_model === "object" && d.main_model ? d.main_model.name : String(d.main_model || "unknown");
+  const mainBase = typeof d.main_model === "object" && d.main_model ? (d.main_model.base_url || d.main_model.provider || "") : "";
+  const runCards = board?.running || [];
+  const busyHtml = (d.sessions_busy || []).length ? d.sessions_busy.map((s) => `<div class="pitem"><div class="n"><span class="busy-dot"></span> ${esc(s.title)} <span class="tag">${esc(s.agent)}</span></div><div class="m">id: ${esc(s.id)} · model: ${esc(s.model)}</div><div class="row"><button class="btn" data-open-sess="${esc(s.id)}">Open Chat</button><button class="btn" data-stop-sess="${esc(s.id)}">Interrupt</button></div></div>`).join("") : '<div class="hint2">No sessions currently mid-turn.</div>';
+  const recentHtml = (d.sessions_recent || []).slice(0, 6).map((s) => `<div class="pitem click" data-open-sess="${esc(s.id)}"><div class="n">${s.busy ? '<span class="busy-dot"></span>' : '<span class="dot ready"></span>'} ${esc(s.title)} <span class="tag">${esc(s.agent)}</span></div><div class="m">${esc(s.model)} · ${esc(s.source || "web")}</div></div>`).join("");
+
+  box.innerHTML = `
+    <div class="st-head">
+      <div><h4 style="margin:0">Dedicated Agent Configuration &amp; Functioning</h4><div class="sub">Control runtime execution, inspect active Kanban/Swarm cards &amp; start targeted agent runs</div></div>
+      <div class="st-pills">
+        <button class="btn" id="fnRefresh">↻ Refresh</button>
+        <button class="btn" id="fnAgentsCfg">⚙ Edit Named Agents</button>
+        <button class="btn" id="fnSwarmCfg">🐝 Swarm Controls</button>
+      </div>
+    </div>
+    <div class="kpi-grid">
+      <div class="kpi ok"><div class="kl"><span>Active Main Model</span><span>${esc(typeof d.main_model === "object" ? (d.main_model.has_key ? "key ✓" : "no key") : "")}</span></div><div class="kv2" style="font-size:16px">${esc(mainModelName)}</div><div class="ks">${esc(mainBase)} · outcalls ${fmtN(tel.outcalls || 0)} · incalls ${fmtN(tel.incalls_total || 0)}</div></div>
+      <div class="kpi ${d.swarm_running ? "warn" : ""}"><div class="kl"><span>Swarm Engine</span></div><div class="kv2">${d.swarm_running ? "Running" : "Idle"}</div><div class="ks">${board ? `${esc(board.name)}: ${board.done}/${board.total} done · ${runCards.length} working` : "No active Kanban board"}</div></div>
+      <div class="kpi blue"><div class="kl"><span>Live Sessions</span></div><div class="kv2">${(d.sessions_busy || []).length} <small>busy</small></div><div class="ks">${(d.sessions_recent || []).length} recent sessions tracked</div></div>
+    </div>
+    <div class="console-grid">
+      <div class="st-card">
+        <h5><span>Launch / Start Agent Session</span></h5>
+        <div class="sform">
+          <label>Agent Profile</label><select id="fnAgentPick"><option value="default">default (${esc(mainModelName)})</option>${(agentsCache || []).map((a) => `<option value="${esc(a.name)}">${esc(a.name)} (${esc(a.model?.name || a.model || mainModelName)})</option>`).join("")}</select>
+          <label>Initial Prompt</label><textarea id="fnPrompt" style="min-height:80px" placeholder="Give the agent an immediate task to start working on…"></textarea>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:8px;align-items:center">
+          <button class="btn primary" id="fnStartBtn">▶ Start Agent Now</button>
+          <span class="hint2" id="fnStartMsg"></span>
+        </div>
+      </div>
+      <div class="st-card">
+        <h5><span>Active Kanban Board Progress</span><button class="btn" id="fnOpenKb">Open Board</button></h5>
+        ${board ? `<div class="kv"><b>${esc(board.name)}</b> · ${board.done}/${board.total} stories done · ${board.ready} ready · ${board.paused ? "paused" : "active"}</div>
+          <div style="margin-top:8px">${runCards.length ? runCards.map((w) => `<div class="pitem"><div class="n">${esc(w.key)} · ${esc(w.title)}</div><div class="m">agent: ${esc(w.assignee || "default")} · ${w.active ? "● working now" : "queued"}</div></div>`).join("") : '<div class="hint2" style="margin-top:6px">No cards currently running.</div>'}</div>` : '<div class="hint2">No active Kanban board configured.</div>'}
+      </div>
+    </div>
+    <div class="console-grid" style="margin-top:12px">
+      <div class="st-card"><h5><span>Busy Sessions (${(d.sessions_busy || []).length})</span></h5>${busyHtml}</div>
+      <div class="st-card"><h5><span>Recent Sessions</span></h5>${recentHtml || '<div class="hint2">No sessions yet.</div>'}</div>
+    </div>`;
+  $("fnRefresh").onclick = () => renderFunctioning();
+  $("fnAgentsCfg").onclick = () => openSettingsTab("agents");
+  $("fnSwarmCfg").onclick = () => openSettingsTab("swarm");
+  $("fnOpenKb").onclick = () => { $("settings").classList.remove("on"); openKanban(); };
+  $("fnStartBtn").onclick = async () => {
+    const prompt = $("fnPrompt").value.trim();
+    if (!prompt) { $("fnStartMsg").textContent = "Enter a prompt to start the agent."; return; }
+    $("fnStartBtn").disabled = true; $("fnStartMsg").textContent = "Starting agent…";
+    try {
+      const s = await api("api/sessions", { method: "POST", body: JSON.stringify({ agent: $("fnAgentPick").value, title: prompt.slice(0, 60) }) });
+      await api(`api/sessions/${s.id}/messages`, { method: "POST", body: JSON.stringify({ text: prompt }) });
+      await refreshSessions();
+      await openSession(s.id);
+      $("settings").classList.remove("on");
+    } catch (e) { $("fnStartMsg").textContent = e.message; $("fnStartBtn").disabled = false; }
+  };
+  box.querySelectorAll("[data-open-sess]").forEach((elx) => elx.onclick = async () => {
+    $("settings").classList.remove("on");
+    await openSession(elx.dataset.openSess);
+  });
+  box.querySelectorAll("[data-stop-sess]").forEach((elx) => elx.onclick = async () => {
+    await api(`api/sessions/${elx.dataset.stopSess}/interrupt`, { method: "POST", body: JSON.stringify({ clear: true }) });
+    renderFunctioning();
+  });
+}
+
+// ── Studio Tab 4: UI-Based Local LLM Runner + Qwen Tokenizer Optimizer ──
+let selectedLocalModel = "";
+async function renderLocalLlm() {
+  const box = $("stLocal");
+  box.textContent = "Discovering local GGUF models & Qwen tokenizer assets…";
+  const [inv, st] = await Promise.all([api("api/local/models"), api("api/local/status")]);
+  const models = inv.models || [];
+  if (!selectedLocalModel) {
+    selectedLocalModel = st.model_path || (models.find((m) => m.family?.startsWith("qwen"))?.path || models[0]?.path || "");
+  }
+  const sel = models.find((m) => m.path === selectedLocalModel) || models[0] || null;
+  const qp = sel?.tokenizer;
+  const rec = sel?.recommended;
+  const qAssets = inv.qwen_assets || {};
+  const assetCount = [qAssets.template_file, qAssets.tokenizer_json, qAssets.vocab_gguf].filter(Boolean).length;
+  const recCtx = rec?.ctx === "auto" ? 32768 : (rec?.ctx || st.ctx || 32768);
+  const recEngine = rec?.engine || st.engine || (inv.tokenwing_server ? "tokenwing-moe" : "metal");
+  const activeHarnessName = typeof st.harness_model === "object" && st.harness_model ? st.harness_model.name : String(st.harness_model || "");
+  box.innerHTML = `
+    <div class="st-head">
+      <div><h4 style="margin:0">Local LLM Runner &amp; Mac-Mini Qwen Tokenizer Optimizer</h4><div class="sub">TokenWing MoE: ${esc(inv.tokenwing_server || "not installed")} · Metal: ${esc(inv.llama_server || "not found")} · RAM: ${inv.ram_mb ? Math.round(inv.ram_mb / 1024) + " GB" : "n/a"} · Wired limit: ${inv.wired_limit_mb ? Math.round(inv.wired_limit_mb / 1024) + " GB" : "default"}</div></div>
+      <div class="st-pills">
+        <button class="btn" id="locRefresh">↻ Refresh Status</button>
+        ${st.running ? `<button class="btn" id="locStopBtn">⏹ Stop Local LLM</button>` : ""}
+      </div>
+    </div>
+    <div class="kpi-grid">
+      <div class="kpi ${st.ready ? "ok" : st.running ? "warn" : ""}"><div class="kl"><span>Local Server Status</span><span>:${st.port}</span></div><div class="kv2">${st.ready ? "Ready" : st.running ? "Starting…" : "Stopped"}</div><div class="ks">${st.pid ? `PID ${st.pid} · ${esc(st.engine || "")} · ` : ""}${esc(st.alias || st.model_path || "No model active")}</div></div>
+      <div class="kpi purple"><div class="kl"><span>Selected Tokenizer Profile</span><span>${esc(qp?.source || "")}</span></div><div class="kv2" style="font-size:15px">${esc(qp ? qp.family.toUpperCase() : "Standard GGUF")}</div><div class="ks">${esc(qp ? `${qp.label} (${qp.tool_parser})` : "Select a Qwen GGUF for TokenWing ChatML+BPE optimization")}</div></div>
+      <div class="kpi blue"><div class="kl"><span>Discovered GGUF Models</span></div><div class="kv2">${models.length} <small>models</small></div><div class="ks">${assetCount} Qwen tokenizer asset${assetCount === 1 ? "" : "s"} · source: ${esc(qAssets.source || "tokenwing")}</div></div>
+    </div>
+    <div class="st-card">
+      <h5><span>1. Choose Local Model (selects Mac-mini TokenWing engine &amp; Qwen tokenizer automatically)</span><span class="hint2">${sel ? esc(sel.name) : ""}</span></h5>
+      <div class="model-cards" id="locModels">${models.length ? models.map((m) => `<div class="mcard ${m.path === selectedLocalModel ? "sel" : ""}" data-mpath="${esc(m.path)}">
+        <div style="font-weight:600;font-size:13px">${esc(m.name)}</div>
+        <div class="hint2">${(m.size_mb / 1024).toFixed(1)} GB · ${m.family?.startsWith("qwen") ? `<span class="pbadge ok">${esc(m.family)}</span>` : esc(m.family || "generic")} · ${esc(m.recommended?.engine || "metal")}</div>
+        ${m.tokenizer ? `<div class="hint2" style="margin-top:3px">${esc(m.tokenizer.label)} · kv ${esc(m.recommended?.kv || "q8_0")} · ctx ${esc(String(m.recommended?.ctx ?? "auto"))}</div>` : ""}
+      </div>`).join("") : '<div class="hint2">No .gguf files found under ~/Documents/AgenticAI/GGUF.</div>'}</div>
+      ${rec?.gpu_warning ? `<div class="notice" style="margin-bottom:8px">${rec.engine === "tokenwing-moe" ? "⚡" : "⚠"} ${esc(rec.gpu_warning)}</div>` : ""}
+      <div class="sform">
+        <label>Model Path (.gguf)</label><input id="locPath" value="${esc(selectedLocalModel || "")}">
+        <label>Mac Mini Engine</label><select id="locEngine"><option value="tokenwing-moe" ${recEngine === "tokenwing-moe" ? "selected" : ""} ${inv.tokenwing_server ? "" : "disabled"}>TokenWing Mac-Mini MoE-Stream (CPU+SSD, 23+ tok/s on 30B Q4)</option><option value="metal" ${recEngine === "metal" ? "selected" : ""}>Standard llama.cpp Metal GPU (-ngl 99)</option></select>
+        <label>Ctx / KV / Batch / UBatch</label><div style="display:flex;gap:6px;flex-wrap:wrap"><input id="locCtx" type="number" value="${recCtx}" style="width:92px" title="ctx size"><select id="locKv" style="width:82px"><option value="q8_0" ${(rec?.kv || st.kv) === "q8_0" ? "selected" : ""}>q8_0</option><option value="q4_0" ${(rec?.kv || st.kv) === "q4_0" ? "selected" : ""}>q4_0</option><option value="f16">f16</option></select><input id="locBatch" type="number" value="${rec?.batch || 2048}" style="width:76px" title="batch"><input id="locUbatch" type="number" value="${rec?.ubatch || 2048}" style="width:76px" title="ubatch"><input id="locThreads" type="number" value="${rec?.threads || 8}" style="width:58px" title="threads"><input id="locSlots" type="number" value="${rec?.moe_slots || 72}" style="width:62px" title="MoE stream slots"><input id="locPort" type="number" value="${st.port || 8081}" style="width:76px" title="port"></div>
+        <label>Optimized Qwen Jinja</label><input id="locTpl" value="${esc(qp?.template_file || st.template_file || "")}" placeholder="Auto-detected TokenWing Qwen Jinja template">
+        <label>Tokenizer Flags</label><div style="display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px">
+          <label style="color:var(--text)"><input type="checkbox" id="locJinja" checked style="width:auto"> Jinja + Qwen BPE</label>
+          <label style="color:var(--text)"><input type="checkbox" id="locFlash" checked style="width:auto"> Flash Attention</label>
+          <label style="color:var(--text)"><input type="checkbox" id="locWire" checked style="width:auto"> Wire to Harness Main Model</label>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap">
+        <button class="btn primary" id="locStartBtn">▶ Launch Local LLM (Mac-Mini Qwen Optimized)</button>
+        <span class="hint2" id="locMsg">${st.error ? "Error: " + esc(st.error) : st.ready ? `Active harness model: ${esc(activeHarnessName)}` : ""}</span>
+      </div>
+    </div>
+    <div class="console-grid">
+      <div class="st-card">
+        <h5><span>2. Qwen Tokenizer Inspector</span><button class="btn" id="locTokBtn">Tokenize Sample ▸</button></h5>
+        <textarea class="code-console" id="locTokIn" style="min-height:95px"><|im_start|>system
+You are an optimized Qwen coding agent.<|im_end|>
+<|im_start|>user
+Inspect GPU telemetry and API outcalls.<|im_end|></textarea>
+        <div class="hint2" id="locTokMeta" style="margin-top:6px"></div>
+        <div class="tok-chips" id="locTokOut"></div>
+      </div>
+      <div class="st-card">
+        <h5><span>3. Local llama-server Log</span></h5>
+        <div class="logbox" id="locLog">${esc((st.log_tail || []).join("\n") || "Server log is empty.")}</div>
+      </div>
+    </div>`;
+
+  box.querySelectorAll("[data-mpath]").forEach((card) => card.onclick = () => {
+    selectedLocalModel = card.dataset.mpath;
+    renderLocalLlm();
+  });
+  $("locRefresh").onclick = () => renderLocalLlm();
+  if ($("locStopBtn")) $("locStopBtn").onclick = async () => {
+    await api("api/local/stop", { method: "POST", body: "{}" });
+    renderLocalLlm();
+  };
+  $("locStartBtn").onclick = async () => {
+    $("locStartBtn").disabled = true; $("locMsg").textContent = "Starting llama-server (loading GGUF weights)…";
+    try {
+      const r = await api("api/local/start", {
+        method: "POST",
+        body: JSON.stringify({
+          model_path: $("locPath").value.trim(),
+          engine: $("locEngine").value,
+          ctx: Number($("locCtx").value) || 32768,
+          kv: $("locKv").value,
+          batch: Number($("locBatch").value) || 2048,
+          ubatch: Number($("locUbatch").value) || 2048,
+          threads: Number($("locThreads").value) || 8,
+          moe_slots: Number($("locSlots").value) || 72,
+          port: Number($("locPort").value) || 8081,
+          template_file: $("locTpl").value.trim() || undefined,
+          jinja: $("locJinja").checked,
+          flash_attn: $("locFlash").checked,
+          wire_to_harness: $("locWire").checked,
+        }),
+      });
+      $("locMsg").textContent = r.ready ? `✓ Local Qwen LLM ready on :${r.port} (PID ${r.pid})` : `Started PID ${r.pid} (${r.error || "loading"})`;
+      info = await api("api/info");
+      $("foot").textContent = `${info.model} · v${info.version}`;
+      renderLocalLlm();
+    } catch (e) { $("locMsg").textContent = e.message; $("locStartBtn").disabled = false; }
+  };
+  const runTok = async () => {
+    const r = await api("api/local/tokenize", {
+      method: "POST",
+      body: JSON.stringify({ text: $("locTokIn").value, port: Number($("locPort").value) || 8081, model: sel?.name }),
+    });
+    const chars = $("locTokIn").value.length;
+    const profLabel = typeof r.profile === "object" && r.profile ? `${r.profile.label} (${r.profile.family})` : String(r.profile || "qwen");
+    $("locTokMeta").textContent = `${r.count} tokens (${(chars / Math.max(1, r.count)).toFixed(2)} chars/tok) · ${profLabel} · source: ${r.source}`;
+    $("locTokOut").innerHTML = (r.tokens || []).slice(0, 120).map((tk) => `<span class="tok-chip"><small>${tk.id}</small><span>${esc(tk.piece.replace(/\n/g, "⏎"))}</span></span>`).join("");
+  };
+  $("locTokBtn").onclick = () => runTok().catch((e) => { $("locTokMeta").textContent = e.message; });
+  runTok().catch(() => {});
+}
 
 // ── benchmarks: speed and goal results per model × tool profile, from real use ──
 async function renderBench(days = 7) {
@@ -2197,7 +2959,7 @@ function closeDrawers() { $("left").classList.remove("open"); $("app").classList
 $("menuBtn").onclick = () => { $("app").classList.remove("right-open"); $("left").classList.toggle("open"); drawers(); };
 $("scrim").onclick = closeDrawers;
 // buttons in the drawers that open a full-screen view or start something close the drawer behind them
-["kbOpen", "settingsBtn", "newBtn", "ragUse"].forEach((id) => $(id) && $(id).addEventListener("click", () => setTimeout(closeDrawers, 0)));
+["kbOpen", "settingsBtn", "studioBtn", "sbOpenStats", "sbOpenConsole", "sbOpenFunc", "sbOpenLocal", "newBtn", "ragUse"].forEach((id) => $(id) && $(id).addEventListener("click", () => setTimeout(closeDrawers, 0)));
 document.querySelectorAll(".drawerx").forEach((b) => b.onclick = closeDrawers);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("scrim").classList.contains("on")) closeDrawers(); });
 if (/^\/agent(\/|$)/.test(location.pathname)) document.body.classList.add("proxied");

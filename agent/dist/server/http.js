@@ -23,6 +23,9 @@ import { activity, boardSummary, cardDetail, evidenceFile } from "../kanban/dash
 import { enrichBoard, describeEnrich } from "../kanban/enrich.js";
 import { startDesignJob, designJob, stopDesignJob } from "../kanban/design.js";
 import { applyFeedback, reviewData, setApproval } from "../kanban/review.js";
+import { allSwarmAgentDefs, runSwarm, swarmProjectDir, testSwarmAgents } from "../kanban/swarm.js";
+import { executeProviderConsole, listProviderKeys, parseProviderSnippet, providerPresets, saveProviderKeys } from "./provider-console.js";
+import { discoverLocalModels, LocalLlmManager, tokenizeWithQwen } from "./local-llm.js";
 import { log } from "../util/log.js";
 import { convertToMarkdown } from "../rag/convert.js";
 import { MIME, chatDocuments, docEntry, docKind, fetchDocUrl, isUrl, listFolder, resolveDoc, viewBlocked } from "../runtime/documents.js";
@@ -215,6 +218,9 @@ export async function startServer(rt, opts = {}) {
     const token = serverToken(rt.home);
     const apiKey = rt.cfg.data.server.api_key || rt.cfg.secret("STITAP_API_KEY") || "";
     const webhooks = new Map();
+    const lastProbes = new Map();
+    const swarmJob = { active: false };
+    const localLlm = new LocalLlmManager(rt);
     const allowedOrigins = new Set(rt.cfg.data.server.cors_origins ?? []);
     const loopback = host === "127.0.0.1" || host === "localhost" || host === "::1";
     // recent model-call speeds for the side panel (in memory; token totals come from the usage table)
@@ -229,9 +235,9 @@ export async function startServer(rt, opts = {}) {
         }
         if (ev.type === "compressed")
             contexts.delete(ev.sessionId); // stale until the next call reports the new size
-        if (ev.type !== "model_call" || !ev.timings)
+        if (!ev.timings)
             return;
-        speeds.push({ at: Date.now(), sessionId: ev.sessionId, ...ev.timings });
+        speeds.push({ at: Date.now(), sessionId: ev.sessionId, ...ev.timings, ...(ev.usage?.input ? { inputTokens: ev.usage.input } : {}) });
         if (speeds.length > 50)
             speeds.shift();
         rt.db.setMeta("stats_speeds", speeds.slice(-20));
@@ -257,12 +263,14 @@ export async function startServer(rt, opts = {}) {
                 return true;
         return false;
     };
+    const extraHosts = (rt.cfg.data.server?.allowed_hosts ?? []).map((h) => String(h).toLowerCase().replace(/:\d+$/, "")).filter(Boolean);
     const server = createServer(async (req, res) => {
         const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
         const origin = String(req.headers.origin ?? "");
         // DNS-rebinding guard for loopback binds
         const hostHeader = String(req.headers.host ?? "").replace(/:\d+$/, "").replace(/^\[|\]$/g, "");
-        if (loopback && !["localhost", "127.0.0.1", "::1"].includes(hostHeader)) {
+        // extra names are exact matches the owner listed (server.allowed_hosts), e.g. the Mac's `tailscale serve` name
+        if (loopback && !["localhost", "127.0.0.1", "::1", ...extraHosts].includes(hostHeader.toLowerCase())) {
             res.writeHead(403).end("forbidden host");
             return;
         }
@@ -290,6 +298,19 @@ export async function startServer(rt, opts = {}) {
                 res.end(html);
                 return;
             }
+            // boards dashboard: every board of every profile, with swarm activity and the jobs working on them
+            if (req.method === "GET" && (p === "/boards" || p === "/boards/")) {
+                const file = join(uiDir(), "boards.html");
+                if (!existsSync(file)) {
+                    res.writeHead(404).end("boards view not found");
+                    return;
+                }
+                const api = `/api/boards/all?token=${encodeURIComponent(token)}`;
+                const html = readFileSync(file, "utf8").replace("<script>", `<script>window.__BOARDS_API=${JSON.stringify(api)};window.__SWARM_PAGE="/swarm";`);
+                res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "DENY", "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:" });
+                res.end(html);
+                return;
+            }
             // swarm live view: one lane per agent, the file each one is writing now (the page gets the token to read its event stream)
             if (req.method === "GET" && (p === "/swarm" || p === "/swarm/")) {
                 const file = join(uiDir(), "swarm.html");
@@ -299,7 +320,7 @@ export async function startServer(rt, opts = {}) {
                 }
                 const board = url.searchParams.get("board") ?? "";
                 const ev = `/api/swarm/events?token=${encodeURIComponent(token)}${board ? `&board=${encodeURIComponent(board)}` : ""}`;
-                const html = readFileSync(file, "utf8").replace("<script>", `<script>window.__SWARM_EVENTS=${JSON.stringify(ev)};`);
+                const html = readFileSync(file, "utf8").replace("<script>", `<script>window.__SWARM_EVENTS=${JSON.stringify(ev)};window.__SWARM_TOKEN=${JSON.stringify(token)};window.__SWARM_BOARD=${JSON.stringify(board)};`);
                 res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "DENY", "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'" });
                 res.end(html);
                 return;
@@ -398,19 +419,101 @@ export async function startServer(rt, opts = {}) {
                 const tree = sid ? rt.db.sessionTree(sid) : [];
                 const treeSet = new Set(tree);
                 const mine = sid ? speeds.filter((s) => treeSet.has(s.sessionId)) : speeds;
-                const recent = mine.slice(-10);
-                const avg = recent.length ? recent.reduce((n, s) => n + s.genTokens, 0) / recent.reduce((n, s) => n + s.genTokens / s.genTps, 0) : null;
+                const recentGen = mine.slice(-10).filter((s) => s.genTps > 0 && s.genTokens > 0);
+                const avg = recentGen.length ? recentGen.reduce((n, s) => n + s.genTokens, 0) / recentGen.reduce((n, s) => n + s.genTokens / s.genTps, 0) : null;
+                const recentCon = mine.slice(-10).filter((s) => (s.promptTps ?? 0) > 0 && ((s.promptTokens ?? s.inputTokens ?? 0) > 0));
+                const consumeAvg = recentCon.length
+                    ? recentCon.reduce((n, s) => n + (s.promptTokens ?? s.inputTokens ?? 0), 0) / recentCon.reduce((n, s) => n + (s.promptTokens ?? s.inputTokens ?? 0) / (s.promptTps ?? 1), 0)
+                    : null;
                 const [gpu, live] = await Promise.all([gpuStats(), rt.cfg.data.model.provider === "openai" ? liveRate(rt.cfg.data.model.base_url ?? "") : null]);
+                const telemetry = rt.telemetry.snapshot();
                 return json(res, 200, {
                     session: sid ? { ...sum(tree.flatMap((id) => rt.db.usageSince(0, id))), chats: tree.length } : null,
                     total: sum(rt.db.usageSince(0)),
-                    rate: { last: mine.at(-1) ?? null, avg, live },
+                    rate: { last: mine.at(-1) ?? null, avg, consumeAvg, live },
+                    generation: { tps: live?.tps ?? mine.at(-1)?.genTps ?? avg ?? telemetry.totals.gen_tps, avg_tps: avg, tpm: telemetry.totals.gen_tpm, total_tokens: telemetry.totals.output_tokens },
+                    consumption: { tps: mine.at(-1)?.promptTps ?? consumeAvg ?? telemetry.totals.consume_tps, avg_tps: consumeAvg, tpm: telemetry.totals.consume_tpm, total_tokens: telemetry.totals.input_tokens, cached_tokens: telemetry.totals.cached_tokens },
+                    telemetry,
                     gpu, context_window: rt.providerFor(sid).contextWindow || rt.cfg.data.model.context_window,
                     // a chat running a pipeline does its work in child chats: show the running document's context there
                     context: sid ? contextOf(sid) ?? (() => { const cur = rt.pipelines.get(sid)?.items.find((i) => i.status === "running"); return cur?.sessionId ? contextOf(cur.sessionId) : null; })() : null,
                     pipeline: sid ? (() => { const p = rt.pipelines.get(sid); if (!p)
                         return null; const cur = p.items.find((i) => i.status === "running"); return { status: p.status, done: p.items.filter((i) => i.status === "done").length, stuck: p.items.filter((i) => i.status === "stuck").length, total: p.items.length, current: cur ? `${cur.name} (attempt ${cur.attempts})` : null }; })() : null,
                     compact_at: rt.cfg.data.compression.enabled ? rt.cfg.data.compression.threshold : null,
+                });
+            }
+            if (p === "/api/telemetry" && req.method === "GET")
+                return json(res, 200, rt.telemetry.snapshot());
+            if (p === "/api/telemetry/reset" && req.method === "POST") {
+                rt.telemetry.reset();
+                return json(res, 200, rt.telemetry.snapshot());
+            }
+            // ── provider console (NVIDIA Build, OpenRouter, custom OpenAI snippets) ──
+            if (p === "/api/providers/presets" && req.method === "GET")
+                return json(res, 200, { presets: providerPresets() });
+            if (p === "/api/providers/keys" && req.method === "GET")
+                return json(res, 200, { keys: listProviderKeys(rt) });
+            if (p === "/api/providers/keys" && req.method === "POST") {
+                const b = await body(req);
+                const map = b.keys && typeof b.keys === "object"
+                    ? b.keys
+                    : (b.env_name && b.value ? { [String(b.env_name)]: String(b.value) } : {});
+                return json(res, 200, saveProviderKeys(rt, map));
+            }
+            if (p === "/api/providers/parse" && req.method === "POST") {
+                const b = await body(req);
+                return json(res, 200, parseProviderSnippet(String(b.snippet ?? "")));
+            }
+            if (p === "/api/providers/execute" && req.method === "POST") {
+                const b = await body(req);
+                try {
+                    return json(res, 200, await executeProviderConsole(rt, b));
+                }
+                catch (e) {
+                    return json(res, 400, { error: errMsg(e) });
+                }
+            }
+            // ── local LLM & Qwen tokenizer ──
+            if (p === "/api/local/models" && req.method === "GET") {
+                return json(res, 200, discoverLocalModels(url.searchParams.get("dir") ?? undefined));
+            }
+            if (p === "/api/local/status" && req.method === "GET") {
+                return json(res, 200, await localLlm.status());
+            }
+            if (p === "/api/local/start" && req.method === "POST") {
+                const b = await body(req);
+                try {
+                    return json(res, 200, await localLlm.start(b));
+                }
+                catch (e) {
+                    return json(res, 400, { error: errMsg(e) });
+                }
+            }
+            if (p === "/api/local/stop" && req.method === "POST") {
+                return json(res, 200, await localLlm.stop());
+            }
+            if (p === "/api/local/tokenize" && req.method === "POST") {
+                const b = await body(req);
+                return json(res, 200, await tokenizeWithQwen({ text: String(b.text ?? ""), port: b.port ? Number(b.port) : undefined, modelName: b.model ? String(b.model) : undefined }));
+            }
+            // ── agent functioning live overview ──
+            if (p === "/api/agent/functioning" && req.method === "GET") {
+                const sessions = rt.db.listSessions({ limit: 30 }).map((s) => ({
+                    id: s.id, title: s.title || "Untitled", source: s.source, agent: s.meta?.agent ?? "default",
+                    model: s.meta?.model_override?.name ?? rt.cfg.data.model.name, busy: rt.isBusy(s.id), updated_at: s.updated_at,
+                }));
+                const activeBoard = rt.kanban.boards.active();
+                const cards = rt.kanban.list().filter((c) => c.type !== "epic");
+                const runningCards = cards.filter((c) => c.status === "running" || rt.kanban.isActive(c.id)).map((c) => ({
+                    key: c.key ?? c.id, title: c.title, assignee: c.assignee ?? "local", attempts: c.attempts, active: rt.kanban.isActive(c.id), session_id: c.session_id ?? null,
+                }));
+                return json(res, 200, {
+                    main_model: { name: rt.cfg.data.model.name, provider: rt.cfg.data.model.provider, base_url: rt.cfg.data.model.base_url, api_key_env: rt.cfg.data.model.api_key_env ?? null, has_key: rt.cfg.data.model.api_key_env ? !!rt.cfg.secret(rt.cfg.data.model.api_key_env) : true },
+                    swarm_running: swarmJob.active,
+                    board: { id: activeBoard.id, name: activeBoard.name, done: cards.filter((c) => c.status === "done").length, total: cards.length, ready: rt.kanban.ready().length, running: runningCards, paused: rt.kanban.paused },
+                    sessions_busy: sessions.filter((s) => s.busy),
+                    sessions_recent: sessions.slice(0, 10),
+                    telemetry: rt.telemetry.snapshot(),
                 });
             }
             if (p === "/api/sessions" && req.method === "GET") {
@@ -468,7 +571,9 @@ export async function startServer(rt, opts = {}) {
             }
             // ── agents (config.yaml agents:) ──
             if (p === "/api/agents" && req.method === "GET") {
-                return json(res, 200, Object.entries(rt.cfg.data.agents ?? {}).map(([name, d]) => ({ name, ...d })));
+                return json(res, 200, Object.entries(rt.cfg.data.agents ?? {}).map(([name, d]) => ({
+                    name, ...d, has_key: d.model?.api_key_env ? !!rt.cfg.secret(d.model.api_key_env) : true,
+                })));
             }
             if (p === "/api/agents" && req.method === "POST") {
                 const b = await body(req);
@@ -477,26 +582,46 @@ export async function startServer(rt, opts = {}) {
                     return json(res, 400, { error: "name: letters, digits, - and _ only (not 'default')" });
                 const str = (x) => (typeof x === "string" && x.trim() ? x.trim() : undefined);
                 const num = (x) => (x === "" || x === null || x === undefined || !Number.isFinite(Number(x)) ? undefined : Number(x));
+                const agents = { ...(rt.cfg.data.agents ?? {}) };
+                const prev = agents[b.rename_from || name] ?? {};
                 const def = {
                     description: str(b.description), instructions: str(b.instructions),
                     tool_profile: ["slm", "standard", "full"].includes(b.tool_profile) ? b.tool_profile : undefined,
                     tools: Array.isArray(b.tools) ? b.tools.map(String).filter(Boolean) : undefined,
                     personality: str(b.personality), max_iterations: num(b.max_iterations),
                 };
-                const model = { name: str(b.model?.name), base_url: str(b.model?.base_url), provider: str(b.model?.provider), temperature: num(b.model?.temperature) };
-                if (Object.values(model).some((v) => v !== undefined))
-                    def.model = Object.fromEntries(Object.entries(model).filter(([, v]) => v !== undefined));
+                const model = {
+                    ...(prev.model ?? {}),
+                    name: str(b.model?.name), base_url: str(b.model?.base_url), provider: str(b.model?.provider),
+                    temperature: num(b.model?.temperature),
+                    ...(b.model && "api_key_env" in b.model ? { api_key_env: str(b.model.api_key_env) } : {}),
+                };
+                const cleanModel = Object.fromEntries(Object.entries(model).filter(([, v]) => v !== undefined));
+                if (Object.keys(cleanModel).length)
+                    def.model = cleanModel;
+                if (b.swarm && typeof b.swarm === "object") {
+                    const sw = {
+                        ...(prev.swarm ?? {}),
+                        ...(b.swarm.enabled !== undefined ? { enabled: !!b.swarm.enabled } : {}),
+                        ...(b.swarm.manager !== undefined ? { manager: !!b.swarm.manager } : {}),
+                        ...(b.swarm.max_parallel !== undefined ? { max_parallel: Math.max(1, Math.min(10, Number(b.swarm.max_parallel) || 1)) } : {}),
+                        ...(Array.isArray(b.swarm.strengths) ? { strengths: b.swarm.strengths.map(String).map((x) => x.trim()).filter(Boolean) } : {}),
+                    };
+                    def.swarm = sw;
+                }
+                else if (prev.swarm) {
+                    def.swarm = prev.swarm;
+                }
                 if (def.tools && !def.tools.length)
                     delete def.tools;
                 const unknown = (def.tools ?? []).filter((t) => !rt.tools.get(t));
                 if (unknown.length)
                     return json(res, 400, { error: `unknown tool(s): ${unknown.join(", ")}` });
-                const agents = { ...(rt.cfg.data.agents ?? {}) };
                 if (b.rename_from && b.rename_from !== name)
                     delete agents[b.rename_from];
                 agents[name] = Object.fromEntries(Object.entries(def).filter(([, v]) => v !== undefined));
                 rt.cfg.set("agents", agents);
-                return json(res, 200, { name, ...agents[name] });
+                return json(res, 200, { name, ...agents[name], has_key: agents[name].model?.api_key_env ? !!rt.cfg.secret(agents[name].model.api_key_env) : true });
             }
             const agm = /^\/api\/agents\/([^/]+)$/.exec(p);
             if (agm && req.method === "DELETE") {
@@ -792,6 +917,8 @@ export async function startServer(rt, opts = {}) {
             }
             if (p === "/api/rag/search" && req.method === "GET")
                 return json(res, 200, { hits: rt.rag.search(url.searchParams.get("q") ?? "", 8) });
+            if (p === "/api/boards/all" && req.method === "GET")
+                return json(res, 200, (await import("./boards-dashboard.js")).allBoards(rt.home));
             if (p === "/api/kanban")
                 return json(res, 200, rt.kanban.list());
             if (p === "/api/swarm/events" && req.method === "GET") {
@@ -799,14 +926,12 @@ export async function startServer(rt, opts = {}) {
                 const K = rt.kanban;
                 const bref = url.searchParams.get("board");
                 const bid = bref ? (K.boards.list({ archived: "all" }).find((b) => b.name === bref || b.id === bref)?.id) : K.boards.activeId();
-                const cwd = K.list(undefined, bid).find((c) => c.cwd)?.cwd;
-                if (!cwd)
-                    return json(res, 404, { error: "no project folder for that board" });
-                const file = join(cwd, ".stitap", "swarm.jsonl");
+                const cwd = K.list(undefined, bid).find((c) => c.cwd)?.cwd ?? K.boards.projectOf(bid) ?? "";
+                const file = cwd ? join(cwd, ".stitap", "swarm.jsonl") : "";
                 res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
                 let pos = 0;
                 const pump = () => {
-                    if (!existsSync(file))
+                    if (!file || !existsSync(file))
                         return;
                     const size = statSync(file).size;
                     if (size <= pos)
@@ -821,9 +946,122 @@ export async function startServer(rt, opts = {}) {
                             res.write(`data: ${l}\n\n`);
                 };
                 pump();
+                if (!pos)
+                    res.write(": connected\n\n");
                 const t = setInterval(pump, 800);
                 req.on("close", () => clearInterval(t));
                 return;
+            }
+            if (p === "/api/swarm/status" && req.method === "GET") {
+                const board = rt.kanban.boards.active();
+                const agents = allSwarmAgentDefs(rt).map((a) => ({ ...a, last_probe: lastProbes.get(a.name) ?? null }));
+                const mode = swarmJob.active ? "swarm" : (agents.some((a) => a.enabled) && rt.cfg.data.kanban.workers > 1 ? "swarm_ready" : "single");
+                return json(res, 200, {
+                    mode, running: swarmJob.active, startedAt: swarmJob.startedAt ?? null,
+                    board: swarmJob.board ?? board.name, activeBoard: board,
+                    workers: rt.cfg.data.kanban.workers, worktrees: rt.cfg.data.kanban.worktrees, paused: rt.kanban.paused,
+                    lastResult: swarmJob.lastResult ?? null, lastError: swarmJob.lastError ?? null, agents,
+                });
+            }
+            if (p === "/api/swarm/probe" && req.method === "POST") {
+                const b = await body(req);
+                try {
+                    const only = Array.isArray(b.agents) ? b.agents.map(String).filter(Boolean) : undefined;
+                    const results = await testSwarmAgents(rt, { only, prompt: typeof b.prompt === "string" ? b.prompt : undefined, timeoutMs: b.timeout_ms ? Number(b.timeout_ms) : undefined });
+                    for (const r of results)
+                        lastProbes.set(r.name, r);
+                    return json(res, 200, { at: Date.now(), results });
+                }
+                catch (e) {
+                    return json(res, 400, { error: errMsg(e) });
+                }
+            }
+            if (p === "/api/swarm/agent" && req.method === "POST") {
+                const b = await body(req);
+                const name = String(b.name ?? "").trim();
+                const agents = { ...(rt.cfg.data.agents ?? {}) };
+                if (!name || !agents[name])
+                    return json(res, 404, { error: `no agent "${name}"` });
+                const cur = agents[name];
+                const sw = { ...(cur.swarm ?? { strengths: ["general"], max_parallel: 1 }) };
+                if (b.enabled !== undefined)
+                    sw.enabled = !!b.enabled;
+                if (b.max_parallel !== undefined)
+                    sw.max_parallel = Math.max(1, Math.min(10, Number(b.max_parallel) || 1));
+                if (Array.isArray(b.strengths))
+                    sw.strengths = b.strengths.map(String).map((x) => x.trim()).filter(Boolean);
+                agents[name] = { ...cur, swarm: sw };
+                rt.cfg.set("agents", agents);
+                return json(res, 200, { ok: true, agent: { name, ...agents[name] } });
+            }
+            if (p === "/api/swarm/stop" && req.method === "POST") {
+                if (swarmJob.abort)
+                    swarmJob.abort.abort();
+                swarmJob.active = false;
+                const stopped = rt.kanban.stopAll();
+                return json(res, 200, { ok: true, stopped });
+            }
+            if (p === "/api/swarm/mode" && req.method === "POST") {
+                const b = await body(req);
+                const mode = b.mode === "swarm" ? "swarm" : b.mode === "single" ? "single" : "";
+                if (!mode)
+                    return json(res, 400, { error: "mode must be 'single' or 'swarm'" });
+                if (mode === "single") {
+                    if (swarmJob.abort)
+                        swarmJob.abort.abort();
+                    swarmJob.active = false;
+                    rt.kanban.stopAll();
+                    rt.cfg.set("kanban.workers", 1);
+                    rt.cfg.set("kanban.worktrees", false);
+                    if (b.clear_assignees !== false) {
+                        for (const c of rt.kanban.list())
+                            if (c.status !== "done" && c.assignee)
+                                rt.kanban.update(c.id, { assignee: undefined }, { by: "user", reason: "switched to single-agent mode" });
+                    }
+                    rt.kanban.setPaused(false);
+                    const dispatched = b.dispatch === false ? 0 : await rt.kanban.tick();
+                    return json(res, 200, { ok: true, mode: "single", workers: 1, worktrees: false, dispatched });
+                }
+                if (swarmJob.active)
+                    return json(res, 409, { error: "swarm is already running" });
+                const targetBoard = typeof b.board === "string" && b.board.trim() ? (rt.kanban.boards.get(b.board.trim()) ?? rt.kanban.boards.active()) : rt.kanban.boards.active();
+                const boardSel = (targetBoard.agents ?? []).filter((x) => x !== "default");
+                const only = Array.isArray(b.agents) ? b.agents.map(String).filter(Boolean) : (boardSel.length && !targetBoard.use_free_agents ? boardSel : undefined);
+                const avail = allSwarmAgentDefs(rt);
+                const picked = only?.length ? avail.filter((a) => only.includes(a.name)) : avail.filter((a) => a.enabled);
+                if (!picked.length)
+                    return json(res, 400, { error: "no enabled swarm agents; enable at least one agent first" });
+                if (only?.length) {
+                    const agents = { ...(rt.cfg.data.agents ?? {}) };
+                    for (const n of only)
+                        if (agents[n]?.swarm)
+                            agents[n] = { ...agents[n], swarm: { ...agents[n].swarm, enabled: true } };
+                    rt.cfg.set("agents", agents);
+                }
+                const workers = Math.max(1, Math.min(30, Number(b.workers) || picked.reduce((n, a) => n + a.max_parallel, 0)));
+                rt.cfg.set("kanban.workers", workers);
+                rt.cfg.set("kanban.worktrees", b.worktrees !== false);
+                rt.kanban.setPaused(false);
+                const ac = new AbortController();
+                const boardName = typeof b.board === "string" && b.board.trim() ? b.board.trim() : rt.kanban.boards.active().name;
+                const projDir = swarmProjectDir(rt.kanban, typeof b.project === "string" && b.project.trim() ? b.project.trim() : undefined);
+                if (resolve(projDir) === resolve(homedir()) && rt.defaultCwd() === homedir()) {
+                    return json(res, 400, { error: "Active board has no project folder or cards with a workspace directory yet; set a project folder or add a card before starting Swarm." });
+                }
+                const safeProj = resolve(projDir) === resolve(homedir()) ? rt.defaultCwd() : projDir;
+                swarmJob.active = true;
+                swarmJob.abort = ac;
+                swarmJob.startedAt = Date.now();
+                swarmJob.board = boardName;
+                swarmJob.agents = picked.map((a) => a.name);
+                swarmJob.lastError = undefined;
+                swarmJob.lastResult = undefined;
+                void runSwarm(rt, { board: boardName, project: safeProj, only: picked.map((a) => a.name), max: workers, signal: ac.signal, log: (l) => log.info(l) })
+                    .then((r) => { swarmJob.lastResult = r; })
+                    .catch((e) => { swarmJob.lastError = errMsg(e); log.error(`swarm error: ${swarmJob.lastError}`); })
+                    .finally(() => { swarmJob.active = false; if (swarmJob.abort === ac)
+                    swarmJob.abort = undefined; });
+                return json(res, 200, { ok: true, mode: "swarm", started: true, board: boardName, workers, agents: picked.map((a) => a.name) });
             }
             if (p === "/api/kanban/board" && req.method === "GET")
                 return json(res, 200, boardSummary(rt, url.searchParams.get("board") ?? undefined));
@@ -958,8 +1196,39 @@ export async function startServer(rt, opts = {}) {
                             const dispatched = b.run && r.approved.length ? (rt.kanban.setPaused(false), await rt.kanban.tick()) : 0;
                             return json(res, 200, { ok: true, ...r, dispatched });
                         }
+                        case "agents": return json(res, 200, { ok: true, board: B.setAgents(String(b.board ?? ""), { agents: Array.isArray(b.agents) ? b.agents.map(String) : undefined, use_free_agents: b.use_free_agents !== undefined ? !!b.use_free_agents : undefined }) });
                         default: return json(res, 400, { error: "unknown action" });
                     }
+                }
+                catch (e) {
+                    return json(res, 400, { error: errMsg(e) });
+                }
+            }
+            if (p === "/api/kanban/board-agents" && req.method === "POST") {
+                const b = await body(req);
+                const K = rt.kanban;
+                try {
+                    const ref = String(b.board ?? "") || K.boards.activeId();
+                    const cur = K.boards.get(ref);
+                    if (!cur)
+                        return json(res, 404, { error: `no board "${ref}"` });
+                    const nextBoard = (b.agents !== undefined || b.use_free_agents !== undefined)
+                        ? K.boards.setAgents(cur.id, {
+                            agents: Array.isArray(b.agents) ? b.agents.map(String) : undefined,
+                            use_free_agents: b.use_free_agents !== undefined ? !!b.use_free_agents : undefined,
+                        })
+                        : cur;
+                    const shouldAssign = b.assign !== undefined ? !!b.assign : !!(b.only_free || b.reassign);
+                    const allocation = shouldAssign
+                        ? K.allocateModelsForBoard(nextBoard.id, { reassign: !!b.reassign, onlyFree: !!b.only_free })
+                        : null;
+                    let dispatched = 0;
+                    if (b.dispatch) {
+                        K.boards.use(nextBoard.id);
+                        K.setPaused(false);
+                        dispatched = await K.tick();
+                    }
+                    return json(res, 200, { ok: true, board: nextBoard, allocation, dispatched, summary: boardSummary(rt, nextBoard.id) });
                 }
                 catch (e) {
                     return json(res, 400, { error: errMsg(e) });
@@ -1099,6 +1368,10 @@ export async function startServer(rt, opts = {}) {
                         patch.depends_on = list(b.depends_on).map((k) => { const d = K.get(k); if (!d)
                             throw new Error(`no ticket ${k}`); if (d.id === c.id)
                             throw new Error("a ticket cannot depend on itself"); return d.id; });
+                    if (b.assignee !== undefined) {
+                        const aName = String(b.assignee ?? "").trim();
+                        patch.assignee = !aName || aName === "local" || aName === "default" ? undefined : aName;
+                    }
                     if (b.status === "backlog" || b.status === "ready") {
                         if (c.type === "epic")
                             return json(res, 400, { error: "an epic's status follows its tickets" });
@@ -1226,6 +1499,7 @@ export async function startServer(rt, opts = {}) {
     log.info(`server listening on ${url}`);
     return {
         url, token, webhooks,
-        close: () => new Promise((r) => { server.closeAllConnections?.(); server.close(() => r()); }),
+        close: () => { if (swarmJob.abort)
+            swarmJob.abort.abort(); localLlm.kill(); rt.telemetry.flush(); return new Promise((r) => { server.closeAllConnections?.(); server.close(() => r()); }); },
     };
 }

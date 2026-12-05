@@ -152,6 +152,7 @@ export declare const DEFAULT_CONFIG: {
         port: number;
         cors_origins: string[];
         api_key: string;
+        allowed_hosts: string[];
     };
     gateway: {
         telegram: {

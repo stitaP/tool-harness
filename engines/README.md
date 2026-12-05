@@ -1,5 +1,10 @@
 # Vectra engines — the from-scratch capture pipeline
 
+> **Source not in this repository.** This folder holds only the design notes for this part of the Vectra capture
+> products; its source code is kept elsewhere, so the build steps below cannot be run from this checkout. The capture
+> TypeScript code that is here lives in `src/lib/capture/`. What is ready to use: see the
+> [README's status table](../README.md#status-of-each-part).
+
 Everything the capture product does that used to be a third-party library or a
 paid API now lives here, written against the **Rust standard library only** —
 zero external crates, zero npm packages, no Playwright, no Hono, no sharp.

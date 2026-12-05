@@ -813,3 +813,50 @@ test("runTests: a check whose test folder is missing says where to write the tes
     assert.match(r.output, /MISSING TEST FILES: `pytest fleet\/geofences -q` runs `fleet\/geofences`, which does not exist\. Write the card's tests there now with write_file \(for example fleet\/geofences\/test_card\.py\)/);
   } finally { await t.close(); }
 });
+
+test("hollowCheck: a test that writes the crate it tests, and assert!(true)-only cargo tests, are hollow", async () => {
+  const { hollowCheck } = await import(dist("kanban/hollow.js"));
+  const d = mkdtempSync(join(tmpdir(), "hollow-gen-"));
+  mkdirSync(join(d, "tests")); mkdirSync(join(d, "k", "src"), { recursive: true }); mkdirSync(join(d, "k", "tests"));
+  writeFileSync(join(d, "tests", "c2.test.mjs"), `import { writeFileSync, readFileSync, existsSync } from "fs";\nif (!existsSync("k/Cargo.toml")) writeFileSync("k/Cargo.toml", "[package]");\nwriteFileSync("k/src/lib.rs", "// x");\nconsole.log(readFileSync("k/Cargo.toml","utf8"));\n`);
+  writeFileSync(join(d, "k", "Cargo.toml"), "[package]\nname=\"k\"\n");
+  writeFileSync(join(d, "k", "src", "lib.rs"), "// x\n");
+  writeFileSync(join(d, "k", "tests", "t.rs"), "#[test]\nfn t() {\n    assert!(true);\n}\n");
+  const r = hollowCheck(d, "cargo test --manifest-path k/Cargo.toml && node --test tests/c2.test.mjs");
+  assert.ok(r.some((x) => /writes project files itself/.test(x)), r.join("\n"));
+  assert.ok(r.some((x) => /assert!\(true\)/.test(x)), r.join("\n"));
+  // a real crate test and a test writing only a report in a temp dir are fine
+  writeFileSync(join(d, "k", "tests", "t.rs"), "#[test]\nfn t() {\n    assert_eq!(k::add(1, 2), 3);\n}\n");
+  writeFileSync(join(d, "tests", "c2.test.mjs"), `import { mkdtempSync, writeFileSync } from "fs";\nimport { tmpdir } from "os";\nconst t = mkdtempSync(tmpdir() + "/x");\nwriteFileSync(t + "/r.json", "{}");\n`);
+  assert.deepEqual(hollowCheck(d, "cargo test --manifest-path k/Cargo.toml && node --test tests/c2.test.mjs"), []);
+});
+
+test("hollowCheck: a JS test whose only assertion checks that a value exists is a placeholder; a real one is not", async () => {
+  const { placeholderTestsJs, hollowCheck } = await import(dist("kanban/hollow.js"));
+  const fake = `import { test } from 'node:test';\nimport assert from 'node:assert/strict';\n` +
+    `test('journey', { timeout: 5000 }, async () => {\n  // TODO_OWNER: drive the journey; placeholder until the API is confirmed.\n  const srv = await start();\n  assert.ok(srv, 'server started');\n});\n`;
+  const real = `import { test } from 'node:test';\nimport assert from 'node:assert/strict';\n` +
+    `test('bill', async () => {\n  const gstin = 'TODO_OWNER';   // config placeholder, not a fake test\n  assert.equal(total(2, 100), 236);\n  assert.ok(gstin);\n});\n`;
+  assert.equal(placeholderTestsJs(fake).length, 1);
+  assert.match(placeholderTestsJs(fake)[0], /checks a result/);
+  assert.deepEqual(placeholderTestsJs(real), []);
+  const d = mkdtempSync(join(tmpdir(), "hollow-js-"));
+  mkdirSync(join(d, "tests"));
+  writeFileSync(join(d, "tests", "a.test.mjs"), fake);
+  assert.ok(hollowCheck(d, "node --test tests/a.test.mjs").some((r) => /a\.test\.mjs/.test(r)), "the done check refuses the placeholder");
+  writeFileSync(join(d, "tests", "a.test.mjs"), real);
+  assert.deepEqual(hollowCheck(d, "node --test tests/a.test.mjs"), []);
+});
+
+test("stubRoutes: fixed-answer routes are found; routes that read the request or call a module are not", async () => {
+  const { stubRoutes } = await import(dist("kanban/hollow.js"));
+  const src = [
+    "add('GET', '/api/me', () => ({ ok: true, role: 'cashier' }));",
+    "add('POST', '/api/stock/wastage', () => ({ ok: true }));",
+    "add('GET', '/api/kitchen/stations', () => ({ ok: true, stations: [] }));",
+    "add('GET', '/api/stock', 'stock.read', async (_req, res) => { json(res, 200, { stock: loadStock() }); });",
+    "add('GET', '/api/menu', () => ({ items: loadMenu() }));",
+    "app.get('/health', () => ({ ok: true, uptime }));",
+  ].join("\n");
+  assert.deepEqual(stubRoutes(src), ["GET /api/me", "POST /api/stock/wastage", "GET /api/kitchen/stations"]);
+});

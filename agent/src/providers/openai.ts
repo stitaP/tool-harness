@@ -156,6 +156,7 @@ export class OpenAIProvider implements Provider {
     if (stream && !this.noStreamOptions) body.stream_options = { include_usage: true };
 
     const idle: { arm?: (ms: number) => void; clear?: () => void; timedOut?: () => boolean } = {};
+    const reqStartAt = Date.now();
     // local TokenWing/llama-server: name the chat so --cache-disk restores its saved prompt state (never sent to remote APIs)
     const res = await this.post(body, req.signal, idle, req.conversation && isLocalHttp(this.o.baseUrl) ? { "X-Conversation-Id": req.conversation } : undefined);
     // a remote server streams steadily once it starts; a local CPU server may pause for a long prefill
@@ -173,7 +174,7 @@ export class OpenAIProvider implements Provider {
       throw classifyHttpError(res.status, text, res.headers.get("retry-after"));
     }
     let out;
-    try { out = stream ? await this.readStream(res, req, () => idle.arm?.(idleMs)) : await this.readJson(res); }
+    try { out = stream ? await this.readStream(res, req, () => idle.arm?.(idleMs), reqStartAt) : await this.readJson(res, reqStartAt); }
     catch (e) {
       if (idle.timedOut?.()) throw new ProviderError(`model server stopped sending for ${Math.round(idleMs / 1000)} s in the middle of an answer`, "server");
       throw e;
@@ -213,24 +214,38 @@ export class OpenAIProvider implements Provider {
     }
   }
 
-  private async readJson(res: Response) {
+  private async readJson(res: Response, reqStartAt = Date.now()) {
     const j: any = await res.json();
     const choice = j.choices?.[0] ?? {};
     const msg = choice.message ?? {};
+    const usage = { input: j.usage?.prompt_tokens ?? 0, output: j.usage?.completion_tokens ?? 0 };
+    const cached = j.usage?.prompt_tokens_details?.cached_tokens;
+    let timings = serverTimings(j.timings);
+    const elapsed = Math.max(1, Date.now() - reqStartAt);
+    if (!timings && (usage.output > 0 || usage.input > 0)) {
+      timings = {
+        genTps: usage.output > 0 ? usage.output / (elapsed / 1000) : 0,
+        genTokens: usage.output,
+        genMs: elapsed,
+        ...(usage.input > 0 ? { promptTps: usage.input / (elapsed / 1000), promptTokens: usage.input } : {}),
+        ...(typeof cached === "number" ? { cacheTokens: cached } : {}),
+      };
+    }
     return {
       content: msg.content ?? "",
       reasoning: msg.reasoning_content ?? msg.reasoning ?? "",
       toolCalls: (msg.tool_calls ?? []).map((c: any) => ({ id: c.id || newId("call_"), name: c.function?.name ?? "", arguments: typeof c.function?.arguments === "string" ? c.function.arguments : JSON.stringify(c.function?.arguments ?? {}) })),
-      usage: { input: j.usage?.prompt_tokens ?? 0, output: j.usage?.completion_tokens ?? 0 },
+      usage,
       finishReason: choice.finish_reason ?? "stop",
       model: j.model ?? this.model,
-      timings: serverTimings(j.timings),
+      timings,
     };
   }
 
-  private async readStream(res: Response, req: ChatRequest, onPiece?: () => void) {
+  private async readStream(res: Response, req: ChatRequest, onPiece?: () => void, reqStartAt = Date.now()) {
     let content = "", reasoning = "", finishReason = "stop", model = this.model;
     const usage = { input: 0, output: 0 };
+    let cachedTokens: number | undefined;
     const calls: { id: string; name: string; arguments: string }[] = [];
     let inThink = false;
     let timings: ChatResponse["timings"], firstAt = 0, lastAt = 0;
@@ -241,7 +256,11 @@ export class OpenAIProvider implements Provider {
       try { j = JSON.parse(ev.data); } catch { continue; }
       if (j.error) throw new ProviderError(`model error: ${JSON.stringify(j.error).slice(0, 400)}`, "server");
       if (j.model) model = j.model;
-      if (j.usage) { usage.input = j.usage.prompt_tokens ?? usage.input; usage.output = j.usage.completion_tokens ?? usage.output; }
+      if (j.usage) {
+        usage.input = j.usage.prompt_tokens ?? usage.input;
+        usage.output = j.usage.completion_tokens ?? usage.output;
+        if (typeof j.usage.prompt_tokens_details?.cached_tokens === "number") cachedTokens = j.usage.prompt_tokens_details.cached_tokens;
+      }
       if (j.timings) timings = serverTimings(j.timings) ?? timings;
       const ch = j.choices?.[0];
       if (!ch) continue;
@@ -266,8 +285,18 @@ export class OpenAIProvider implements Provider {
       }
       if (ch.finish_reason) finishReason = ch.finish_reason;
     }
-    // servers without llama.cpp timings: tokens over the time between the first and last streamed delta
-    if (!timings && usage.output > 1 && lastAt > firstAt) timings = { genTps: (usage.output - 1) / ((lastAt - firstAt) / 1000), genTokens: usage.output, genMs: lastAt - firstAt };
+    // servers without llama.cpp timings: tokens over stream duration + prefill throughput estimate
+    if (!timings && (usage.output > 1 || usage.input > 0)) {
+      const genMs = lastAt > firstAt ? lastAt - firstAt : Math.max(1, Date.now() - reqStartAt);
+      const prefillMs = firstAt > reqStartAt ? firstAt - reqStartAt : genMs;
+      timings = {
+        genTps: usage.output > 1 && lastAt > firstAt ? (usage.output - 1) / (genMs / 1000) : (usage.output > 0 ? usage.output / (genMs / 1000) : 0),
+        genTokens: usage.output,
+        genMs,
+        ...(usage.input > 0 ? { promptTps: usage.input / (Math.max(1, prefillMs) / 1000), promptTokens: usage.input } : {}),
+        ...(typeof cachedTokens === "number" ? { cacheTokens: cachedTokens } : {}),
+      };
+    }
     return { content, reasoning, toolCalls: calls.filter(Boolean).map((c) => ({ ...c, id: c.id || newId("call_") })), usage, finishReason, model, timings };
   }
 

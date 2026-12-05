@@ -244,3 +244,164 @@ test("swarm: stray work in the checkout is stashed at start, and untracked files
   assert.equal(readFileSync(join(d, "b.js"), "utf8"), "branch");
   assert.ok(existsSync(join(d, ".stitap", "merge-backup")));
 });
+
+test("swarm: an agent that finishes nothing is benched, and a blocked card gets one second chance with the best finisher", async () => {
+  const t = await setup(cfg);
+  try {
+    const { mkdirSync, writeFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const S = await import(dist("kanban/swarm.js"));
+    const K = t.rt.kanban;
+    mkdirSync(join(t.work, ".stitap"), { recursive: true });
+    const ev = (o) => JSON.stringify({ at: new Date().toISOString(), ...o });
+    // earlier on this project: ui1 failed twice and finished nothing; be1 finished one
+    writeFileSync(join(t.work, ".stitap", "swarm.jsonl"), [ev({ type: "failed", agent: "ui1", card: "X1", cause: "agent" }), ev({ type: "failed", agent: "ui1", card: "X2", cause: "agent" }), ev({ type: "done", agent: "be1", card: "X3" })].join("\n") + "\n");
+    const mgr = new S.SwarmManager(t.rt, S.swarmAgents(t.rt), t.work);
+    assert.deepEqual(mgr.benchNonFinishers(), ["ui1"]);
+    assert.deepEqual(mgr.benchNonFinishers(), []);                     // never the last healthy agent, never twice
+    const c = story(K, { title: "Chart screen", cwd: t.work });
+    K.update(c.id, { status: "blocked", assignee: "ui1", attempts: 5 });
+    assert.deepEqual(mgr.rescueBlocked(), [`${c.key} → be1`]);
+    const r = K.get(c.key);
+    assert.equal(r.status, "ready"); assert.equal(r.assignee, "be1"); assert.equal(r.attempts, 0);
+    K.update(c.id, { status: "blocked" });
+    assert.deepEqual(mgr.rescueBlocked(), []);                          // once per card
+  } finally { await t.close(); }
+});
+
+test("the swarm prepares the board's project, not the folder it was started from", async () => {
+  const S = await import(dist("kanban/swarm.js"));
+  const K = (project, cards = []) => ({ boards: { activeId: () => "b1", projectOf: (id) => (id === "b1" ? project : undefined) }, list: () => cards });
+  assert.equal(S.swarmProjectDir(K("/work/lab")), "/work/lab");                       // a nested repo's board
+  assert.equal(S.swarmProjectDir(K("/work/lab"), "/explicit"), "/explicit");          // an explicit folder wins
+  assert.equal(S.swarmProjectDir(K(undefined, [{}, { cwd: "/card" }])), "/card");     // no board project: a card's folder
+  assert.equal(S.swarmProjectDir(K(undefined, [])), process.cwd());                  // last resort
+});
+
+test("a rate-limited card is the provider's fault, not the agent's", async () => {
+  const S = await import(dist("kanban/swarm.js"));
+  assert.equal(S.isModelError('Error: rate limited: {"status":429,"title":"Too Many Requests"}'), true);
+  assert.equal(S.isModelError("model server did not answer"), true);
+  assert.equal(S.isModelError("the definition of done exits 1: 3 tests failed"), false);
+  assert.equal(S.isModelError(undefined), false);
+});
+
+test("rate limits never bench an agent; outages still do", async () => {
+  const S = await import(dist("kanban/swarm.js"));
+  assert.equal(S.isRateLimit('Error: rate limited: {"status":429}'), true);
+  assert.equal(S.isRateLimit("model server did not answer"), false);
+});
+
+test("swarm: a rate-limited agent cools down and its waiting cards go to an agent that answers; old throttling history benches nobody", async () => {
+  const { writeFileSync, mkdirSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const t = await setup(cfg.replace("swarm: { strengths: [ui, general], max_parallel: 2 }", "swarm: { strengths: [general], max_parallel: 3 }").replace("swarm: { strengths: [backend, ml], max_parallel: 1 }", "swarm: { strengths: [backend], max_parallel: 3 }"));
+  try {
+    const S = await import(dist("kanban/swarm.js"));
+    const K = t.rt.kanban;
+    // a timeline from before the fix: be1's failures were rate limits logged as modelError false (no cause)
+    mkdirSync(join(t.work, ".stitap"), { recursive: true });
+    writeFileSync(join(t.work, ".stitap", "swarm.jsonl"), [1, 2, 3].map((i) => JSON.stringify({ at: new Date().toISOString(), type: "failed", card: `US${i}`, agent: "be1", modelError: false })).join("\n") + "\n");
+    const mgr = new S.SwarmManager(t.rt, S.swarmAgents(t.rt), t.work);
+    assert.deepEqual(mgr.benchNonFinishers(), [], "old unlabelled failures do not bench");
+    const cs = []; for (let i = 0; i < 3; i++) cs.push(story(K, { title: `Build API part ${i}`, cwd: t.work }));
+    for (const c of cs) K.update(c.id, { assignee: "be1" });
+    // be1 is throttled: its card comes back rate limited
+    const hit = K.update(cs[0].id, { status: "ready", result: 'Error: rate limited: {"status":429}' });
+    mgr.noteResult(hit, false, true);
+    const be1 = mgr.agents.find((a) => a.name === "be1");
+    assert.ok(be1.healthy, "a rate limit never benches");
+    mgr.assign();
+    assert.equal(K.list("ready").filter((c) => c.assignee === "be1").length, 0, "nothing waits on the cooling agent while ui1 answers");
+  } finally { await t.close(); }
+});
+
+test("a card sent back for a merge conflict is not done until its branch holds main; the conflict is left for the agent", async () => {
+  const { writeFileSync, readFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { execFileSync } = await import("node:child_process");
+  const t = await setup(cfg);
+  try {
+    const K = t.rt.kanban;
+    const W = await import(dist("runtime/worktree.js"));
+    const git = (cwd, ...a) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", ...a], { cwd, encoding: "utf8" });
+    git(t.work, "init", "-q", "-b", "main"); writeFileSync(join(t.work, "page.html"), "<h1>start</h1>\n"); git(t.work, "add", "-A"); git(t.work, "commit", "-qm", "start");
+    const c = story(K, { title: "Service worker", cwd: t.work });
+    const w = await W.createWorktree(t.work, c.key, "kanban/");
+    writeFileSync(join(w.path, "page.html"), "<h1>card</h1>\n"); git(w.path, "commit", "-qam", `${c.key}: card`);
+    writeFileSync(join(t.work, "page.html"), "<h1>main</h1>\n"); git(t.work, "commit", "-qam", "main moved on");
+    K.update(c.id, { worktree: { path: w.path, branch: w.branch, base: "main", root: w.root, name: w.name } });
+    K.comment(c.id, "Merge conflict with main in page.html: another card changed the same code.", "system");
+    const q = await K.quickCheck(c.id);
+    assert.equal(q.done, false);
+    assert.match(q.reason, /merge conflict with main.*page\.html/);
+    assert.match(readFileSync(join(w.path, "page.html"), "utf8"), /<<<<<<<[\s\S]*=======[\s\S]*>>>>>>>/, "markers left for the agent");
+  } finally { await t.close(); }
+});
+
+test("swarm API: status, probe (including disabled agents), toggle, preserve swarm config on /api/agents, and switch single/swarm mode", async () => {
+  const { createServer } = await import("node:http");
+  const mockSrv = createServer((req, res) => {
+    let body = "";
+    req.on("data", (d) => (body += d));
+    req.on("end", () => {
+      const parsed = JSON.parse(body || "{}");
+      if (parsed.model === "bad-model") {
+        res.writeHead(429, { "content-type": "application/json" }).end(JSON.stringify({ error: "rate limited" }));
+        return;
+      }
+      res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ choices: [{ message: { content: "PONG" } }] }));
+    });
+  });
+  await new Promise((r) => mockSrv.listen(0, "127.0.0.1", r));
+  const mPort = mockSrv.address().port;
+  const scfg = `kanban:
+  enforce_commit_keys: false
+  workers: 1
+agents:
+  alpha:
+    model: { provider: openai, base_url: "http://127.0.0.1:${mPort}/v1", name: good-model }
+    swarm: { strengths: [ui], max_parallel: 2, enabled: true }
+  beta:
+    model: { provider: openai, base_url: "http://127.0.0.1:${mPort}/v1", name: bad-model }
+    swarm: { strengths: [backend], max_parallel: 1, enabled: false }
+`;
+  const t = await setup(scfg);
+  const { startServer } = await import(dist("server/http.js"));
+  const srv = await startServer(t.rt, { port: 0, host: "127.0.0.1" });
+  try {
+    const base = srv.url.replace(/\/$/, "");
+    const h = { "content-type": "application/json", "x-stitap-token": srv.token };
+    const st0 = await (await fetch(`${base}/api/swarm/status`, { headers: h })).json();
+    assert.equal(st0.mode, "single");
+    assert.equal(st0.agents.length, 2);
+
+    const pr = await (await fetch(`${base}/api/swarm/probe`, { method: "POST", headers: h, body: JSON.stringify({ prompt: "Reply PONG" }) })).json();
+    assert.equal(pr.results.length, 2);
+    const aRes = pr.results.find((r) => r.name === "alpha");
+    const bRes = pr.results.find((r) => r.name === "beta");
+    assert.equal(aRes.healthy, true);
+    assert.equal(aRes.status, 200);
+    assert.equal(aRes.reply, "PONG");
+    assert.equal(bRes.healthy, false);
+    assert.equal(bRes.status, 429);
+
+    // toggle beta on and verify /api/agents preserves swarm config on update
+    const tg = await (await fetch(`${base}/api/swarm/agent`, { method: "POST", headers: h, body: JSON.stringify({ name: "beta", enabled: true, max_parallel: 3 }) })).json();
+    assert.equal(tg.agent.swarm.enabled, true);
+    assert.equal(tg.agent.swarm.max_parallel, 3);
+    const up = await (await fetch(`${base}/api/agents`, { method: "POST", headers: h, body: JSON.stringify({ name: "alpha", description: "UI builder", model: { name: "good-model", base_url: `http://127.0.0.1:${mPort}/v1` } }) })).json();
+    assert.equal(up.swarm.enabled, true);
+    assert.deepEqual(up.swarm.strengths, ["ui"]);
+
+    // switch to single mode explicitly
+    const sm = await (await fetch(`${base}/api/swarm/mode`, { method: "POST", headers: h, body: JSON.stringify({ mode: "single", dispatch: false }) })).json();
+    assert.equal(sm.mode, "single");
+    assert.equal(sm.workers, 1);
+    assert.equal(sm.worktrees, false);
+  } finally {
+    await srv.close();
+    await new Promise((r) => mockSrv.close(r));
+    await t.close();
+  }
+});

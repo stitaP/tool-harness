@@ -5,6 +5,7 @@
  */
 import { gitTool, githubTool } from "../tools/git.js";
 import { BenchRecorder } from "./bench.js";
+import { ApiTelemetry } from "./api-telemetry.js";
 import { codeSearchTool } from "../tools/codeindex.js";
 import { lspTool, stopAllLsp } from "../tools/lsp.js";
 import { EventEmitter } from "node:events";
@@ -192,6 +193,7 @@ export class Runtime extends EventEmitter {
     rag;
     storeBridge;
     bench;
+    telemetry;
     terminal;
     gateway = null;
     startCwd;
@@ -236,6 +238,7 @@ export class Runtime extends EventEmitter {
         this.rag = new RagStore(this.home);
         this.storeBridge = new StoreBridge(() => this.cfg.data.store_bridge.enabled, () => this.cfg.data.store_bridge.path, this);
         this.bench = new BenchRecorder(this);
+        this.telemetry = new ApiTelemetry(this);
         this.registerBuiltinTools();
         this.processes.on("exit", (p) => this.onProcessExit(p));
     }
@@ -456,7 +459,7 @@ export class Runtime extends EventEmitter {
         const key = override ? JSON.stringify(override) : "main";
         let p = this.providerCache.get(key);
         if (!p) {
-            p = buildMainProvider(this.cfg, (m) => this.emitEvent(sid, { type: "status", text: m }), override);
+            p = buildMainProvider(this.cfg, (m) => this.emitEvent(sid, { type: "status", text: m }), override, this.telemetry);
             this.providerCache.set(key, p);
         }
         return p;
@@ -466,7 +469,7 @@ export class Runtime extends EventEmitter {
             return this.opts.auxProvider;
         if (this.opts.provider && !Object.keys(this.cfg.data.aux ?? {}).length)
             return this.opts.provider;
-        return (this.auxProv ??= buildAuxProvider(this.cfg));
+        return (this.auxProv ??= buildAuxProvider(this.cfg, this.telemetry));
     }
     resetProviders() { this.providerCache.clear(); this.auxProv = null; }
     runner(sid) {
@@ -726,6 +729,10 @@ export class Runtime extends EventEmitter {
         for (const r of this.runners.values())
             r.interrupt(true);
         this.processes.killAll();
+        try {
+            (await import("../tools/backends.js")).killRunningCommands();
+        }
+        catch { /* none */ }
         // an interrupted card session still records its result: let it finish before the database closes
         try {
             await this.kanban?.settleWork?.();
@@ -738,6 +745,7 @@ export class Runtime extends EventEmitter {
         await this.storeBridge.close();
         for (const s of this.runners.keys())
             await this.hooks.emit("on_session_end", { sessionId: s });
+        this.telemetry.flush();
         this.db.close();
     }
 }

@@ -1,16 +1,19 @@
-# stitaP — Tool Harness for Autonomous Agents
+# stitaP — platform overview
 
 <p align="center">
-  <strong>367 tools · 53 domains · an autonomous agent runtime · SLM-native · Runs anywhere — laptop, old server, phone, or cloud</strong>
+  <strong>An agent runtime · a project builder · a site builder · 367 deterministic tools · tuned for small local models</strong>
 </p>
 
 <p align="center">
-  <a href="#installation">Installation</a> ·
-  <a href="#getting-started">Getting Started</a> ·
-  <a href="#tool-implementation-guide">Implement Tools</a> ·
-  <a href="#deployment">Deploy</a> ·
-  <a href="#documentation">Docs</a>
+  <a href="getting-started.md">Getting started</a> ·
+  <a href="#what-stitap-provides">What it provides</a> ·
+  <a href="#tool-implementation-guide">Implement tools</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="README.md">All docs</a>
 </p>
+
+This page explains why stitaP exists, what each part does and how the tool library is built. To install and run it,
+start with **[getting-started.md](getting-started.md)**; every guide is listed in **[docs/README.md](README.md)**.
 
 ---
 
@@ -35,23 +38,39 @@ When a user says "What's the EMI on a ₹10 lakh home loan?", the SLM doesn't ca
 
 ## What stitaP Provides
 
-### Capture & Documentation
-| Capability | Description |
-|-----------|-------------|
-| **Webpage → SVG** | Full-page browser capture, scroll stitching, frozen fixed elements. Portable, hybrid, and native-vector output modes. |
-| **Screen Recording** | Full screen, region, or window capture with system audio, mic, click highlights, webcam overlay. |
-| **Video Editor** | Multi-track timeline, transitions, color grades, stickers, text animations. Export WebM, MP4, GIF — fully offline. |
-| **Tutorial Studio** | Point at help docs → SLM plans, captures, narrates, renders a finished tutorial video on your machine. |
-| **OCR (13 Indic scripts)** | Tesseract.js + Devanagari, Bengali, Tamil, Telugu, Kannada, Malayalam, Gujarati, Odia, Punjabi, Assamese, etc. |
+### The agent runtime (`agent/`)
 
-### Agent Orchestration
 | Capability | Description |
-|-----------|-------------|
-| **Multi-Agent Swarms** | Hierarchical, mesh, ring, or pipeline topologies sized to your hardware. Workers share a blackboard with checkpointing. |
-| **Chain Engine** | Sequential and parallel tool chains with retry, fallback, and conditional routing. |
-| **Teamwork Engine** | Google DeepMind-inspired multi-agent framework for long-horizon research, planning, and execution. |
-| **Auto-Dispatch** | SLM picks the right tool from the registry. No manual routing needed. |
-| **Kanban** | Agent task boards with status tracking, assignment, and deadline management. |
+|---|---|
+| **Agent that does the work** | Web chat, terminal chat and one-shot tasks. Runs commands, reads and edits files, searches the web, drives a browser, reads documents. `/goal` keeps it working until the result is verified. Guide: [agent-runtime.md](agent-runtime.md) |
+| **Project builder** | `kanban design` turns a design document into a researched draft board; workers build each card, and the harness checks every card (own test, committed work, earlier cards still passing, no hollow checks). Guide: [project-builder.md](project-builder.md) |
+| **Pipelines** | `/pipeline` builds many spec documents unattended, with regression and visual gates |
+| **Site builder** | Websites, stores, CMS and lending portals from maintained MIT/Apache templates; content sites written page by page by a local model with checked facts. Guide: [site-templates.md](site-templates.md) |
+| **Automation and integrations** | Schedules, a Telegram/Discord/Slack/webhook gateway, MCP server and clients, an OpenAI-compatible API |
+| **Safety** | Approvals for dangerous commands, automatic checkpoints and `/rollback`, protected files, a Docker sandbox for unattended work |
+| **Install anywhere** | Node.js from this repository, `pip install stitap-harness`, or a single executable with Node built in. Guide: [install-local.md](install-local.md) |
+
+### The tool library (`src/lib/`)
+
+| Capability | Description |
+|---|---|
+| **367 deterministic tools** | Finance, analytics, browser automation, documents and OCR, CFD, code generation and more (list below) |
+| **Chain engine** | Sequential and parallel tool chains with retry, fallback and conditional routing, with or without a model |
+| **Auto-dispatch** | A small model picks the right tool from the registry; two-stage routing widens coverage |
+| **Guardrails (CAR framework)** | Control (permissions), agency (autonomy) and runtime (budgets) layers |
+| **On-device NLP and OCR** | GGUF models in the browser (wllama), Transformers.js, Tesseract OCR for 13 Indic scripts |
+
+How to use the library from your own code: [tool-library.md](tool-library.md). How the agent reaches the same tools:
+[tool-store.md](tool-store.md).
+
+### Capture and video (partly in this repository)
+
+The **Vectra capture** products are webpage → SVG capture, screen recording, a video editor and a tutorial studio.
+Their TypeScript code is here (`src/lib/capture/`, `src/lib/video/`, `src/lib/slm/`) and their screens are part of the
+web app, which does not build from this repository yet (see the [README](../README.md#status-of-each-part)). The
+**desktop app, the browser extension and the Rust capture engine** are described in
+[native-apps.md](native-apps.md), [current-tab-extension.md](current-tab-extension.md) and
+[self-hosted-capture-service.md](self-hosted-capture-service.md), but their source code is not included here.
 
 ### 367 Tools Across 53 Domains
 
@@ -116,14 +135,6 @@ When a user says "What's the EMI on a ₹10 lakh home loan?", the SLM doesn't ca
 
 </details>
 
-### The agent runtime
-
-The tools are also driven by a long-lived **agent** (`agent/`): it chats with you, runs real commands, edits files and
-keeps working until the task is done — `/goal`, unattended `/pipeline` builds with regression and visual gates,
-ready-made sites from open-source templates (e-commerce, Strapi CMS, a Fineract lending portal with WhatsApp updates),
-schedules, memory, skills, MCP and a web chat. Guides: [agent-runtime.md](agent-runtime.md) ·
-[install-local.md](install-local.md) · [site-templates.md](site-templates.md).
-
 ### SLM-First Architecture
 
 stitap works with any language model — but it's specifically designed for **Small Language Models** (3–8B parameters) that run locally:
@@ -139,157 +150,15 @@ The SLM's only job: **pick the right tool from the registry.** The tools do all 
 
 ---
 
-## Installation
-
-### Prerequisites
-
-- **Bun** (package manager) — [Install Bun](https://bun.sh)
-- **Node.js** 18+ (Bun includes this)
-- **Git**
-
-### Clone & Install
+## Getting started
 
 ```bash
-# Clone the repository
-git clone https://github.com/stitap/stitap.git
-cd stitap
-
-# Install dependencies
-bun install
-
-# Start development server (Vite + Convex)
-bun dev
+git clone https://github.com/stitaP/tool-harness.git && cd tool-harness
+./start.sh check      # check this machine
+./start.sh            # start the agent and its web chat at http://127.0.0.1:7420
 ```
 
-The app will be available at `http://localhost:5173`.
-
-### Environment Variables
-
-The project uses Convex for backend/database. Configure these in the **Keys/API keys** UI (not `.env` files):
-
-| Variable | Purpose | Required |
-|----------|---------|----------|
-| `CONVEX_DEPLOYMENT` | Convex deployment URL | Yes (auto-configured) |
-| `VITE_CONVEX_URL` | Convex client URL | Yes (auto-configured) |
-| `CAPTURE_SERVICE_URL` | Self-hosted screenshot API endpoint | For URL capture feature |
-| `CAPTURE_SERVICE_API_KEY` | API key for capture service | For URL capture feature |
-
-### Deploy as Website (Vercel/Netlify/Cloudflare)
-
-```bash
-# Build for production
-bun run build
-
-# Output is in dist/ — deploy to any static host
-```
-
-For **Vercel** (recommended):
-1. Connect your GitHub repo to Vercel
-2. Set build command: `bun run build`
-3. Set output directory: `dist`
-4. Deploy — it auto-detects Vite
-
-For **self-hosted**:
-```bash
-# Build and serve with any static file server
-bun run build
-npx serve dist -l 3000
-```
-
-### Deploy the Capture Service (Optional)
-
-The capture service renders webpages in a real browser. It's a separate Docker service:
-
-```bash
-# Start the capture service
-docker compose up --build capture-service
-
-# The service runs on http://localhost:8080
-```
-
-See `docs/self-hosted-capture-service.md` for full configuration.
-
----
-
-## Getting Started
-
-### 1. Explore the Tool Store
-
-Navigate to `/store` in the app to browse all 367 tools. Each tool has:
-- **Description** — what it does
-- **Parameters** — input schema
-- **Tags** — category and capability labels
-- **SLM Friendliness** — whether the tool works well with small models
-
-### 2. Use the Agent Platform
-
-Navigate to `/agent` to interact with the multi-agent system:
-
-```bash
-# The agent auto-discovers tools from the registry
-# Just ask a question and the SLM picks the right tool
-
-# Example: "Calculate EMI on a ₹10 lakh home loan for 20 years"
-# → SLM calls fin.calc.loan → returns EMI, amortization, total interest
-
-# Example: "Who in pincode 500001 hasn't paid their installment?"
-# → SLM calls fin.risk.detect_defaulters → returns risk-scored list
-```
-
-### 3. Run a Specific Tool
-
-```typescript
-import { ALL_TOOLS } from "@/lib/store/registry";
-
-// Find a tool by ID
-const loanCalc = ALL_TOOLS.find(t => t.id === "fin.calc.loan");
-
-// The tool manifest tells you:
-console.log(loanCalc?.parameters);  // Input schema
-console.log(loanCalc?.capabilities); // What it can do
-console.log(loanCalc?.tags);         // Categories
-```
-
-### 4. Execute Code in Sandbox
-
-```typescript
-import { executeInSandbox } from "@/lib/sandbox";
-
-// Run Python, JavaScript, or any supported language in isolation
-const result = await executeInSandbox({
-  language: "python",
-  code: `
-import numpy as np
-rates = np.array([0.08, 0.085, 0.075, 0.09])
-print(f"Average rate: {rates.mean()*100:.2f}%")
-`,
-});
-// → "Average rate: 8.25%"
-```
-
-### 5. Use the Design Engine
-
-Navigate to `/studio` to use the Figma-style design canvas:
-- Drag-and-drop components
-- Design tokens (colors, typography, spacing)
-- Export to React + Tailwind or pure HTML/CSS
-
-### 6. Run Engineering Simulations
-
-```typescript
-// Navier-Stokes CFD simulation
-import { solveNavierStokes } from "@/lib/cfd/solver";
-
-const result = await solveNavierStokes({
-  geometry: "pipe",
-  diameter: 0.61,      // meters (2 ft)
-  flowRate: 0.001,     // m³/s (60 LPM)
-  fluidTemperature: 60, // °C inlet
-  ambientTemperature: 58, // °C sun exposure
-  length: 10,
-});
-// → velocity field, temperature distribution, pressure drop
-```
+Choosing a model, first tasks and troubleshooting: [getting-started.md](getting-started.md).
 
 ---
 
@@ -498,148 +367,68 @@ User: "What's the best loan prepayment strategy?"
 ## Architecture
 
 ```
-stitap/
+tool-harness/
+├── start.sh, start.ps1          one-command start (logic in agent/scripts/start.mjs)
+├── agent/                       the agent runtime (Node.js 20.3+, zero runtime dependencies)
+│   ├── src/                     TypeScript: cli, loop, tools, kanban, site, server, gateway, mcp, cron, memory, safety
+│   ├── dist/                    compiled JavaScript (committed, runs without a build)
+│   ├── skills/ templates/ ui/   bundled skills, site template packs, web chat
+│   └── store/                   the Tool Store bundle of the 367 library tools
 ├── src/
 │   ├── lib/
-│   │   ├── store/              # Tool registry and manifests
-│   │   │   ├── registry.ts     # ALL_TOOLS, CATEGORIES
-│   │   │   ├── tool-types.ts   # ToolManifest, ToolCategory types
-│   │   │   └── tools/          # 39 tool definition files
-│   │   ├── integrations/       # Business logic engines
-│   │   │   ├── financial-scenarios.ts
-│   │   │   ├── microfinance.ts
-│   │   │   ├── chitfund.ts
-│   │   │   ├── realestate.ts
-│   │   │   ├── ecommerce.ts
-│   │   │   ├── codegen.ts
-│   │   │   ├── langref.ts
-│   │   │   └── ...
-│   │   ├── sandbox/            # Isolated execution environments
-│   │   │   ├── container-engine.ts
-│   │   │   ├── virtual-fs.ts
-│   │   │   └── network-policy.ts
-│   │   ├── agent/              # Multi-agent orchestration
-│   │   │   ├── swarm.ts
-│   │   │   ├── auto-dispatch.ts
-│   │   │   ├── memory.ts
-│   │   │   └── knowledge.ts
-│   │   ├── chains/             # Tool chain execution
-│   │   ├── cfd/                # Computational fluid dynamics
-│   │   ├── math/               # Symbolic & numerical math
-│   │   ├── ml/                 # Machine learning engines
-│   │   ├── nlp/                # Natural language processing
-│   │   ├── inference/          # LLM routing & optimization
-│   │   └── capture/            # Webpage → SVG capture engine
-│   ├── pages/                  # React pages (30+ routes)
-│   ├── components/             # UI components (shadcn/ui)
-│   └── convex/                 # Backend (Convex)
-├── engines/                    # Rust capture service (from scratch)
-├── extension/                  # Chrome MV3 extension
-└── docs/                       # Documentation & tutorials
+│   │   ├── store/               tool registry (registry.ts: ALL_TOOLS, CATEGORIES) and tools/ manifests
+│   │   ├── integrations/        business engines: finance, microfinance, chit fund, real estate, e-commerce, codegen…
+│   │   ├── chains/              chain engine and the ReAct agent executor
+│   │   ├── harness/             CAR guardrails: control, agency, runtime, spend rails, evaluation gates
+│   │   ├── inference/           device probing, backend routing, quantization choices
+│   │   ├── sandbox/ cfd/ math/ ml/ nlp/ capture/ …   other engines
+│   ├── pages/ components/       React web app (see the README for its build status)
+│   └── convex/                  Convex backend for the web app
+├── python/                      pip package: launcher, SDK, pure-Python lite engine
+├── bench/moe-stream/            experimental SSD-streamed MoE engine (Apple Silicon)
+├── examples/                    projects built end to end by the harness
+└── docs/                        guides and reference
 ```
 
 ---
 
 ## Deployment
 
-### Desktop App (Windows, macOS, Linux)
+| Where | How |
+|---|---|
+| A laptop or desktop with a local model | `./start.sh --model <file.gguf>`: [getting-started.md](getting-started.md) |
+| A Linux server, as a service | systemd unit and SSH access: [install-local.md §5](install-local.md#5-linux-server-headless) |
+| A machine with only Python | `pip install stitap-harness`: [python/README.md](../python/README.md) |
+| A machine where nothing may be installed | the single executable (`npm --prefix agent run build:sea`): [agent-runtime.md §7](agent-runtime.md#7-packaging) |
+| Old or low-power hardware | small models and the `slm` tool profile: [install-local.md §1](install-local.md#1-choose-hardware-and-model) |
 
-stitap can be built as a native desktop app using Tauri:
-
-```bash
-# Build desktop app
-cd desktop
-bun install
-cargo build --release
-
-# Output: target/release/bundle/
-# - Windows: NSIS installer (.exe)
-# - macOS: .dmg
-# - Linux: .deb, .rpm, .AppImage
-```
-
-The desktop app includes:
-- Native screen recording (system audio, webcam)
-- Hardware detection for optimal SLM sizing
-- Offline operation (no internet required)
-- Built-in llama.cpp for local model inference
-
-### Docker
-
-```bash
-# Full platform (web app + capture service)
-docker compose up --build
-
-# Capture service only
-docker compose up --build capture-service
-```
-
-### Legacy Server Deployment
-
-stitap can revive old servers (pre-2008 hardware) as AI infrastructure:
-
-```bash
-# Detect hardware
-# → stitaP probes CPU, RAM, GPU, NPU without admin rights
-
-# Optimize build for detected hardware
-# → Generates llama.cpp compile flags for exact CPU architecture
-
-# Deploy as RAG server
-# → Memory-mapped model loading, NUMA-aware pinning, musl static binary
-```
-
-See `docs/native-apps.md` for detailed deployment guides.
-
----
-
-## Documentation
-
-| Document | Description |
-|----------|-------------|
-| [Agent Runtime Guide](agent-runtime.md) | The autonomous agent: commands, tools, pipelines, safety, automation, integrations |
-| [Install Locally](install-local.md) | Run the agent with a local model on macOS, Windows, Linux desktops and servers |
-| [Site Templates](site-templates.md) | Ready-made sites (e-commerce, CMS, lending, docs…), `strapi_cms`, `finance_calc`, licensing |
-| [Tool Store](tool-store.md) | Using the 367 store tools from the agent: credentials, requirements, approvals |
-| [Tool Catalog](tool-catalog.md) | Every store tool with its parameters (generated) |
-| [Enterprise Use Cases](enterprise-use-cases.md) | Real-world use cases with tool chains |
-| [Business Verticals](business-verticals-use-cases.md) | Use cases for finance, chit fund, real estate, microfinance |
-| [Microfinance Guide](microfinance-use-case.md) | Implementation guide for credit businesses |
-| [Deployment Architecture](deployment-architecture.md) | System architecture and deployment topology |
-| [NLP Layer](nlp-layer.md) | Natural language processing pipeline |
-| [Testing Guide](testing.md) | Running the agent and web-app test suites |
-| [Roadmap](roadmap.md) | Capture product roadmap and milestones |
-| [Extension Docs](current-tab-extension.md) | Chrome extension architecture |
-| [Self-Hosted Capture](self-hosted-capture-service.md) | Self-hosting the screenshot API |
-| [Hermes Parity Plan](hermes-parity-plan.md) | Original agent-runtime plan and current implementation status |
+The design for a hosted, multi-user deployment is in [deployment-architecture.md](deployment-architecture.md).
 
 ---
 
 ## Tech Stack
 
-- **Frontend:** Vite, React 19, TypeScript, Tailwind CSS v4, shadcn/ui, Framer Motion
-- **Backend:** Convex (database, auth, real-time)
-- **Agent Framework:** Custom multi-agent orchestration with swarm, chain, and teamwork engines
-- **Agent runtime (`agent/`):** Node.js 20.3+ with zero runtime dependencies, SQLite (`node:sqlite`) state with full-text search, llama.cpp / OpenAI-compatible / Anthropic models, Playwright or Safari for browsers
-- **Inference:** llama.cpp, OpenVINO, Hugging Face Transformers, ONNX Runtime
-- **Capture Engine:** Custom Rust implementation (from scratch — no Playwright, no external crates)
-- **Sandbox:** Docker containers, chroot, WebWorker isolation
-- **Package Manager:** Bun
+- **Agent runtime:** Node.js 20.3+ with zero runtime dependencies; SQLite (`node:sqlite`) state with full-text search;
+  llama.cpp, any OpenAI-compatible server, or Anthropic models; Safari, Chrome or Playwright for browser control
+- **Tool library:** TypeScript, runs in a browser, Node.js or Bun
+- **Inference:** llama.cpp, Ollama, LM Studio, vLLM, wllama (llama.cpp in WebAssembly), Transformers.js / ONNX Runtime
+- **Web app:** Vite, React 19, Tailwind CSS v4, shadcn/ui, Convex
+- **Python package:** Python 3.8+ standard library only (lite engine)
 
 ---
 
 ## Contributing
 
-stitaP is source-available under the PolyForm Noncommercial License 1.0.0 (noncommercial use only). To add a new tool:
+stitaP is source-available under the PolyForm Noncommercial License 1.0.0 (noncommercial use only). To add a tool to the
+library:
 
-1. Write business logic in `src/lib/integrations/`
-2. Create tool manifest in `src/lib/store/tools/`
-3. Register in `src/lib/store/registry.ts`
-4. Add category type in `src/lib/store/tool-types.ts`
-5. Run `bun tsc -b --noEmit` to verify
-6. Submit a PR
+1. Write the logic in `src/lib/integrations/`
+2. Create the tool manifest in `src/lib/store/tools/`
+3. Register it in `src/lib/store/registry.ts` (and its category in `src/lib/store/tool-types.ts`)
+4. Rebuild the agent's Tool Store bundle: `npm run agent:store`, then `npm run agent:catalog` for tool-catalog.md
+5. Run `npm test` and open a pull request
 
-See [Tool Implementation Guide](#tool-implementation-guide) above for detailed examples.
+The [Tool Implementation Guide](#tool-implementation-guide) above has detailed examples.
 
 ---
 

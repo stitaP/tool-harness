@@ -23,19 +23,34 @@ install it with `node agent/node_modules/playwright-core/cli.js install chromium
 | `desktop-browser.test.mjs`, `capture.test.mjs`, `webtest.test.mjs` | browser backends (Safari/Chromium), screen/camera capture, Playwright scenarios |
 | `office*.test.mjs` | Word/Excel/PowerPoint/OpenDocument and legacy `.doc` `.xls` `.ppt` `.rtf` readers |
 
+`npm test` from the repository root runs the same agent suite.
+
 Run one file with `cd agent && node --test test/unit.test.mjs`. Tip: when running a *single test* with
 `--test-name-pattern`, add `--test-reporter=tap` to see its result immediately.
 
+## Python package (`python/`)
+
+```bash
+python3 -m pytest python/tests     # launcher, engine choice and the pure-Python lite core
+```
+
+## Start script
+
+```bash
+./start.sh check                   # the machine checks the start script runs before starting (exit 1 on a required failure)
+```
+
 ## Web app suites
 
-These scripts live in the hosted workspace's `scripts/` folder, which is not part of this repository snapshot
-(see the README's repository notes); the commands below work where that folder is present.
+These scripts live in the hosted workspace's `scripts/` folder, which is **not part of this repository** (see the
+README's [status table](../README.md#status-of-each-part)). The commands below work only where that folder is present;
+in this repository `npm test` runs the agent suite instead.
 
 ## One-liner
 
 ```bash
-bun run test        # capture + NLP + perf + convex suites (no browser)
-bun run test:e2e    # Playwright browser tests (needs Chrome; see below)
+bun run scripts/capture-smoke.ts && bun run scripts/nlp-smoke.ts && bun run scripts/perf-smoke.ts && bun run scripts/convex-smoke.ts
+bun run scripts/browser-e2e.ts      # Playwright browser tests (needs Chrome; see below)
 ```
 
 The suites are dependency-free Bun scripts with a tiny check harness — no test

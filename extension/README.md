@@ -1,5 +1,10 @@
 # Vectra Capture — browser extension (Manifest V3)
 
+> **Source not in this repository.** This folder holds only the design notes for this part of the Vectra capture
+> products; its source code is kept elsewhere, so the build steps below cannot be run from this checkout. The capture
+> TypeScript code that is here lives in `src/lib/capture/`. What is ready to use: see the
+> [README's status table](../README.md#status-of-each-part).
+
 Snagit-style capture of the page you're **already viewing** — the only path
 that can capture authenticated, VPN-gated, or local-network pages (no URL
 service can reach those). Pixels only: cookies, form values, and DOM text

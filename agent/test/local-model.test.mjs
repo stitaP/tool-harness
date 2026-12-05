@@ -44,6 +44,23 @@ test("a model that is still loading (503) is waited for, not failed", async () =
   } finally { srv.close(); }
 });
 
+test("a rate limit is waited out inside the request and pauses the endpoint for every session (NVIDIA, 2026-11-29)", async () => {
+  const { ResilientProvider, OpenAIProvider, RATE_WAITS, throttle } = await import(dist("providers/index.js"));
+  const saved = RATE_WAITS.slice(); RATE_WAITS.splice(0, RATE_WAITS.length, 30, 30, 30, 30);   // short waits for the test
+  let n = 0;
+  const { srv, url } = await serve((req, res) => {
+    if (++n <= 3) { res.writeHead(429, { "content-type": "application/json" }); return res.end('{"status":429,"title":"Too Many Requests"}'); }
+    okJson(res, "through");
+  });
+  try {
+    // retries = 0: before the fix the first 429 failed the call (and the card); now it waits and gets through
+    const p = new ResilientProvider([new OpenAIProvider({ baseUrl: url, model: "m" })], 0);
+    const r = await p.chat({ messages: [{ role: "user", content: "hi" }], stream: false });
+    assert.equal(r.content, "through"); assert.equal(n, 4);
+    assert.ok([...throttle.until.keys()].some((k) => k.includes(url)), "the endpoint was paused for everyone");
+  } finally { srv.closeAllConnections?.(); srv.close(); RATE_WAITS.splice(0, RATE_WAITS.length, ...saved); }
+});
+
 test("read_file pages within the slm output budget instead of being middle-truncated", async () => {
   const t = await setup("agent:\n  tool_profile: slm\n");
   try {

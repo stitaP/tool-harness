@@ -15,6 +15,10 @@ export interface BoardInfo {
     /** the project (projects.ts) this board belongs to; `project` above is the board's own folder */
     project_id?: string;
     archived_by_project?: boolean;
+    /** named agents selected to work on this board; empty = automatic / all swarm agents */
+    agents?: string[];
+    /** when true, tool harness also automatically assigns free unassigned agents to stories on this board */
+    use_free_agents?: boolean;
 }
 export type LinkType = "relates to" | "blocks" | "is blocked by" | "duplicates" | "clones";
 export declare const LINK_TYPES: LinkType[];
@@ -80,6 +84,11 @@ export declare class Boards {
     show(ref: string): string;
     /** Set (or with "" remove) the project folder a board's tickets are worked in. */
     setProject(ref: string, project: string): BoardInfo;
+    /** Select one or more agents for a board and toggle using free unassigned agents. */
+    setAgents(ref: string, o: {
+        agents?: string[];
+        use_free_agents?: boolean;
+    }): BoardInfo;
     /** The project folder of the board a ticket is on, if that board has one. */
     projectOf(boardId?: string): string | undefined;
     /** Mark a board as a draft made from a design (or clear the mark). */

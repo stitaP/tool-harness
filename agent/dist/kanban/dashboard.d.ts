@@ -20,7 +20,22 @@ export declare function boardSummary(rt: Runtime, boardRef?: string): {
         project: string;
         project_id: string;
         cwd: string;
+        agents: string[];
+        use_free_agents: boolean;
     };
+    available_agents: {
+        name: string;
+        model: string;
+        base_url: string;
+        strengths: string[];
+        max_parallel: number;
+        has_key: boolean;
+        enabled: boolean;
+        busy_count: number;
+        queued_count: number;
+        free: boolean;
+        selected: boolean;
+    }[];
     boards: (import("./boards.js").BoardInfo & {
         cards: number;
         done: number;
@@ -61,6 +76,8 @@ export declare function boardSummary(rt: Runtime, boardRef?: string): {
         section: string | null;
         title: string;
         status: CardStatus;
+        assignee: string;
+        assignee_model: string;
         display: string;
         waits_on: string[];
         parent: string | null;
@@ -91,6 +108,8 @@ export declare function boardSummary(rt: Runtime, boardRef?: string): {
     working: {
         key: string;
         title: string;
+        assignee: string;
+        assignee_model: string;
         active: boolean;
         attempts: number;
         session_id: string | null;
@@ -112,11 +131,27 @@ export declare function boardSummary(rt: Runtime, boardRef?: string): {
     }[];
 };
 export declare function cardDetail(rt: Runtime, ref: string): {
+    assignee_model: string;
+    available_agents: {
+        name: string;
+        model: string;
+        base_url: string;
+        strengths: string[];
+        max_parallel: number;
+        has_key: boolean;
+        enabled: boolean;
+        busy_count: number;
+        queued_count: number;
+        free: boolean;
+        selected: boolean;
+    }[];
     board_info: {
         id: string;
         name: string;
         archived: boolean;
         active: boolean;
+        agents: string[];
+        use_free_agents: boolean;
     } | null;
     links_view: import("./boards.js").LinkView[];
     depends_on_keys: string[];
@@ -176,6 +211,8 @@ export declare function cardDetail(rt: Runtime, ref: string): {
     functional?: import("../tools/webtest.js").Step[];
     last_failure?: string;
     same_failures?: number;
+    rate_limited?: number;
+    retry_after?: number;
     worktree?: {
         path: string;
         branch: string;

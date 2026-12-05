@@ -5,11 +5,11 @@
  * to worker sessions in goal mode; interrupted cards (power cut, crash) are put back on the queue by recover().
  */
 import { isLocal } from "./hybrid.js";
-import { execFile, spawn, spawnSync } from "node:child_process";
+import { execFile, execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { buildPage, wikiBlock, readPage } from "./wiki.js";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, chmodSync } from "node:fs";
-import { hollowCheck, namePattern, testFilesMatching } from "./hollow.js";
+import { hollowCheck, namePattern, stubRoutes, testFilesMatching } from "./hollow.js";
 import { missingImages } from "./images.js";
 import { toolShims } from "../tools/backends.js";
 import { cardWords, factsBlock, projectShape } from "./facts.js";
@@ -31,6 +31,7 @@ import { enrichBoard, describeEnrich } from "./enrich.js";
 import { startDesignJob, designJob, stopDesignJob, describeJob, runningDesignJob, DESIGN_WAIT } from "./design.js";
 import type { Step } from "../tools/webtest.js";
 import { createWorktree, mergeWorktree, removeWorktree, worktreeChanges } from "../runtime/worktree.js";
+import { kindOf } from "./swarm.js";
 
 export type CardStatus = "backlog" | "ready" | "running" | "review" | "blocked" | "done";
 export type CardType = "epic" | "task" | "bug";
@@ -46,6 +47,8 @@ export interface Card {
   test_cmd?: string; test_result?: TestResult; spec?: string; cwd?: string; functional?: Step[];
   /** the last failure's signature and how many attempts in a row failed the same way (same twice: retrying will not help) */
   last_failure?: string; same_failures?: number;
+  /** the model API refused for load this many times in a row; the card is not offered again before retry_after (ms) */
+  rate_limited?: number; retry_after?: number;
   /** kanban.worktrees: the git worktree this card's worker uses until the card is merged */
   worktree?: { path: string; branch: string; root: string; base: string; cwd: string };
   board?: string; refs?: CardRef[]; summary?: string; test_cases?: string[];
@@ -169,6 +172,59 @@ export function importClosure(cwd: string, files: string[]): string[] {
 }
 
 /** The folders and files a check command runs, existing or not (pytest legal → legal; python scripts/x.py → scripts/x.py). */
+/**
+ * The code a card removed from its files (deleted lines of `git diff <before its first commit>..HEAD`), for a restore card:
+ * with a small context window the model had no room to dig it out with git show before it was pushed to write
+ * (DineFlow US0456 was blocked twice asking to read). Capped; empty when there is no history.
+ */
+export function removedCode(cwd: string, key: string, files: string[], max = 7000, focus: string[] = []): string {
+  try {
+    const g = (...a: string[]) => execFileSync("git", a, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 16 << 20 }).trim();
+    const first = g("log", "--format=%H", `--grep=${key}`, "--reverse").split("\n")[0];
+    if (!first) return "";
+    const diff = g("diff", "--unified=0", `${first}^`, "HEAD", "--", ...files.filter((f) => !/(\.|-)(test|spec)\.|(^|\/)tests?\//.test(f)));
+    // hunks of removed lines, the ones naming what the broken check calls (its routes, functions) first
+    const hunks: { file: string; text: string; hits: number }[] = []; let file = "";
+    for (const l of diff.split("\n")) {
+      if (l.startsWith("+++") || l.startsWith("index ")) continue;
+      if (l.startsWith("--- ")) { file = l.slice(6); continue; }
+      if (l.startsWith("@@")) { hunks.push({ file, text: l.replace(/^@@ -(\d+)(?:,\d+)? .*/, "// (old line $1)"), hits: 0 }); continue; }
+      if (l.startsWith("-") && hunks.length) hunks[hunks.length - 1].text += `\n${l.slice(1)}`;
+    }
+    for (const h of hunks) {
+      h.hits = focus.reduce((n, f) => n + h.text.split(f).length - 1, 0);
+      // a rewritten file is one huge hunk: keep only the lines around what the check calls (40 after, 6 before each hit)
+      if (h.hits && h.text.length > max / 2) {
+        const lines = h.text.split("\n"), keepL = new Set<number>();
+        lines.forEach((l, i) => { if (focus.some((f) => l.includes(f))) for (let k = Math.max(0, i - 6); k <= Math.min(lines.length - 1, i + 40); k++) keepL.add(k); });
+        h.text = lines.map((l, i) => (keepL.has(i) ? l : keepL.has(i - 1) ? "// …" : null)).filter((l) => l !== null).join("\n");
+      }
+    }
+    const keep = hunks.filter((h) => h.text.includes("\n")).map((h, i) => ({ ...h, i })).sort((x, y) => y.hits - x.hits || x.i - y.i);
+    if (!keep.length) return "";
+    const picked: typeof keep = []; let size = 0;
+    for (const h of keep) { if (size + h.text.length > max && picked.length) continue; picked.push(h); size += h.text.length; }
+    picked.sort((x, y) => x.i - y.i);
+    const text = picked.map((h, k) => `${k === 0 || picked[k - 1].file !== h.file ? `// file: ${h.file}\n` : ""}${h.text}`).join("\n");
+    return `\nCODE ${key} REMOVED (from before its first commit; the parts the broken check uses first; bring back what it needs, adapted to the current code):\n\`\`\`\n${text.slice(0, max + 2000)}${picked.length < keep.length ? "\n…(more removed code not shown)" : ""}\n\`\`\``;
+  } catch { return ""; }
+}
+
+/** What a check calls: the URL paths (/api/orders, /events) and imported names in its test files. */
+export function focusOf(cwd: string, testCmd: string): string[] {
+  const out = new Set<string>();
+  for (const f of checkPathsOf(cwd, testCmd)) {
+    let src = ""; try { src = readFileSync(join(cwd, f), "utf8"); } catch { continue; }
+    for (const m of src.matchAll(/['"`](\/(?:api|events)[\w/:-]*)/g)) {
+      out.add(m[1].replace(/\/:?\w*\$?\{?.*$/, "").replace(/\/$/, "") || m[1]);
+      // routers that match path parts (parts[1] === 'orders') instead of whole paths
+      for (const seg of m[1].split("/").slice(2, 4)) if (/^[a-z][\w-]{2,}$/.test(seg)) { out.add(`'${seg}'`); out.add(`"${seg}"`); }
+    }
+    for (const m of src.matchAll(/import\s*\{([^}]+)\}/g)) for (const n of m[1].split(",")) { const x = n.trim().split(/\s+as\s+/)[0]; if (x.length > 3) out.add(x); }
+  }
+  return [...out].filter(Boolean).slice(0, 40);
+}
+
 export function checkPathsOf(cwd: string, testCmd: string): string[] {
   const words = testCmd.split(/[\s;&|]+/).map((w) => w.split("::")[0]).filter((w) => w && !w.startsWith("-") && !/^(npx|npm|node|python3?|pytest|jest|vitest|mocha|sh|bash|test|true|run|exec)$/.test(w));
   return [...new Set([...missingCheckPaths(cwd, testCmd), ...words.filter((w) => existsSync(join(cwd, w)))])];
@@ -626,8 +682,32 @@ export class KanbanBoard {
    * and the test command. A worker's goal loop asks this after each turn instead of a judge model; the reason carries
    * the real failure (the test output), which is what the next turn needs to fix.
    */
+  /** Merge the base branch into a worktree card that conflicted with it before; the conflict as a sentence, or "". */
+  private async catchUpWithBase(c: Card): Promise<string> {
+    const w = c.worktree as any;
+    if (!w?.path || !w.branch || !w.base || !existsSync(w.path)) return "";
+    if (!(c.comments ?? []).some((k) => /^(Merge conflict with |Could not merge )/.test(k.text))) return "";
+    const git = (...a: string[]) => run("git", a, w.path);
+    const inMerge = (await git("rev-parse", "-q", "--verify", "MERGE_HEAD")).code === 0;
+    if (!inMerge) {
+      const behind = Number((await git("rev-list", "--count", `HEAD..${w.base}`)).out.trim() || "0");
+      if (!(behind > 0)) return "";
+      if ((await git("status", "--porcelain")).out.trim()) return "";   // the agent's work in progress: never merged over
+      const m = await git("-c", "user.name=stitaP", "-c", "user.email=harness@example.invalid", "-c", "core.hooksPath=/dev/null", "merge", "--no-edit", w.base);
+      if (m.code === 0) return "";                                      // merged cleanly: the check below runs on the result
+    }
+    const files = (await git("diff", "--name-only", "--diff-filter=U")).out.split("\n").filter(Boolean);
+    if (!files.length) return "";
+    return `merge conflict with ${w.base}, left in your worktree to resolve: ${files.join(", ")}. Open each file, keep BOTH sides (main's code and yours), remove the <<<<<<< ======= >>>>>>> markers, run the card's check and the tests of the files you touched, then \`git add -A && git commit --no-edit\`.`;
+  }
+
   async quickCheck(ref: string): Promise<{ done: boolean; reason: string }> {
     const c = this.need(ref);
+    // a card sent back for a merge conflict is not done until its branch holds main: its own check kept passing in the old
+    // worktree, so the board called it done before the agent did anything and the merge conflicted again (GridSight
+    // US0082/US0091, 2026-11-29). Merge main in; on a conflict leave the markers for the agent and say which files.
+    const conflict = await this.catchUpWithBase(c);
+    if (conflict) return { done: false, reason: conflict };
     if (c.files?.length || (c.exports && Object.keys(c.exports).length)) {
       const bad = [...checkBuilt(this.cwdOf(c), c.files, c.exports), ...stubFiles(this.cwdOf(c), c.files)];
       if (bad.length) return { done: false, reason: `not built yet: ${bad.join("; ")}` };
@@ -686,6 +766,19 @@ export class KanbanBoard {
       `This card's own tests are missing: write them in a new file with names containing "${pat}" that check this card's acceptance criteria.`];
   }
 
+  /** Fixed-answer stub routes in the files this card changed (committed under its key, or uncommitted now). */
+  private async stubRoutesOf(c: Card, cwd: string): Promise<string[]> {
+    if (!c.key) return [];
+    const log = await run("git", ["log", "--all", "-i", `--grep=^${c.key}\\b`, "--name-only", "--format="], cwd);
+    const st = await run("git", ["status", "--porcelain", "--untracked-files=all"], cwd);
+    const files = [...new Set([...(log.code === 0 ? log.out.split("\n") : []), ...(st.code === 0 ? st.out.split("\n").map((l) => l.slice(3)) : [])].map((l) => l.trim()).filter((f) => /\.(m?[jt]s|cjs|py)$/.test(f) && !/(^|\/)(tests?|__tests__)\/|\.test\./.test(f)))];
+    const found: string[] = [];
+    for (const f of files) { try { for (const r of stubRoutes(readFileSync(join(cwd, f), "utf8"))) found.push(`${f}: ${r}`); } catch { /* deleted or unreadable */ } }
+    if (found.length < 3) return [];
+    return [`${found.length} route(s) answer a fixed value whatever the request (${found.slice(0, 6).join("; ")}${found.length > 6 ? "; …" : ""}). ` +
+      "Stubs only make a 404 check pass: they shadow the real routes and fake the data. Map each path to the real module or the existing route that does the work, or remove the call from the screen."];
+  }
+
   /** Run the card's test command. The result is stored on the card. */
   async runTests(ref: string): Promise<TestResult> {
     const c = this.need(ref);
@@ -716,7 +809,7 @@ export class KanbanBoard {
     }
     // a check the card wrote itself must be able to fail: refuse one that passes without proving anything
     if (r.code === 0 && this.writesOwnTests(c)) {
-      const hollow = [...hollowCheck(cwd, c.test_cmd), ...await this.othersTestsOnly(c, cwd)];
+      const hollow = [...hollowCheck(cwd, c.test_cmd), ...await this.othersTestsOnly(c, cwd), ...await this.stubRoutesOf(c, cwd)];
       if (hollow.length) {
         r.code = 1;
         r.out += `\n\nHOLLOW CHECK — the check passed but proves nothing:\n${hollow.map((x) => `- ${x}`).join("\n")}\n` +
@@ -770,6 +863,13 @@ export class KanbanBoard {
     if (waiting.length) {
       this.comment(c.id, `Cannot be done yet: it depends on ${waiting.join(", ")}, which ${waiting.length === 1 ? "is" : "are"} not done.`, "system");
       return { card: c.status === "done" || c.status === "running" && !this.active.has(c.id) ? this.update(c.id, { status: "ready" }, { by: "system", reason: "dependencies not done" }) : c, passed: false, detail: `waiting on ${waiting.join(", ")}` };
+    }
+    // the model API refused for load (429 rate limit, 503 overloaded): not the card's fault and not an attempt. Back off
+    // (5, 10, 20, 30 min) and try again; counted as an ordinary failure it blocked DineFlow US0456 after two 429s in a row
+    if (by === "worker" && /^\s*Error\b/.test(c.result ?? "") && /rate limit|\b429\b|Too Many Requests|\b50[23]\b|overloaded|cannot reach model server|UND_ERR_SOCKET|ECONNRESET|ETIMEDOUT|ENOTFOUND|socket hang up|fetch failed/i.test(c.result ?? "")) {
+      const n = (c.rate_limited ?? 0) + 1, wait = Math.min(30, 5 * 2 ** (n - 1)) * 60_000, at = Date.now() + wait;
+      this.comment(c.id, `The model API refused or could not be reached (${(c.result ?? "").match(/429|Too Many Requests|50[23]|overloaded|rate limit|cannot reach model server|UND_ERR_SOCKET|ECONNRESET|ETIMEDOUT|ENOTFOUND|socket hang up|fetch failed/i)?.[0]}); this attempt is not counted. Next try after ${new Date(at).toLocaleTimeString()} (back-off ${Math.round(wait / 60_000)} min).`, "system");
+      return { card: this.update(c.id, { status: "ready", attempts: Math.max(0, c.attempts - 1), rate_limited: n, retry_after: at } as any, { by: "system", reason: "model API rate limited" }), passed: false, detail: "model API rate limited" };
     }
     // a worker whose session ended in an error did not finish, whatever is on disk
     if (by === "worker" && /^\s*Error\b/.test(c.result ?? "")) {
@@ -859,6 +959,18 @@ export class KanbanBoard {
       const made = this.splitRegressions(this.need(id), detail);
       if (made.length) return "ready";   // it waits on the new cards (depends_on), then gets a fresh attempt to close
     }
+    // a restore card made before cards carried the removed code: add it and give one fresh round instead of blocking
+    const outOfAttempts = () => c.attempts >= (this.cfg.max_attempts ?? 5) || (same >= Number((this.cfg as any).same_failure_limit ?? 2) && c.attempts >= 2);
+    if (outOfAttempts() && /^Restore (\S+) after (\S+):/.test(c.title) && !/REMOVED \(from before/.test(c.body ?? "")) {
+      const [, broken, parentKey] = c.title.match(/^Restore (\S+) after (\S+):/)!;
+      const parent = this.get(parentKey), old = this.get(broken);
+      const code = parent && old?.test_cmd ? removedCode(this.cwdOf(parent), parentKey, parent.files ?? [], 7000, focusOf(this.cwdOf(c), old.test_cmd)) : "";
+      if (code) {
+        this.update(c.id, { body: `${c.body ?? ""}\n${code}`, attempts: 0, same_failures: 0 } as any, { by: "system", reason: "restore card given the removed code" });
+        this.comment(c.id, `Blocked twice while looking for the old code; the harness added the code ${parentKey} removed (the parts ${broken}'s check uses) to this card and gave it fresh attempts. Read it here instead of with git show.`, "system");
+        return "ready";
+      }
+    }
     if (c.attempts >= (this.cfg.max_attempts ?? 5)) return "blocked";
     const limit = Number((this.cfg as any).same_failure_limit ?? 2);
     if (limit > 0 && same >= limit && c.attempts >= limit) {
@@ -892,7 +1004,8 @@ export class KanbanBoard {
         `Change the code, not the tests: both cards' tests are the specification.`,
         `How it worked before ${c.key}: find the commit before ${c.key}'s first one (\`git log --format=%h --grep=${c.key} --reverse | head -1\`, then use <that>^) and read the old code with \`git show <that>^:<file>\` for the files ${k}'s test uses. Bring that behaviour into the current code; do not revert ${c.key}'s work.`,
         `Files ${c.key} changed: ${(c.files ?? []).join(", ") || "(see its commits)"}.`,
-      ].join("\n");
+        removedCode(this.cwdOf(c), c.key!, c.files ?? [], 7000, focusOf(this.cwdOf(c), old.test_cmd)),
+      ].filter(Boolean).join("\n");
       const n = this.create({ title, board: c.board, parent: c.parent, cwd: c.cwd, files: c.files, priority: c.priority, test_cmd: `${old.test_cmd} && ${c.test_cmd}`, summary: `regression of ${k} after ${c.key}`, body,
         depends_on: prev ? [prev.id] : [], ...(c.assignee ? { assignee: c.assignee } : {}) } as any);
       this.update(n.id, { status: "ready", links: [c.key!, k] } as any, { by: "system", reason: `split from ${c.key}` });
@@ -1175,12 +1288,180 @@ export class KanbanBoard {
   ready(): Card[] {
     const all = this.list();   // only the active board is worked
     const done = new Set(this.listAll("done").map((c) => c.id));   // ...but a dependency may be finished on any board
-    return all.filter((c) => c.status === "ready" && c.type !== "epic" && !this.active.has(c.id) && c.depends_on.every((d) => done.has(d)) && (isLocal(c) || this.isSwarmAgent(c.assignee)));
+    const now = Date.now();
+    return all.filter((c) => c.status === "ready" && c.type !== "epic" && !this.active.has(c.id) && !((c.retry_after ?? 0) > now) && c.depends_on.every((d) => done.has(d)) && (isLocal(c) || this.canRunAgent(c.assignee, c.board)));
   }
+  /** When the next card held back by a model API back-off may run (ms), or 0 when none is waiting. */
+  nextRetry(): number { const now = Date.now(); return Math.min(...this.list("ready").map((c) => c.retry_after ?? 0).filter((t) => t > now), Infinity) === Infinity ? 0 : Math.min(...this.list("ready").map((c) => c.retry_after ?? 0).filter((t) => t > now)); }
   /** a card assigned to a swarm agent (config agents.<name>.swarm) is worked here, as that agent */
   isSwarmAgent(name?: string): boolean { const a = name ? (this.rt.cfg.data.agents ?? {})[name] : undefined; return !!a?.swarm && a.swarm.enabled !== false; }
+  /** Agent is eligible to run on a board: either enabled in swarm OR configured cleanly & selected on board. */
+  canRunAgent(name?: string, boardId?: string): boolean {
+    if (!name || name === "local" || name === "default") return false;
+    if (this.isSwarmAgent(name)) return true;
+    const def = (this.rt.cfg.data.agents ?? {})[name];
+    if (!def) return false;
+    const bd = boardId ? this.boards.get(boardId) : this.boards.active();
+    const explicitlySelected = !!bd?.agents?.includes(name);
+    if (!explicitlySelected && def.swarm?.enabled === false) return false;
+    const apiKeyEnv = def.model?.api_key_env ?? (!def.model?.base_url ? this.rt.cfg.data.model.api_key_env : undefined);
+    return !apiKeyEnv || !!this.rt.cfg.secret(apiKeyEnv);
+  }
   /** cards each agent is working now */
-  activeByAgent(): Record<string, number> { const out: Record<string, number> = {}; for (const id of this.active) { const c = this.get(id); const a = c?.assignee && this.isSwarmAgent(c.assignee) ? c.assignee : "local"; out[a] = (out[a] ?? 0) + 1; } return out; }
+  activeByAgent(): Record<string, number> { const out: Record<string, number> = {}; for (const id of this.active) { const c = this.get(id); const a = c?.assignee && this.canRunAgent(c.assignee, c.board) ? c.assignee : "local"; out[a] = (out[a] ?? 0) + 1; } return out; }
+
+  /** Inventory of all agents & models with live busy/free status for board assignment UI and smart model-to-story routing. */
+  availableAgentsForBoard(boardRef?: string): {
+    name: string; model: string; base_url: string; strengths: string[]; max_parallel: number;
+    has_key: boolean; enabled: boolean; busy_count: number; queued_count: number; free: boolean; selected: boolean;
+  }[] {
+    const bd = (boardRef ? this.boards.get(boardRef) : this.boards.active()) ?? this.boards.active();
+    const selSet = new Set(bd.agents ?? []);
+    const allCards = this.listAll().filter((c) => c.type !== "epic");
+    const busyCounts = new Map<string, number>();
+    const queuedCounts = new Map<string, number>();
+    for (const c of allCards) {
+      const a = c.assignee && c.assignee !== "local" ? c.assignee : "default";
+      if (c.status === "running" || this.isActive(c.id)) busyCounts.set(a, (busyCounts.get(a) ?? 0) + 1);
+      else if (c.status === "ready") queuedCounts.set(a, (queuedCounts.get(a) ?? 0) + 1);
+    }
+    const tel = this.rt.telemetry?.snapshot?.();
+    const list: {
+      name: string; model: string; base_url: string; strengths: string[]; max_parallel: number;
+      has_key: boolean; enabled: boolean; busy_count: number; queued_count: number; free: boolean; selected: boolean;
+    }[] = [];
+
+    const mainKeyEnv = this.rt.cfg.data.model.api_key_env;
+    const mainHasKey = !mainKeyEnv || !!this.rt.cfg.secret(mainKeyEnv);
+    const mainBusy = busyCounts.get("default") ?? 0;
+    const mainQueued = queuedCounts.get("default") ?? 0;
+    list.push({
+      name: "default",
+      model: this.rt.cfg.data.model.name,
+      base_url: this.rt.cfg.data.model.base_url,
+      strengths: ["general"],
+      max_parallel: Math.max(1, this.cfg.workers),
+      has_key: mainHasKey,
+      enabled: true,
+      busy_count: mainBusy,
+      queued_count: mainQueued,
+      free: mainHasKey && mainBusy === 0 && mainQueued === 0,
+      selected: selSet.has("default"),
+    });
+
+    for (const [name, def] of Object.entries(this.rt.cfg.data.agents ?? {})) {
+      const apiKeyEnv = def.model?.api_key_env ?? (!def.model?.base_url ? this.rt.cfg.data.model.api_key_env : undefined);
+      const hasKey = !apiKeyEnv || !!this.rt.cfg.secret(apiKeyEnv);
+      const enabled = def.swarm?.enabled !== false;
+      const busy = busyCounts.get(name) ?? 0;
+      const queued = queuedCounts.get(name) ?? 0;
+      const model = def.model?.name ?? this.rt.cfg.data.model.name;
+      const badTel = tel?.models?.find((m) => m.model === model && m.errors > m.outcalls_ok && m.outcalls >= 3);
+      list.push({
+        name,
+        model,
+        base_url: def.model?.base_url ?? this.rt.cfg.data.model.base_url,
+        strengths: def.swarm?.strengths ?? ["general"],
+        max_parallel: def.swarm?.max_parallel ?? 2,
+        has_key: hasKey,
+        enabled,
+        busy_count: busy,
+        queued_count: queued,
+        free: hasKey && enabled && !badTel && busy === 0 && queued === 0,
+        selected: selSet.has(name),
+      });
+    }
+    return list;
+  }
+
+  /**
+   * Smartly match models to user stories on a board based on selected board agents,
+   * free/unassigned agent preference, story kind (ui/backend/ml/tests/docs/research),
+   * model strengths, telemetry health, and balanced concurrency load.
+   */
+  allocateModelsForBoard(boardRef?: string, opts: { reassign?: boolean; onlyFree?: boolean } = {}): {
+    board_id: string; board_name: string;
+    candidates: string[]; free_unassigned: string[];
+    assignments: { key: string; title: string; kind: string; assignee: string; model: string }[];
+  } {
+    const bd = (boardRef ? this.boards.get(boardRef) : this.boards.active()) ?? this.boards.active();
+    const inv = this.availableAgentsForBoard(bd.id);
+    const freeNamed = inv.filter((a) => a.name !== "default" && a.free);
+    const selectedNames = bd.agents ?? [];
+    const wantFree = Boolean(opts.onlyFree || bd.use_free_agents);
+
+    let pool = inv.filter((a) => {
+      if (!a.has_key) return false;
+      if (selectedNames.length && !wantFree) return selectedNames.includes(a.name);
+      if (selectedNames.length && wantFree) return selectedNames.includes(a.name) || a.free;
+      if (wantFree) return a.name !== "default" ? (a.enabled && (a.free || a.busy_count === 0)) : freeNamed.length === 0;
+      return a.name !== "default" && a.enabled;
+    });
+    if (!pool.length && wantFree) pool = inv.filter((a) => a.has_key && a.busy_count === 0);
+    if (!pool.length) pool = inv.filter((a) => a.name === "default");
+
+    const tel = this.rt.telemetry?.snapshot?.();
+    const scoreModelForKind = (modelName: string, kind: string): number => {
+      const m = modelName.toLowerCase();
+      let bonus = 0;
+      if (/coder|codestral|sonnet|claude|gpt-5|gpt-4|qwen3-coder/.test(m) && (kind === "backend" || kind === "ui" || kind === "tests")) bonus += 2.5;
+      if (/nemotron|r1|thinking|ultra|reasoning|deepseek/.test(m) && (kind === "ml" || kind === "backend" || kind === "research")) bonus += 2.5;
+      if (/:free|flash|mini|fast|nano|haiku|light/.test(m) && (kind === "tests" || kind === "docs" || kind === "general")) bonus += 2.0;
+      const stats = tel?.models?.find((x) => x.model === modelName);
+      if (stats) {
+        if (stats.rate_limited > stats.outcalls_ok) bonus -= 4.0;
+        else if (stats.outcalls_ok > 0 && stats.errors === 0) bonus += 0.5;
+      }
+      return bonus;
+    };
+
+    const virtualLoad = new Map<string, number>(pool.map((a) => [a.name, a.busy_count + a.queued_count]));
+    const assignedCount = new Map<string, number>();
+    const cards = this.list(undefined, bd.id).filter((c) => c.type !== "epic" && !this.isActive(c.id) && c.status !== "done" && c.status !== "running");
+    const targetStatuses = opts.reassign ? new Set<CardStatus>(["ready", "backlog", "blocked", "review"]) : new Set<CardStatus>(["ready"]);
+    const allowedSet = new Set(pool.map((a) => a.name));
+    const assignments: { key: string; title: string; kind: string; assignee: string; model: string }[] = [];
+
+    for (const c of cards) {
+      if (!targetStatuses.has(c.status)) continue;
+      const cur = c.assignee && c.assignee !== "local" ? c.assignee : "default";
+      const curAllowed = allowedSet.has(cur) && c.assignee && c.assignee !== "local";
+      if (!opts.reassign && curAllowed && !(opts.onlyFree && !curAllowed)) continue;
+      if (!opts.reassign && !opts.onlyFree && selectedNames.length === 0 && !bd.use_free_agents && c.assignee && c.assignee !== "local") continue;
+
+      const kind = kindOf(c);
+      const ranked = [...pool].sort((a, b) => {
+        const sA =
+          (a.strengths.includes(kind) ? 4 : a.strengths.includes("general") ? 1.5 : 0) +
+          scoreModelForKind(a.model, kind) +
+          (a.free && !(assignedCount.get(a.name) ?? 0) ? 3.5 : 0) -
+          ((virtualLoad.get(a.name) ?? 0) / Math.max(1, a.max_parallel)) * 2.5;
+        const sB =
+          (b.strengths.includes(kind) ? 4 : b.strengths.includes("general") ? 1.5 : 0) +
+          scoreModelForKind(b.model, kind) +
+          (b.free && !(assignedCount.get(b.name) ?? 0) ? 3.5 : 0) -
+          ((virtualLoad.get(b.name) ?? 0) / Math.max(1, b.max_parallel)) * 2.5;
+        return sB - sA;
+      });
+      const chosen = ranked[0];
+      if (!chosen) continue;
+      const nextAssignee = chosen.name === "default" ? undefined : chosen.name;
+      if (c.assignee !== nextAssignee) {
+        this.update(c.id, { assignee: nextAssignee }, { by: "harness", reason: `model allocation: ${kind} → ${chosen.name} (${chosen.model})` });
+      }
+      virtualLoad.set(chosen.name, (virtualLoad.get(chosen.name) ?? 0) + 1);
+      assignedCount.set(chosen.name, (assignedCount.get(chosen.name) ?? 0) + 1);
+      assignments.push({ key: c.key ?? c.id, title: c.title, kind, assignee: chosen.name, model: chosen.model });
+    }
+
+    return {
+      board_id: bd.id,
+      board_name: bd.name,
+      candidates: pool.map((a) => a.name),
+      free_unassigned: freeNamed.map((a) => a.name),
+      assignments,
+    };
+  }
 
   /** Hybrid mode: the keys of open cards assigned to an external worker, which the commit hook also accepts. */
   writeExternalKeys(gitDir: string): void {
@@ -1234,13 +1515,18 @@ export class KanbanBoard {
     // finished cards that ran in a worktree are merged first, so the next cards start from their work
     // only this process's board (the pinned or active one): two swarms on one profile never merge each other's cards
     for (const c of this.list("done").filter((x) => x.worktree)) await this.mergeCardWorktree(c.id).catch((e) => log.warn(`kanban worktree merge ${c.key}: ${errMsg(e)}`));
+    const bd = this.boards.active();
+    if (bd.agents?.length || bd.use_free_agents) {
+      try { this.allocateModelsForBoard(bd.id); } catch (e) { log.warn(`board model allocation: ${errMsg(e)}`); }
+    }
+    const extraBoardWorkers = (bd.agents?.length || bd.use_free_agents) ? Math.max(this.cfg.workers, this.availableAgentsForBoard(bd.id).filter((a) => bd.agents?.includes(a.name) || (bd.use_free_agents && a.free)).length) : this.cfg.workers;
     // swarm: at most kanban.workers cards at once (never more than 30), and each agent within its own max_parallel
-    const total = Math.min(30, Math.max(1, this.cfg.workers));
+    const total = Math.min(30, Math.max(1, extraBoardWorkers));
     let slots = Math.max(0, total - this.active.size);
     const busy = this.activeByAgent(); const picked: Card[] = [];
     for (const c of this.ready()) {
       if (slots <= 0) break;
-      const agent = c.assignee && this.isSwarmAgent(c.assignee) ? c.assignee : "local";
+      const agent = c.assignee && this.canRunAgent(c.assignee, c.board) ? c.assignee : "local";
       const cap = agent === "local" ? total : Number(this.rt.cfg.data.agents?.[agent]?.swarm?.max_parallel ?? 2);
       if ((busy[agent] ?? 0) >= cap) continue;
       busy[agent] = (busy[agent] ?? 0) + 1; slots--; picked.push(c);
@@ -1256,7 +1542,9 @@ export class KanbanBoard {
       "Read the failure above (comments and previous result). Find the ROOT cause, do not patch the symptom. Use docs_lookup or web_search for any word or API you are unsure of, and read the result before you write code.",
       "Use a DIFFERENT approach from attempts 1 and 2. Work in the smallest steps: write ONE file, run the check, then the next. Search the web (web_search, then browser_navigate on an official page) for an example of exactly this task and follow its pattern.",
       "Search the web again, with different words than before (use the exact error text). Copy the structure of a working example from an official site (MDN, nodejs.org, w3.org, developer docs). Keep the code as plain as possible.",
-      "LAST attempt. Throw away what does not work and rewrite the failing file from zero in the simplest possible way. If you still cannot finish, add a comment (kanban action=comment) that says exactly what is missing and why, so a person can step in.",
+      // not "rewrite from zero": on DineFlow US0456 that rewrote a working, shared server file, dropped its login routes and
+      // made half the API hang. Keep what passes; replace only what fails.
+      "LAST attempt. Run the check and list exactly which tests fail. Keep every part that already passes and every route, export and file other cards use; change only the smallest piece that makes a failing test fail, in the simplest possible way (a new small function or module beats rewriting a shared file). If you still cannot finish, add a comment (kanban action=comment) that says exactly what is missing and why, so a person can step in.",
     ];
     const i = Math.min(Math.max(n, 1), plans.length) - 1;
     return `ATTEMPT ${n} of ${max}. ${plans[i]}${n > 1 && this.cfg.worker_web !== false ? "\nBefore coding, run at least one web lookup (docs_lookup or web_search) and note in your report which page you used." : ""}`;
@@ -1395,7 +1683,7 @@ export class KanbanBoard {
       // facts from the spec are in the prompt: the worker may still open the spec, but only a few times (cfg kanban.spec_reads)
       const specMeta = c.spec && /^FACTS FROM THE SPEC/m.test(prompt) ? { spec_file: resolve(this.cwdOf(c), c.spec), spec_read_budget: Number((this.cfg as any).spec_reads ?? 2) } : {};
       const r = await this.rt.runHeadless({ prompt: prompt + state, meta: { ...specMeta, ...(c.files?.length ? { card_files: c.files } : {}), ...(c.test_cmd ? { check_paths: checkPathsOf(this.cwdOf(c), c.test_cmd) } : {}), stall_minutes: Number((this.cfg as any).stall_minutes ?? 45) },
-        ...(c.test_cmd || c.files?.length ? { probe: async () => { const q = await this.quickCheck(c.id); return q.done ? "DONE" : `${progressSignature(q.reason)} | work ${await workFingerprint(this.cwdOf(c))}`; } } : {}), source: "kanban", title: `kanban: ${c.key ?? ""} ${c.title}`.trim(), goal: `${c.title}\n${c.body}`, cwd: this.cwdOf(c), onSession: (sid) => { c = this.update(c.id, { session_id: sid }, { by: "worker" }); if (c.assignee && this.isSwarmAgent(c.assignee)) { try { this.rt.applyAgent(sid, c.assignee); } catch (e) { log.warn(`swarm agent ${c.assignee}: ${errMsg(e)}`); } } }, ...(c.test_cmd || c.files?.length ? { check: () => this.quickCheck(c.id) } : {}), ...(c.tools?.length ? { tools: c.tools } : this.cfg.worker_web === false ? { tools: this.rt.tools.active(this.rt).filter((t) => t.toolset !== "web" && t.toolset !== "browser").map((t) => t.name) } : {}), approvalMode: this.rt.cfg.data.cron.approval_mode, maxMinutes: Number((this.cfg as any).attempt_minutes ?? 180), ...(this.cfg.worker_tier && this.cfg.worker_tier !== "auto" ? { tier: this.cfg.worker_tier } : {}), ...(c.kind && this.cfg.tier_by_kind?.[c.kind] ? { prefer: this.cfg.tier_by_kind[c.kind] } : {}) });
+        ...(c.test_cmd || c.files?.length ? { probe: async () => { const q = await this.quickCheck(c.id); return q.done ? "DONE" : `${progressSignature(q.reason)} | work ${await workFingerprint(this.cwdOf(c))}`; } } : {}), source: "kanban", title: `kanban: ${c.key ?? ""} ${c.title}`.trim(), goal: `${c.title}\n${c.body}`, cwd: this.cwdOf(c), onSession: (sid) => { c = this.update(c.id, { session_id: sid }, { by: "worker" }); if (c.assignee && this.canRunAgent(c.assignee, c.board)) { try { this.rt.applyAgent(sid, c.assignee); } catch (e) { log.warn(`board agent ${c.assignee}: ${errMsg(e)}`); } } }, ...(c.test_cmd || c.files?.length ? { check: () => this.quickCheck(c.id) } : {}), ...(c.tools?.length ? { tools: c.tools } : this.cfg.worker_web === false ? { tools: this.rt.tools.active(this.rt).filter((t) => t.toolset !== "web" && t.toolset !== "browser").map((t) => t.name) } : {}), approvalMode: this.rt.cfg.data.cron.approval_mode, maxMinutes: Number((this.cfg as any).attempt_minutes ?? 180), ...(this.cfg.worker_tier && this.cfg.worker_tier !== "auto" ? { tier: this.cfg.worker_tier } : {}), ...(c.kind && this.cfg.tier_by_kind?.[c.kind] ? { prefer: this.cfg.tier_by_kind[c.kind] } : {}) });
       c = this.update(c.id, { session_id: r.sessionId, result: r.final.slice(0, 8000) }, { by: "worker" });
       await this.endGit(c);
       if (this.stopped.delete(c.id)) {
@@ -1423,6 +1711,10 @@ export class KanbanBoard {
       await this.endGit(c).catch(() => undefined);
     } finally {
       this.active.delete(c.id);
+      // background processes the worker started and never stopped (a test run left running for 85 minutes, GridSight US00114)
+      try { const sid = this.get(c.id)?.session_id; const n = sid ? (this.rt as any).processes.killSession(sid) : 0; if (n) this.comment(c.id, `Stopped ${n} background process(es) this card's worker started and left running when the attempt ended.`, "system"); } catch { /* best effort */ }
+      // processes the worker left behind in this card's folder, now owned by launchd (hung test runs, servers)
+      try { const gone = (await import("../tools/backends.js")).reapOrphans([this.cwdOf(c)]); if (gone.length) this.comment(c.id, `Stopped ${gone.length} process(es) this card's worker left running in its folder (pids ${gone.join(", ")}): a test or server that never exits holds ports and memory. Make tests close what they start.`, "system"); } catch { /* best effort */ }
     }
     if (c.status === "done" && c.worktree) { await this.mergeCardWorktree(c.id).catch((e) => log.warn(`kanban worktree merge: ${errMsg(e)}`)); c = this.need(c.id); }
     await this.rt.deliver("log", `Kanban ${c.key ?? c.id} "${c.title}" → ${c.status}`).catch(() => undefined);
@@ -1451,8 +1743,17 @@ export class KanbanBoard {
     const c = this.need(ref);
     const w = c.worktree;
     if (!w) return;
-    const ch = await worktreeChanges(w);
+    let ch = await worktreeChanges(w);
     try {
+      // the card is done (its checks passed in this worktree): work still uncommitted there is part of it — commit it under
+      // the card's key instead of refusing the merge (GridSight US0015/US00613/US0082 sat in review on this)
+      if (ch.dirty.length) {
+        const cwd = w.path;
+        await run("git", ["add", "-A"], cwd);
+        const r = await run("git", ["commit", "-m", `${c.key ?? c.id}: commit work left in the worktree before merging`], cwd);
+        if (r.code === 0) this.comment(c.id, `Committed ${ch.dirty.length} change(s) left in the worktree before merging: ${ch.dirty.slice(0, 6).join(", ")}${ch.dirty.length > 6 ? " …" : ""}.`, "system");
+        ch = await worktreeChanges(w);
+      }
       if (ch.dirty.length) throw new Error(`the worktree has uncommitted changes: ${ch.dirty.slice(0, 5).join(", ")}`);
       const cur = (await run("git", ["rev-parse", "--abbrev-ref", "HEAD"], w.root)).out;
       if (cur !== w.base) throw new Error(`the main checkout is on ${cur}, not ${w.base}`);
@@ -1463,6 +1764,16 @@ export class KanbanBoard {
       const pages = this.afterMerge.get(c.id); if (pages) { this.afterMerge.delete(c.id); pages(); }
       await this.syncCommits(c.id).catch(() => 0);
     } catch (e) {
+      const conflict = /conflict|Auto-merging|failed \(the merge was aborted/i.test(errMsg(e));
+      const tries = (c.comments ?? []).filter((k) => /^Merge conflict with /.test(k.text)).length;
+      if (conflict && tries < 2) {
+        // another card changed the same file on the main branch: the worker can merge main into its branch, keep both
+        // changes and pass its check again (GridSight US0082 and public/index.html). Twice at most, then a person.
+        const files = [...errMsg(e).matchAll(/(?:Auto-merging|CONFLICT \([^)]*\): Merge conflict in) (\S+)/g)].map((m) => m[1]);
+        this.comment(c.id, `Merge conflict with ${w.base}${files.length ? ` in ${[...new Set(files)].join(", ")}` : ""}: another card changed the same code. In your worktree run \`git merge ${w.base}\`, resolve the conflicts keeping BOTH changes (yours and theirs), commit as "${c.key}: merge ${w.base}", and make your check pass again.`, "system");
+        this.update(c.id, { status: "ready" }, { by: "system", reason: "merge conflict: merge main and retry" });
+        return;
+      }
       this.comment(c.id, `Could not merge ${w.branch} into ${w.base}: ${errMsg(e)}. The worktree stays at ${w.path}; resolve it, then run /kanban merge ${c.key ?? c.id}`, "system");
       this.update(c.id, { status: "review" }, { by: "system", reason: "worktree merge failed" });
     }
