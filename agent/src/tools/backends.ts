@@ -106,12 +106,20 @@ export function killTree(child: ChildProcess): void {
   } catch { try { child.kill("SIGKILL"); } catch { /* gone */ } }
 }
 
+/**
+ * Foreground commands still running. The runtime kills their process groups when it shuts down: a stopped worker otherwise
+ * left `node --test` runs (and the servers they started) alive for hours, owned by launchd (GridSight, 2026-11-28).
+ */
+const liveChildren = new Set<ChildProcess>();
+export function killRunningCommands(): number { let n = 0; for (const c of liveChildren) { killTree(c); n++; } liveChildren.clear(); return n; }
+
 function runChild(exe: string, args: string[], opts: ExecOptions & { spawnCwd?: string }, kind: ShellKind): Promise<ExecResult> {
   return new Promise((resolveP) => {
     const child = spawn(exe, args, {
       cwd: opts.spawnCwd ?? opts.cwd, env: { ...childEnv(), ...NONINTERACTIVE_ENV, ...opts.env },
       stdio: ["ignore", "pipe", "pipe"], detached: platform() !== "win32", windowsHide: true,
     });
+    liveChildren.add(child); child.once("exit", () => liveChildren.delete(child));
     let out = "", dropped = 0, timedOut = false, interrupted = false;
     const onData = (b: Buffer) => {
       const s = b.toString("utf8");
@@ -120,11 +128,20 @@ function runChild(exe: string, args: string[], opts: ExecOptions & { spawnCwd?: 
     };
     child.stdout!.on("data", onData);
     child.stderr!.on("data", onData);
-    const timer = setTimeout(() => { timedOut = true; killTree(child); }, opts.timeoutMs);
+    // after a timeout, test runs started by the command can survive the group kill as orphans (DineFlow E2E-03 runs left
+    // for 30 minutes each): sweep the command's folder for them a moment later
+    const timer = setTimeout(() => { timedOut = true; killTree(child); setTimeout(() => { try { reapOrphans([opts.cwd]); } catch { /* best effort */ } }, 1500).unref(); }, opts.timeoutMs);
     const onAbort = () => { interrupted = true; killTree(child); };
     opts.signal?.addEventListener("abort", onAbort, { once: true });
+    const startedAt = Date.now();
     const done = (code: number | null) => {
       clearTimeout(timer);
+      // a test run that ended normally can still leave the servers it spawned (a before() hook threw before after()
+      // stopped them): DineFlow E2E test servers piled up as orphans during one long attempt (2026-11-29). Sweep the
+      // folder for orphans that started during this command only, so a worker's own earlier background server is safe.
+      if (!timedOut && /\b(node\s+--test|npm\s+(run\s+)?test|npx\s+(vitest|jest|playwright)|pytest|vitest|jest)\b/.test(args.join(" "))) {
+        setTimeout(() => { try { reapOrphans([opts.cwd], { startedAfter: startedAt }); } catch { /* best effort */ } }, 1500).unref();
+      }
       opts.signal?.removeEventListener("abort", onAbort);
       const p = parseCwd(out, opts.cwd);
       void kind;
@@ -342,4 +359,62 @@ export class ProcessRegistry extends EventEmitter {
   }
 
   killAll(): void { for (const p of this.procs.values()) if (p.status === "running") killTree(p.child); }
+  /** Stop the background processes one session started (a card attempt that ended); returns how many. */
+  killSession(sessionId: string): number { let n = 0; for (const p of this.procs.values()) if (p.sessionId === sessionId && p.status === "running") { killTree(p.child); n++; } return n; }
+}
+
+
+/**
+ * Stop orphaned processes (parent gone, owned by init/launchd) whose working folder is inside one of `dirs`: test runs and
+ * servers a worker left behind ran for hours in a GridSight worktree (2026-11-29), holding ports and memory. Only orphans
+ * inside the given folders are touched; returns the pids stopped.
+ */
+export function reapOrphans(dirs: string[], opts: { startedAfter?: number } = {}): number[] {
+  // a killed orphan's own children become orphans in turn: repeat until a pass finds none
+  const all: number[] = [];
+  for (let pass = 0; pass < 4; pass++) { const got = reapOnce(dirs, opts.startedAfter); if (!got.length) break; all.push(...got); }
+  return all;
+}
+
+/** ps etime ([[dd-]hh:]mm:ss) in ms. */
+export function etimeMs(t: string): number {
+  const m = t.trim().match(/^(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+)$/);
+  if (!m) return Infinity;
+  return ((Number(m[1] ?? 0) * 24 + Number(m[2] ?? 0)) * 3600 + Number(m[3]) * 60 + Number(m[4])) * 1000;
+}
+
+function reapOnce(dirs: string[], startedAfter?: number): number[] {
+  if (platform() === "win32" || !dirs.length) return [];
+  // never this process, its process group or its ancestors: a board loop started with nohup is itself an orphan in the
+  // project folder, and reaping its group stopped the DineFlow board (2026-11-29 05:07)
+  // real paths: lsof reports /private/var/… for /var/…, /private/tmp for /tmp on macOS
+  const real = (d: string) => { try { return realpathSync(d); } catch { return resolve(d); } };
+  const roots = dirs.flatMap((d) => [resolve(d), real(d)]).map((d) => d.replace(/\/+$/, "") + "/");
+  let rows = "";
+  try { rows = execFileSync("ps", ["-axo", "pid=,ppid=,pgid=,etime=,command="], { encoding: "utf8", maxBuffer: 16 << 20 }); } catch { return []; }
+  const now = Date.now();
+  const procs = rows.split("\n").map((l) => l.trim().match(/^(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s+(.*)$/)).filter(Boolean).map((m) => ({ pid: Number(m![1]), ppid: Number(m![2]), pgid: Number(m![3]), started: now - etimeMs(m![4]), cmd: m![5] }));
+  const byPid = new Map(procs.map((p) => [p.pid, p]));
+  const mine = byPid.get(process.pid);
+  const protectedPids = new Set<number>([process.pid]);
+  for (let p = mine; p && p.pid > 1; p = byPid.get(p.ppid)) protectedPids.add(p.pid);
+  const out: number[] = [];
+  for (const pr of procs) {
+    const { pid, ppid, pgid, cmd, started } = pr;
+    if (ppid !== 1 || protectedPids.has(pid) || (mine && pgid === mine.pgid)) continue;
+    // a sweep after one command only touches what started during that command (ps etime has 1 s resolution)
+    if (startedAfter !== undefined && !(started >= startedAfter - 2000)) continue;
+    // only leftover programs (test runners, servers, package scripts), never shells, supervisors or the harness itself
+    // a shell counts only when it just wraps a test or package run (`zsh -c node --test …`, left by a timed-out command)
+    const program = /^\S*(node|python3?|deno|bun|npm|npx)\b/.test(cmd);
+    const wrappedTest = /^\S*\b(z|ba)?sh\s+-c\s+.*\b(node\s+--test|npm\s+(run\s+)?test|npx\s|pytest|vitest|jest)\b/.test(cmd);
+    if (!(program || wrappedTest) || /harness\.mjs|run-board|kanban|caffeinate/.test(cmd)) continue;
+    let cwd = "";
+    try { cwd = execFileSync("lsof", ["-a", "-p", String(pid), "-d", "cwd", "-Fn"], { encoding: "utf8" }).split("\n").find((l) => l.startsWith("n"))?.slice(1) ?? ""; } catch { continue; }
+    if (!roots.some((r) => (cwd + "/").startsWith(r))) continue;
+    // its own group only when it leads one (a test run and its children); otherwise just the process
+    try { if (pgid === pid) process.kill(-pid, "SIGKILL"); else process.kill(pid, "SIGKILL"); } catch { continue; }
+    out.push(pid);
+  }
+  return out;
 }

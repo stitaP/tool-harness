@@ -49,7 +49,26 @@ export async function createWorktree(cwd, name, prefix = "stitap/") {
         if (r.code !== 0)
             throw new Error(`git worktree add failed: ${r.out}`);
     }
+    await catchUp(path, branch, base, root);
     return { name: n, path, branch, base, root, cwd: sub ? join(path, sub) : path };
+}
+/**
+ * A reused worktree (a retried card) must see what its base gained since it was cut: provided tests, cards merged in the
+ * meantime. pixel4a-lab (2026-11-29): a retry ran in a worktree from before the provided tests were committed, could not
+ * find its own check, could not write it (protected), and looped until blocked. Merge the base in when the worktree is
+ * clean; on a conflict abort and leave it as it was.
+ */
+async function catchUp(path, branch, base, root) {
+    if (!base || base === "HEAD" || base === branch)
+        return;
+    const behind = Number((await git(["rev-list", "--count", `${branch}..${base}`], root)).out.trim() || "0");
+    if (!(behind > 0))
+        return;
+    if ((await git(["status", "--porcelain"], path)).out.trim())
+        return;
+    const m = await git(["-c", "user.name=stitaP", "-c", "user.email=harness@example.invalid", "-c", "core.hooksPath=/dev/null", "merge", "--no-edit", "-q", base], path);
+    if (m.code !== 0)
+        await git(["merge", "--abort"], path);
 }
 function excludeDir(root) {
     try {

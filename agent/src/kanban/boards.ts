@@ -22,7 +22,11 @@ export interface BoardInfo { id: string; name: string; description?: string; cre
   /** made from a design document and not approved yet: its tickets wait in backlog for review */
   draft?: boolean; design?: string; project?: string; approved_at?: number;
   /** the project (projects.ts) this board belongs to; `project` above is the board's own folder */
-  project_id?: string; archived_by_project?: boolean }
+  project_id?: string; archived_by_project?: boolean;
+  /** named agents selected to work on this board; empty = automatic / all swarm agents */
+  agents?: string[];
+  /** when true, tool harness also automatically assigns free unassigned agents to stories on this board */
+  use_free_agents?: boolean }
 export type LinkType = "relates to" | "blocks" | "is blocked by" | "duplicates" | "clones";
 export const LINK_TYPES: LinkType[] = ["relates to", "blocks", "is blocked by", "duplicates", "clones"];
 export const LINK_INVERSE: Record<LinkType, string> = { "relates to": "relates to", blocks: "is blocked by", "is blocked by": "blocks", duplicates: "is duplicated by", clones: "is cloned by" };
@@ -130,6 +134,21 @@ export class Boards {
     const m = this.autoAttach(n);
     this.rt.emitEvent("*", { type: "kanban_board", board: m });
     return m;
+  }
+  /** Select one or more agents for a board and toggle using free unassigned agents. */
+  setAgents(ref: string, o: { agents?: string[]; use_free_agents?: boolean }): BoardInfo {
+    const b = this.need(ref);
+    const n: BoardInfo = { ...b };
+    if (o.agents !== undefined) {
+      const cleaned = [...new Set(o.agents.map((x) => String(x).trim()).filter(Boolean))];
+      if (cleaned.length) n.agents = cleaned; else delete n.agents;
+    }
+    if (o.use_free_agents !== undefined) {
+      if (o.use_free_agents) n.use_free_agents = true; else delete n.use_free_agents;
+    }
+    this.rt.db.putRecord("kanban_board", n.id, n);
+    this.rt.emitEvent("*", { type: "kanban_board", board: n });
+    return n;
   }
   /** The project folder of the board a ticket is on, if that board has one. */
   projectOf(boardId?: string): string | undefined {

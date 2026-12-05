@@ -267,7 +267,10 @@ export async function main(argv: string[]): Promise<void> {
         }
         else if (sub === "assign") {   // hybrid mode: kanban assign KEY local|claude|<name>
           const c = K.get(a1); if (!c) throw new Error(`no card ${a1}`); if (!a2) throw new Error("usage: kanban assign KEY local|claude|<name>");
-          console.log(K.fmt(K.update(c.id, { assignee: a2 === "local" ? undefined : a2 }, { by: "user", reason: `assigned to ${a2}` })));
+          // a different agent starts with a fresh attempt budget: the old agent's failures say nothing about the new one
+          // (pixel4a-lab, 2026-11-29: "Attempt 6 of 5" right after reassigning laguna's cards to minimax)
+          const next = a2 === "local" ? undefined : a2;
+          console.log(K.fmt(K.update(c.id, { assignee: next, ...(next !== c.assignee ? { attempts: 0, same_failures: 0 } : {}) } as any, { by: "user", reason: `assigned to ${a2}` })));
           try { const { execFileSync } = await import("node:child_process"); const gd = execFileSync("git", ["rev-parse", "--absolute-git-dir"], { cwd: K.projectDirOf(K.get(c.id)!) }).toString().trim(); K.writeExternalKeys(gd); } catch { /* not a git project */ }
         }
         else if (sub === "swarm") {
@@ -310,7 +313,9 @@ export async function main(argv: string[]): Promise<void> {
           if (f.apply) { for (const p of picks) { const c = K.get(p.key); if (c && (c.assignee ?? "local") !== p.assignee) K.update(c.id, { assignee: p.assignee === "local" ? undefined : p.assignee }, { by: "user", reason: "hybrid plan" }); } console.log("assignees set: `kanban run` now works only the local cards"); }
           else console.log("(suggestion only — add --apply to set it)");
         }
-        else if (sub === "run") { K.recover(); const ready = K.ready(); for (const card of ready.slice(0, rt.cfg.data.kanban.workers)) { const done = await K.work(card.id); console.log(`${done.key ?? done.id} → ${done.status}`); } if (!ready.length) console.log("no ready cards"); }
+        else if (sub === "run") { K.recover(); let ready = K.ready();
+          // only cards waiting out a model API back-off: wait for the first one instead of reporting "no ready cards"
+          if (!ready.length && K.nextRetry()) { const ms = Math.max(0, K.nextRetry() - Date.now()); console.log(`waiting ${Math.ceil(ms / 60_000)} min for the model API back-off`); await new Promise((r) => setTimeout(r, ms + 1000)); ready = K.ready(); } for (const card of ready.slice(0, rt.cfg.data.kanban.workers)) { const done = await K.work(card.id); console.log(`${done.key ?? done.id} → ${done.status}`); } if (!ready.length) console.log("no ready cards"); }
         else if (sub === "resume") { const r = K.recover(); console.log(`re-queued ${r.length} interrupted card(s)`); }
         else if (sub === "show") console.log(K.show(a1));
         else if (sub === "board" && !a1) console.log(K.board());

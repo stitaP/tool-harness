@@ -40,15 +40,29 @@ export class AutoToolProvider {
     }
 }
 /** Retries with backoff, then walks the fallback chain. */
+/** Waits after a 429: 15 s, 30 s, then a minute at a time (~5 min in all) before the attempt gives up. */
+export const RATE_WAITS = [15_000, 30_000, 60_000, 60_000, 60_000, 60_000];
+/** One pause per model endpoint, shared by every session in this process: a 429 on a key pauses all its users. */
+export const throttle = {
+    until: new Map(),
+    hold(key, ms) { this.until.set(key, Math.max(this.until.get(key) ?? 0, Date.now() + ms)); },
+    async wait(key, signal) { const t = (this.until.get(key) ?? 0) - Date.now(); if (t > 0)
+        await sleep(t, signal); },
+};
+const gateKey = (p) => p.id ?? p.model ?? "";
 export class ResilientProvider {
     chain;
     retries;
     onEvent;
+    telemetry;
+    baseUrls;
     active = 0;
-    constructor(chain, retries = 3, onEvent) {
+    constructor(chain, retries = 3, onEvent, telemetry, baseUrls) {
         this.chain = chain;
         this.retries = retries;
         this.onEvent = onEvent;
+        this.telemetry = telemetry;
+        this.baseUrls = baseUrls;
         if (!chain.length)
             throw new Error("no model configured");
     }
@@ -59,20 +73,34 @@ export class ResilientProvider {
         let lastErr;
         for (let p = this.active; p < this.chain.length; p++) {
             const prov = this.chain[p];
-            let waited = 0;
+            const baseUrl = this.baseUrls?.[p] ?? "";
+            let waited = 0, limited = 0;
             for (let attempt = 0; attempt <= this.retries; attempt++) {
+                const t0 = Date.now();
+                this.telemetry?.startOutcall(prov.model, baseUrl);
                 try {
+                    await throttle.wait(gateKey(prov), req.signal);
                     const r = await prov.chat(req);
+                    this.telemetry?.finishOutcall({
+                        model: r.model || prov.model, baseUrl, ok: true, status: 200, ms: Date.now() - t0,
+                        inputTokens: r.usage?.input ?? 0, cachedTokens: r.timings?.cacheTokens ?? 0, outputTokens: r.usage?.output ?? 0,
+                        toolCalls: r.toolCalls?.length ?? 0, genTps: r.timings?.genTps, genMs: r.timings?.genMs,
+                        promptTps: r.timings?.promptTps, promptTokens: r.timings?.promptTokens,
+                    });
                     if (p !== this.active) {
                         this.onEvent?.(`switched to fallback model ${prov.model}`);
                     }
                     return r;
                 }
                 catch (e) {
+                    const pe = e instanceof ProviderError ? e : new ProviderError(String(e?.message ?? e), "network");
+                    this.telemetry?.finishOutcall({
+                        model: prov.model, baseUrl, ok: false, status: pe.status ?? (pe.kind === "rate_limit" ? 429 : undefined),
+                        rateLimited: pe.kind === "rate_limit", error: pe.message, ms: Date.now() - t0,
+                    });
                     if (isAbort(e) || req.signal?.aborted)
                         throw e;
                     lastErr = e;
-                    const pe = e instanceof ProviderError ? e : new ProviderError(String(e?.message ?? e), "network");
                     if (pe.kind === "context_length" || pe.kind === "bad_request" || pe.kind === "bad_tool_call")
                         throw pe;
                     // a model that is (re)loading, or a local server that is restarting (a 30B GGUF takes 1–3 min), gets 5 minutes before we give up
@@ -91,6 +119,18 @@ export class ResilientProvider {
                             throw pe;
                         this.onEvent?.("GPU compute error; retrying in 4s");
                         await sleep(4000, req.signal);
+                        continue;
+                    }
+                    // a rate limit is a per-minute allowance: wait it out inside this request (15 s, 30 s, then a minute at a time,
+                    // about 5 minutes in all) and pause every session on the same endpoint, instead of failing the card after 7 s and
+                    // starting it again from scratch, which spends more requests (GridSight on NVIDIA, 2026-11-29)
+                    if (pe.kind === "rate_limit" && limited < RATE_WAITS.length) {
+                        const w = Math.max(pe.retryAfterMs ?? 0, RATE_WAITS[limited++]);
+                        throttle.hold(gateKey(prov), w);
+                        log.warn(`rate limited on ${prov.model}; waiting ${Math.round(w / 1000)}s (${limited}/${RATE_WAITS.length})`);
+                        this.onEvent?.(`rate limited; waiting ${Math.round(w / 1000)}s`);
+                        attempt--;
+                        await sleep(w, req.signal);
                         continue;
                     }
                     if (!pe.retryable || attempt === this.retries)
@@ -135,10 +175,12 @@ export function buildProvider(mc, cfg) {
         return base;
     return new AutoToolProvider(base);
 }
-export function buildMainProvider(cfg, onEvent, override) {
+export function buildMainProvider(cfg, onEvent, override, telemetry) {
     const main = { ...cfg.data.model, ...override };
-    const chain = [main, ...(cfg.data.fallback_models ?? [])].map((m) => buildProvider({ ...cfg.data.model, ...m }, cfg));
-    const resilient = new ResilientProvider(chain, cfg.data.agent.retries, onEvent);
+    const models = [main, ...(cfg.data.fallback_models ?? [])].map((m) => ({ ...cfg.data.model, ...m }));
+    const chain = models.map((m) => buildProvider(m, cfg));
+    const baseUrls = models.map((m) => m.base_url ?? "");
+    const resilient = new ResilientProvider(chain, cfg.data.agent.retries, onEvent, telemetry, baseUrls);
     if (cfg.data.router?.enabled && !override) {
         const makeInner = cfg.data.router.resident
             ? (_tier, port, name, ctx) => buildProvider({ ...cfg.data.model, base_url: `http://127.0.0.1:${port}/v1`, name, ...(ctx ? { context_window: ctx } : {}) }, cfg)
@@ -158,8 +200,8 @@ export function modelServerFor(cfg) {
     return s;
 }
 /** Auxiliary model for judge / compression / curator / titles — defaults to the main model. */
-export function buildAuxProvider(cfg) {
+export function buildAuxProvider(cfg, telemetry) {
     const aux = cfg.data.aux ?? {};
     const mc = { ...cfg.data.model, ...aux, tool_mode: "native" };
-    return new ResilientProvider([buildProvider(mc, cfg)], cfg.data.agent.retries);
+    return new ResilientProvider([buildProvider(mc, cfg)], cfg.data.agent.retries, undefined, telemetry, [mc.base_url ?? ""]);
 }

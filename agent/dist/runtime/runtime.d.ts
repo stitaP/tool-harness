@@ -1,4 +1,5 @@
 import { BenchRecorder } from "./bench.js";
+import { ApiTelemetry } from "./api-telemetry.js";
 import { EventEmitter } from "node:events";
 import { ConfigStore } from "../config.js";
 import { type Session, type StateDB } from "../state/db.js";
@@ -85,6 +86,7 @@ export declare class Runtime extends EventEmitter {
     readonly rag: RagStore;
     readonly storeBridge: StoreBridge;
     readonly bench: BenchRecorder;
+    readonly telemetry: ApiTelemetry;
     terminal: TerminalBackend;
     gateway: GatewayLike | null;
     readonly startCwd: string;

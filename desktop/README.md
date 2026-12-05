@@ -1,5 +1,10 @@
 # stitaP Desktop — desktop app (Windows · macOS · Linux)
 
+> **Source not in this repository.** This folder holds only the design notes for this part of the Vectra capture
+> products; its source code is kept elsewhere, so the build steps below cannot be run from this checkout. The capture
+> TypeScript code that is here lives in `src/lib/capture/`. What is ready to use: see the
+> [README's status table](../README.md#status-of-each-part).
+
 One native binary per platform. The web UI is the same React app; the capture
 engine (`engines/`) is compiled **into** the app — no sidecar, no external
 capture libraries. URL captures run on the embedded engine at

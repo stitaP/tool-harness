@@ -14,7 +14,7 @@ import { globalIndexPath, loadIndex } from "./capabilities.js";
 import { execFileSync, spawn } from "node:child_process";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { hostname } from "node:os";
+import { homedir, hostname } from "node:os";
 const KINDS = [
     ["tests", /\b(e2e|end[- ]to[- ]end|test suite|integration test|journey|regression|qa)\b/i],
     ["ml", /\b(regression|classifier|random forest|decision tree|machine learning|ml\b|model training|forecast|predict|clustering|neural|statistic)/i],
@@ -30,29 +30,118 @@ export function kindOf(c) {
             return k;
     return "general";
 }
+function toSwarmAgent(name, def) {
+    return { name, def, strengths: def.swarm?.strengths ?? ["general"], max: def.swarm?.max_parallel ?? 2, healthy: true, fails: 0 };
+}
+/** All configured swarm agents (enabled and disabled), with key presence status (never secret values). */
+export function allSwarmAgentDefs(rt) {
+    return Object.entries(rt.cfg.data.agents ?? {}).filter(([, d]) => !!d.swarm).map(([name, def]) => {
+        const apiKeyEnv = def.model?.api_key_env;
+        return {
+            name,
+            enabled: def.swarm?.enabled !== false,
+            strengths: def.swarm?.strengths ?? ["general"],
+            max_parallel: def.swarm?.max_parallel ?? 2,
+            manager: !!def.swarm?.manager,
+            model: def.model?.name ?? rt.cfg.data.model.name,
+            base_url: def.model?.base_url ?? rt.cfg.data.model.base_url,
+            ...(apiKeyEnv ? { api_key_env: apiKeyEnv } : {}),
+            has_key: apiKeyEnv ? !!rt.cfg.secret(apiKeyEnv) : true,
+        };
+    });
+}
 export function swarmAgents(rt) {
     return Object.entries(rt.cfg.data.agents ?? {}).filter(([, d]) => d.swarm && d.swarm.enabled !== false)
-        .map(([name, def]) => ({ name, def, strengths: def.swarm?.strengths ?? ["general"], max: def.swarm?.max_parallel ?? 2, healthy: true, fails: 0 }));
+        .map(([name, def]) => toSwarmAgent(name, def));
 }
-/** One short tool-call request per agent; an agent that does not answer within `ms` is benched for this run. */
+async function probeOnce(rt, def, opts) {
+    const t = Date.now();
+    let status = 0, ok = false, reply, error;
+    const base = (def.model?.base_url ?? rt.cfg.data.model.base_url).replace(/\/+$/, "");
+    const model = def.model?.name ?? rt.cfg.data.model.name;
+    for (let attempt = 0; attempt <= opts.retries; attempt++) {
+        status = 0;
+        ok = false;
+        reply = undefined;
+        error = undefined;
+        const tAttempt = Date.now();
+        rt.telemetry?.startOutcall(model, base);
+        try {
+            const key = def.model?.api_key_env ? rt.cfg.secret(def.model.api_key_env) : undefined;
+            const r = await fetch(`${base}/chat/completions`, {
+                method: "POST",
+                headers: { "content-type": "application/json", ...(key ? { authorization: `Bearer ${key}` } : {}) },
+                signal: AbortSignal.timeout(opts.ms),
+                body: JSON.stringify({ model, max_tokens: opts.maxTokens, stream: false, messages: [{ role: "user", content: opts.prompt }], ...(def.model?.extra_body ?? {}) }),
+            });
+            status = r.status;
+            ok = r.ok;
+            const raw = await r.text().catch(() => "");
+            if (ok) {
+                let inputTokens = 0, outputTokens = 0;
+                try {
+                    const j = JSON.parse(raw);
+                    const content = j?.choices?.[0]?.message?.content ?? j?.choices?.[0]?.text ?? "";
+                    reply = String(content).trim().slice(0, 300);
+                    inputTokens = j?.usage?.prompt_tokens ?? 0;
+                    outputTokens = j?.usage?.completion_tokens ?? 0;
+                }
+                catch {
+                    reply = raw.trim().slice(0, 300);
+                }
+                rt.telemetry?.finishOutcall({ model, baseUrl: base, ok: true, status, ms: Date.now() - tAttempt, inputTokens, outputTokens });
+            }
+            else {
+                error = raw.trim().slice(0, 300) || `HTTP ${status}`;
+                rt.telemetry?.finishOutcall({ model, baseUrl: base, ok: false, status, rateLimited: status === 429, error, ms: Date.now() - tAttempt });
+            }
+        }
+        catch (e) {
+            ok = false;
+            status = -1;
+            error = e?.name === "TimeoutError" ? `timed out after ${Math.round(opts.ms / 1000)}s` : (e?.message ?? "request failed");
+            rt.telemetry?.finishOutcall({ model, baseUrl: base, ok: false, status, error, ms: Date.now() - tAttempt });
+        }
+        if (ok || attempt === opts.retries || !(status === 429 || status >= 500))
+            break;
+        await new Promise((r) => setTimeout(r, [8_000, 25_000][attempt] ?? 25_000));
+    }
+    return { ok, status, ms: Date.now() - t, ...(reply !== undefined ? { reply } : {}), ...(error !== undefined ? { error } : {}) };
+}
+/**
+ * One short request per agent; an agent that does not answer within `ms` is benched (it is checked again later, see
+ * runSwarm). A rate limit (429) or server error is retried twice with a pause: a shared key that is briefly over its
+ * limit benched the two best agents for a whole run (GridSight, 2026-11-28).
+ */
 export async function probeAgents(rt, agents, ms = 90_000) {
     await Promise.all(agents.map(async (a) => {
-        const t = Date.now();
-        try {
-            const key = a.def.model?.api_key_env ? rt.cfg.secret(a.def.model.api_key_env) : undefined;
-            const r = await fetch(`${(a.def.model?.base_url ?? rt.cfg.data.model.base_url).replace(/\/+$/, "")}/chat/completions`, {
-                method: "POST", headers: { "content-type": "application/json", ...(key ? { authorization: `Bearer ${key}` } : {}) }, signal: AbortSignal.timeout(ms),
-                body: JSON.stringify({ model: a.def.model?.name ?? rt.cfg.data.model.name, max_tokens: 16, stream: false, messages: [{ role: "user", content: "Reply OK." }], ...(a.def.model?.extra_body ?? {}) }),
-            });
-            a.healthy = r.ok;
-            if (!r.ok)
-                a.fails++;
-        }
-        catch {
-            a.healthy = false;
+        const r = await probeOnce(rt, a.def, { ms, prompt: "Reply OK.", retries: 2, maxTokens: 16 });
+        a.healthy = r.ok;
+        a.probeStatus = r.status;
+        if (!a.healthy) {
             a.fails++;
+            a.benchedFor ??= "probe";
         }
-        a.probeMs = Date.now() - t;
+        else if (a.benchedFor === "probe" || a.benchedFor === "model")
+            a.benchedFor = undefined;
+        a.probeMs = r.ms;
+    }));
+}
+/** Interactive probe/test for configured swarm agents (including disabled ones) with response text and latency. */
+export async function testSwarmAgents(rt, opts = {}) {
+    const infos = allSwarmAgentDefs(rt);
+    const picked = opts.only?.length ? infos.filter((i) => opts.only.includes(i.name)) : infos;
+    if (opts.only?.length) {
+        for (const n of opts.only)
+            if (!infos.some((i) => i.name === n))
+                throw new Error(`no swarm agent named "${n}" (have: ${infos.map((i) => i.name).join(", ") || "none"})`);
+    }
+    const prompt = (opts.prompt ?? "").trim() || "Reply OK.";
+    const ms = Math.max(2000, Math.min(120_000, opts.timeoutMs ?? 20_000));
+    return Promise.all(picked.map(async (info) => {
+        const def = (rt.cfg.data.agents ?? {})[info.name];
+        const r = await probeOnce(rt, def, { ms, prompt, retries: 0, maxTokens: 64 });
+        return { ...info, healthy: r.ok, status: r.status, ms: r.ms, ...(r.reply !== undefined ? { reply: r.reply } : {}), ...(r.error !== undefined ? { error: r.error } : {}), at: Date.now() };
     }));
 }
 export const swarmWikiDir = (rt) => wikiDir(globalIndexPath(rt.home, rt.cfg.data.capabilities?.global_path));
@@ -80,6 +169,79 @@ export class SwarmManager {
             mkdirSync(dir, { recursive: true });
         this.log = join(dir, "swarm.jsonl");
         this.records = loadRecords(rt);
+        // what each agent finished and failed on this project so far (earlier runs of the same build count too)
+        try {
+            for (const l of readFileSync(this.log, "utf8").split("\n")) {
+                if (!l)
+                    continue;
+                let e;
+                try {
+                    e = JSON.parse(l);
+                }
+                catch {
+                    continue;
+                }
+                const a = this.agents.find((x) => x.name === e.agent);
+                if (!a)
+                    continue;
+                if (e.type === "done")
+                    a.done = (a.done ?? 0) + 1;
+                // only failures recorded as the agent's own (cause: "agent"): before 2026-11-29 rate limits were logged with
+                // modelError false, and that history benched agents that had only been throttled (GridSight restart)
+                if (e.type === "failed" && e.cause === "agent")
+                    a.failed = (a.failed ?? 0) + 1;
+            }
+        }
+        catch { /* first run */ }
+    }
+    /**
+     * An agent that has finished nothing on this project and failed at least `limit` cards is benched for the run, as long as
+     * another healthy agent is left; its waiting cards go to agents that finish (GridSight, 2026-11-28: MiniMax and Laguna
+     * made 465 tool calls and finished no card, while Mistral and Nemotron finished six).
+     */
+    benchNonFinishers(limit = Number(this.rt.cfg.data.kanban.swarm_bench_after ?? 2)) {
+        const out = [];
+        for (const a of this.agents) {
+            if (!a.healthy || (a.done ?? 0) > 0 || (a.failed ?? 0) < limit)
+                continue;
+            if (this.agents.filter((x) => x.healthy && x !== a).length < 1)
+                break;
+            a.healthy = false;
+            a.benchedFor = "skill";
+            out.push(a.name);
+            this.event("bench", { agent: a.name, reason: `no card finished on this project and ${a.failed} failed` });
+        }
+        return out;
+    }
+    /**
+     * A blocked card gets one second chance: it moves to the healthy agent that finishes the most (this project first, then
+     * its record across apps), with fresh attempts. A card is rescued once; after that it waits for a person.
+     */
+    rescueBlocked() {
+        const K = this.rt.kanban, out = [];
+        const healthy = this.agents.filter((a) => a.healthy);
+        if (!healthy.length)
+            return out;
+        const strength = (a) => (a.done ?? 0) + 1 / (1 + (a.failed ?? 0)) + Object.values(this.records[a.name] ?? {}).reduce((n, x) => n + x.done / (x.done + x.failed + 1), 0) / 10;
+        const best = [...healthy].sort((x, y) => strength(y) - strength(x))[0];
+        for (const c of K.list("blocked").filter((x) => x.type !== "epic")) {
+            // blocked only because the model API could not be reached or refused for load: not the card's fault, queue it again
+            if (/rate limit|\b429\b|Too Many Requests|cannot reach model server|UND_ERR_SOCKET|ECONNRESET|ETIMEDOUT|socket hang up|fetch failed/i.test(c.result ?? "")) {
+                K.update(c.id, { status: "ready", attempts: Math.max(0, (c.attempts ?? 1) - 2), same_failures: 0 }, { by: "manager", reason: "blocked by model API errors only" });
+                K.comment(c.id, "Swarm: blocked only by model API errors (unreachable or rate limited), which are not the card's fault; queued again without counting those attempts.", "system");
+                out.push(`${c.key} (API errors) → ready`);
+                continue;
+            }
+            if ((c.comments ?? []).some((k) => /^Swarm rescue:/.test(k.text)))
+                continue;
+            const from = c.assignee ?? "local";
+            const to = best.name === from && healthy.length > 1 ? [...healthy].sort((x, y) => strength(y) - strength(x))[1] : best;
+            K.update(c.id, { status: "ready", assignee: to.name, attempts: 0, same_failures: 0 }, { by: "manager", reason: `swarm rescue → ${to.name}` });
+            K.comment(c.id, `Swarm rescue: blocked with ${from}; the Manager gave it to ${to.name} (finished ${to.done ?? 0} card(s) on this project) with fresh attempts. Read the comments above for what went wrong before. This happens once per card.`, "system");
+            this.event("assign", { card: c.key, kind: kindOf(c), agent: to.name, from, rescue: true });
+            out.push(`${c.key} → ${to.name}`);
+        }
+        return out;
     }
     event(type, data) {
         if (type === "start" && data.card)
@@ -96,15 +258,22 @@ export class SwarmManager {
      */
     assign() {
         const K = this.rt.kanban;
-        const healthy = this.agents.filter((a) => a.healthy);
-        if (!healthy.length)
+        const all = this.agents.filter((a) => a.healthy);
+        if (!all.length)
             return 0;
+        // agents cooling down after a rate limit take no cards while another agent answers (GridSight, 2026-11-29: the
+        // rebalancer moved Mistral's card to Nemotron, which had more free slots but answered every card with 429)
+        const now = Date.now(), cooling = (a) => (a.coolUntil ?? 0) > now;
+        const healthy = all.some((a) => !cooling(a)) ? all.filter((a) => !cooling(a)) : all;
+        // only cards that can start now count as an agent's queue: cards waiting on unfinished dependencies made idle agents look
+        // full while every startable card sat with one busy agent (GridSight: 4 startable cards on Mistral, Nemotron idle)
+        const startable = new Set(K.ready().map((c) => c.id));
         const running = {}, waiting = {};
         for (const c of K.list())
             if (c.assignee && c.type !== "epic") {
                 if (c.status === "running")
                     running[c.assignee] = (running[c.assignee] ?? 0) + 1;
-                else if (c.status === "ready")
+                else if (c.status === "ready" && startable.has(c.id))
                     waiting[c.assignee] = (waiting[c.assignee] ?? 0) + 1;
             }
         const room = (a) => a.max - (running[a.name] ?? 0) - (waiting[a.name] ?? 0);
@@ -112,7 +281,10 @@ export class SwarmManager {
         // a fixed order (priority, then card number) so the same board is always assigned the same way
         const num = (c) => Number((c.key ?? "").replace(/\D/g, "")) || 0;
         for (const c of K.list("ready").filter((x) => x.type !== "epic").sort((x, y) => (y.priority ?? 0) - (x.priority ?? 0) || (x.key ?? "").length - (y.key ?? "").length || num(x) - num(y))) {
-            const cur = this.agents.find((a) => a.name === c.assignee);
+            const found = this.agents.find((a) => a.name === c.assignee);
+            const cur = found && healthy.includes(found) ? found : found && !found.healthy ? found : found ? { ...found, healthy: false } : undefined;
+            if (cur?.healthy && !startable.has(c.id))
+                continue; // not startable yet: decide when it is
             // keep it where it is when that agent is healthy, can start it soon, and no other agent is clearly less loaded (PrakritTattva:
             // one agent kept 8 of 9 cards because it had room, while the other finished one and waited); or when nobody else has room
             const loadOf = (a) => ((running[a.name] ?? 0) + (waiting[a.name] ?? 0)) / a.max;
@@ -142,10 +314,21 @@ export class SwarmManager {
         const a = this.agents.find((x) => x.name === c.assignee);
         if (!a)
             return;
+        // a rate limit is not an outage: the card already waits out its back-off, and benching the agent for it ended a run
+        // with its only agent benched (pixel4a-lab, 2026-11-29); outages (no answer, empty replies) still count
         if (ok)
             a.fails = 0;
-        else if (modelError)
+        else if (modelError && !isRateLimit(c.result))
             a.fails++;
+        // a throttled agent gets no new cards for a while; its waiting cards go to agents that answer
+        if (!ok && isRateLimit(c.result)) {
+            a.coolUntil = Date.now() + COOL_MS;
+            this.event("cool", { agent: a.name, until: new Date(Date.now() + COOL_MS).toISOString() });
+        }
+        if (ok)
+            a.done = (a.done ?? 0) + 1;
+        else if (!modelError)
+            a.failed = (a.failed ?? 0) + 1;
         const kind = kindOf(c), t0 = this.started.get(c.key ?? ""), minutes = t0 ? Math.round((Date.now() - t0) / 6000) / 10 : undefined;
         if (!modelError) { // a model outage is not the agent's skill
             const r = ((this.records[a.name] ??= {})[kind] ??= { done: 0, failed: 0, minutes: [] });
@@ -157,9 +340,10 @@ export class SwarmManager {
             else
                 r.failed++;
         }
-        this.event(ok ? "done" : "failed", { card: c.key, agent: a.name, kind, modelError, minutes });
+        this.event(ok ? "done" : "failed", { card: c.key, agent: a.name, kind, modelError, minutes, ...(ok ? {} : { cause: modelError ? "provider" : "agent" }) });
         if (a.fails >= 3 && a.healthy) {
             a.healthy = false;
+            a.benchedFor = "model";
             this.event("bench", { agent: a.name, reason: "3 model errors in a row" });
         }
     }
@@ -179,142 +363,215 @@ export function holdTicker(rt) {
     t.unref();
     return () => clearInterval(t);
 }
+function sleepOrAbort(ms, signal) {
+    if (!signal)
+        return new Promise((r) => setTimeout(r, ms));
+    if (signal.aborted)
+        return Promise.resolve();
+    return new Promise((r) => {
+        const onAbort = () => { clearTimeout(t); r(); };
+        const t = setTimeout(() => { signal.removeEventListener("abort", onAbort); r(); }, ms);
+        signal.addEventListener("abort", onAbort, { once: true });
+    });
+}
+/** HTTP 429 / "rate limited": wait and retry, never a reason to bench. */
+/** How long an agent takes no new cards after a rate limit. */
+export const COOL_MS = 10 * 60_000;
+export function isRateLimit(result) {
+    return /rate limit|too many requests|\b429\b/i.test(result ?? "");
+}
+/** A card result caused by the provider, not the agent: these never count against its record or bench it. A rate limit
+ *  (HTTP 429) is one: two swarms on one NVIDIA account hit it within seconds (pixel4a-lab, 2026-11-29). */
+export function isModelError(result) {
+    return /model server|cannot reach|empty response|authentication|rate limit|too many requests|\b429\b/i.test(result ?? "");
+}
+/** The folder whose git checkout the swarm prepares: the explicit one, else the active board's project, else a card's
+ *  folder, else the current directory. */
+export function swarmProjectDir(K, explicit) {
+    return explicit ?? K.boards.projectOf(K.boards.activeId()) ?? K.list().find((c) => c.cwd)?.cwd ?? process.cwd();
+}
 /** Run the active board with the swarm until it is finished, blocked, out of time or a STOP file appears. */
 export async function runSwarm(rt, o = {}) {
     const K = rt.kanban;
     const out = o.log ?? ((l) => console.log(l));
+    const prevPin = rt.kanban.boards.pinnedId() ?? null;
     if (o.board)
         rt.kanban.boards.pin(o.board);
-    // cards of this board left "running" by a stopped swarm go back in the queue (this board only)
-    const back = rt.kanban.recover(rt.kanban.boards.activeId());
-    if (back.length)
-        (o.log ?? console.log)(`swarm: re-queued ${back.length} card(s) left running by an earlier stop: ${back.map((c) => c.key).join(", ")}`);
-    const all = swarmAgents(rt);
-    const agents = o.only?.length ? all.filter((a) => o.only.includes(a.name)) : all;
-    if (o.only?.length)
-        for (const n of o.only)
-            if (!all.some((a) => a.name === n))
-                throw new Error(`no swarm agent named "${n}" (have: ${all.map((a) => a.name).join(", ")})`);
-    if (!agents.length)
-        throw new Error("no swarm agents: add agents.<name>.swarm in config.yaml");
-    const project = o.project ?? K.list().find((c) => c.cwd)?.cwd ?? process.cwd();
     try {
-        ensureRepo(project, out);
-    }
-    catch (e) {
-        out(`  git check skipped: ${e.message.split("\n")[0]}`);
-    }
-    // cards held for review only because their worktree could not merge: try the merge again now
-    for (const c of rt.kanban.list("review").filter((x) => x.worktree && (x.comments ?? []).some((k) => /^Could not merge/.test(k.text)))) {
-        rt.kanban.update(c.id, { status: "done" }, { by: "system", reason: "retry the worktree merge" });
-        await rt.kanban.mergeCardWorktree(c.id).catch(() => undefined);
-        const after = rt.kanban.get(c.id);
-        out(`  ${c.key}: worktree merge retried → ${after?.status}`);
-    }
-    const mgr = new SwarmManager(rt, agents, project);
-    rt.cfg.data.kanban.workers = Math.min(30, o.max ?? agents.reduce((n, a) => n + a.max, 0));
-    out(`swarm: ${agents.length} agents, at most ${rt.cfg.data.kanban.workers} cards at once; probing endpoints…`);
-    await probeAgents(rt, agents, (o.probeS ?? 240) * 1000);
-    for (const a of agents) {
-        out(`  ${a.healthy ? "✓" : "✗"} ${a.name.padEnd(10)} ${a.def.model?.name ?? "(main model)"} strengths ${a.strengths.join(",")} max ${a.max} (${Math.round((a.probeMs ?? 0) / 1000)} s)`);
-        mgr.event("probe", { agent: a.name, healthy: a.healthy, ms: a.probeMs, model: a.def.model?.name ?? rt.cfg.data.model.name, strengths: a.strengths });
-    }
-    if (o.count && o.count > 0) {
-        // keep the N best agents: healthy first, then the better overall record, then the faster probe
-        const rec = (a) => { const r = mgr.records[a.name] ?? {}; const d = Object.values(r).reduce((n, x) => n + x.done, 0), f = Object.values(r).reduce((n, x) => n + x.failed, 0); return (d + 1) / (d + f + 2); };
-        const keep = new Set([...agents].filter((a) => a.healthy).sort((x, y) => rec(y) - rec(x) || (x.probeMs ?? 0) - (y.probeMs ?? 0)).slice(0, o.count).map((a) => a.name));
-        for (const a of agents)
-            if (a.healthy && !keep.has(a.name)) {
-                a.healthy = false;
-                mgr.event("bench", { agent: a.name, reason: `not one of the ${o.count} agent(s) chosen for this run` });
-            }
-        // the card limit follows the agents kept, not every agent in the config
-        rt.cfg.data.kanban.workers = Math.min(30, o.max ?? agents.filter((a) => keep.has(a.name)).reduce((n, a) => n + a.max, 0));
-        out(`swarm: running ${keep.size} agent(s): ${[...keep].join(", ")}, at most ${rt.cfg.data.kanban.workers} cards at once`);
-        if (keep.size < o.count)
-            out(`swarm: only ${keep.size} healthy agent(s) for the ${o.count} asked`);
-    }
-    if (o.probeOnly)
-        return { done: 0, open: 0, log: mgr.log, reason: "probe only" };
-    mgr.assign();
-    mgr.event("board", { project: basename(project), cards: K.list().filter((c) => c.type !== "epic" && ["ready", "running", "blocked", "review", "done"].includes(c.status)).map((c) => ({ key: c.key, title: c.title, status: c.status, agent: c.assignee ?? null, kind: kindOf(c) })) });
-    const seen = new Map();
-    // tool activity for the timeline (what each agent is doing right now): which file it writes, which command it runs
-    const onEv = (ev) => {
-        if (ev.type !== "tool_start")
-            return;
-        const c = K.list("running").find((x) => x.session_id === ev.sessionId);
-        if (!c)
-            return;
-        const a = ev.args ?? {};
-        const what = String(a.path ?? a.file ?? a.command ?? a.query ?? a.url ?? "").replace(project + "/", "").slice(0, 120);
-        mgr.event("tool", { card: c.key, agent: c.assignee ?? "local", tool: ev.name, what });
-    };
-    rt.on("event", onEv);
-    const release = holdTicker(rt);
-    const stopAt = o.minutes ? Date.now() + o.minutes * 60_000 : Infinity;
-    let reason = "";
-    try {
-        for (;;) {
-            if (existsSync(join(project, "STOP")) || Date.now() > stopAt) {
-                reason = "stop requested";
-                break;
-            }
-            mgr.assign();
-            const started = await K.tick();
-            let finished = false;
-            for (const c of K.list()) {
-                const prev = seen.get(c.id);
-                if (prev === c.status)
-                    continue;
-                seen.set(c.id, c.status);
-                if (c.status === "running" && prev !== undefined) {
-                    mgr.event("start", { card: c.key, agent: c.assignee ?? "local", title: c.title });
-                    out(`  ▶ ${c.key} → ${c.assignee ?? "local"}: ${c.title.slice(0, 70)}`);
-                }
-                if (prev === "running" && c.status !== "running") {
-                    finished = true;
-                    const modelErr = /model server|cannot reach|empty response|authentication/i.test(c.result ?? "");
-                    mgr.noteResult(c, c.status === "done", modelErr);
-                    out(`  ${c.status === "done" ? "✔" : "↺"} ${c.key} (${c.assignee ?? "local"}) → ${c.status}`);
-                }
-            }
-            if (finished)
-                try {
-                    writeSwarmWiki(rt, project, mgr);
-                }
-                catch { /* next round */ } // the wiki stays current during the run
-            if (!K.list().filter((c) => c.type !== "epic" && ["ready", "running"].includes(c.status)).length) {
-                reason = "board finished";
-                break;
-            }
-            if (!started && !K.list("running").length && !K.ready().length) {
-                reason = "nothing can start (blocked or waiting on dependencies)";
-                break;
-            }
-            await new Promise((r) => setTimeout(r, (o.intervalS ?? 20) * 1000));
+        // cards of this board left "running" by a stopped swarm go back in the queue (this board only)
+        const back = rt.kanban.recover(rt.kanban.boards.activeId());
+        if (back.length)
+            (o.log ?? console.log)(`swarm: re-queued ${back.length} card(s) left running by an earlier stop: ${back.map((c) => c.key).join(", ")}`);
+        const all = swarmAgents(rt);
+        const agents = o.only?.length ? all.filter((a) => o.only.includes(a.name)) : all;
+        if (o.only?.length)
+            for (const n of o.only)
+                if (!all.some((a) => a.name === n))
+                    throw new Error(`no swarm agent named "${n}" (have: ${all.map((a) => a.name).join(", ")})`);
+        if (!agents.length)
+            throw new Error("no swarm agents: add agents.<name>.swarm in config.yaml");
+        // the board's own project first: falling back to process.cwd() stashed the harness repo's uncommitted work when the
+        // swarm was started from the harness checkout for a board whose project is a nested repo (pixel4a-lab, 2026-11-29)
+        const project = swarmProjectDir(K, o.project);
+        try {
+            ensureRepo(project, out);
         }
-        out(`swarm: ${reason}; waiting for running cards`);
-        while (K.list("running").length)
-            await new Promise((r) => setTimeout(r, 10_000));
-        await K.drain?.();
+        catch (e) {
+            out(`  git check skipped: ${e.message.split("\n")[0]}`);
+        }
+        // cards held for review only because their worktree could not merge: try the merge again now
+        for (const c of rt.kanban.list("review").filter((x) => x.worktree && (x.comments ?? []).some((k) => /^Could not merge/.test(k.text)))) {
+            rt.kanban.update(c.id, { status: "done" }, { by: "system", reason: "retry the worktree merge" });
+            await rt.kanban.mergeCardWorktree(c.id).catch(() => undefined);
+            const after = rt.kanban.get(c.id);
+            out(`  ${c.key}: worktree merge retried → ${after?.status}`);
+        }
+        const mgr = new SwarmManager(rt, agents, project);
+        rt.cfg.data.kanban.workers = Math.min(30, o.max ?? agents.reduce((n, a) => n + a.max, 0));
+        out(`swarm: ${agents.length} agents, at most ${rt.cfg.data.kanban.workers} cards at once; probing endpoints…`);
+        await probeAgents(rt, agents, (o.probeS ?? 240) * 1000);
+        for (const a of agents) {
+            out(`  ${a.healthy ? "✓" : "✗"} ${a.name.padEnd(10)} ${a.def.model?.name ?? "(main model)"} strengths ${a.strengths.join(",")} max ${a.max} (${Math.round((a.probeMs ?? 0) / 1000)} s)`);
+            mgr.event("probe", { agent: a.name, healthy: a.healthy, ms: a.probeMs, model: a.def.model?.name ?? rt.cfg.data.model.name, strengths: a.strengths });
+        }
+        if (o.count && o.count > 0) {
+            // keep the N best agents: healthy first, then the better overall record, then the faster probe
+            const rec = (a) => { const r = mgr.records[a.name] ?? {}; const d = Object.values(r).reduce((n, x) => n + x.done, 0), f = Object.values(r).reduce((n, x) => n + x.failed, 0); return (d + 1) / (d + f + 2); };
+            const keep = new Set([...agents].filter((a) => a.healthy).sort((x, y) => rec(y) - rec(x) || (x.probeMs ?? 0) - (y.probeMs ?? 0)).slice(0, o.count).map((a) => a.name));
+            for (const a of agents)
+                if (a.healthy && !keep.has(a.name)) {
+                    a.healthy = false;
+                    mgr.event("bench", { agent: a.name, reason: `not one of the ${o.count} agent(s) chosen for this run` });
+                }
+            // the card limit follows the agents kept, not every agent in the config
+            rt.cfg.data.kanban.workers = Math.min(30, o.max ?? agents.filter((a) => keep.has(a.name)).reduce((n, a) => n + a.max, 0));
+            out(`swarm: running ${keep.size} agent(s): ${[...keep].join(", ")}, at most ${rt.cfg.data.kanban.workers} cards at once`);
+            if (keep.size < o.count)
+                out(`swarm: only ${keep.size} healthy agent(s) for the ${o.count} asked`);
+        }
+        if (o.probeOnly)
+            return { done: 0, open: 0, log: mgr.log, reason: "probe only" };
+        mgr.assign();
+        mgr.event("board", { project: basename(project), cards: K.list().filter((c) => c.type !== "epic" && ["ready", "running", "blocked", "review", "done"].includes(c.status)).map((c) => ({ key: c.key, title: c.title, status: c.status, agent: c.assignee ?? null, kind: kindOf(c) })) });
+        const seen = new Map();
+        // tool activity for the timeline (what each agent is doing right now): which file it writes, which command it runs
+        const onEv = (ev) => {
+            if (ev.type !== "tool_start")
+                return;
+            const c = K.list("running").find((x) => x.session_id === ev.sessionId);
+            if (!c)
+                return;
+            const a = ev.args ?? {};
+            const what = String(a.path ?? a.file ?? a.command ?? a.query ?? a.url ?? "").replace(project + "/", "").slice(0, 120);
+            mgr.event("tool", { card: c.key, agent: c.assignee ?? "local", tool: ev.name, what });
+        };
+        rt.on("event", onEv);
+        const release = holdTicker(rt);
+        let lastReprobe = Date.now();
+        const stopAt = o.minutes ? Date.now() + o.minutes * 60_000 : Infinity;
+        let reason = "";
+        try {
+            for (;;) {
+                if (o.signal?.aborted || existsSync(join(project, "STOP")) || Date.now() > stopAt) {
+                    reason = "stop requested";
+                    break;
+                }
+                // agents benched by a failed probe or model errors are checked again every 10 minutes and rejoin when they answer
+                if (Date.now() - lastReprobe > 10 * 60_000) {
+                    lastReprobe = Date.now();
+                    try {
+                        const gone = (await import("../tools/backends.js")).reapOrphans([project]);
+                        if (gone.length) {
+                            out(`swarm: stopped ${gone.length} orphaned process(es) left in ${project}`);
+                            mgr.event("reap", { pids: gone });
+                        }
+                    }
+                    catch { /* best effort */ }
+                    const away = agents.filter((a) => !a.healthy && ["probe", "model"].includes(a.benchedFor));
+                    if (away.length) {
+                        await probeAgents(rt, away, 60_000);
+                        for (const a of away.filter((x) => x.healthy)) {
+                            a.fails = 0;
+                            mgr.event("unbench", { agent: a.name, reason: "answered again" });
+                            out(`swarm: ${a.name} answers again and rejoins`);
+                        }
+                    }
+                }
+                const benched = mgr.benchNonFinishers();
+                if (benched.length)
+                    out(`swarm: benched ${benched.join(", ")} (no card finished on this project)`);
+                const rescued = mgr.rescueBlocked();
+                if (rescued.length)
+                    out(`swarm: second chance for blocked card(s): ${rescued.join(", ")}`);
+                mgr.assign();
+                const started = await K.tick();
+                let finished = false;
+                for (const c of K.list()) {
+                    const prev = seen.get(c.id);
+                    if (prev === c.status)
+                        continue;
+                    seen.set(c.id, c.status);
+                    if (c.status === "running" && prev !== undefined) {
+                        mgr.event("start", { card: c.key, agent: c.assignee ?? "local", title: c.title });
+                        out(`  ▶ ${c.key} → ${c.assignee ?? "local"}: ${c.title.slice(0, 70)}`);
+                    }
+                    if (prev === "running" && c.status !== "running") {
+                        finished = true;
+                        const modelErr = isModelError(c.result);
+                        mgr.noteResult(c, c.status === "done", modelErr);
+                        out(`  ${c.status === "done" ? "✔" : "↺"} ${c.key} (${c.assignee ?? "local"}) → ${c.status}`);
+                    }
+                }
+                if (finished)
+                    try {
+                        writeSwarmWiki(rt, project, mgr);
+                    }
+                    catch { /* next round */ } // the wiki stays current during the run
+                if (!K.list().filter((c) => c.type !== "epic" && ["ready", "running"].includes(c.status)).length) {
+                    reason = "board finished";
+                    break;
+                }
+                if (!started && !K.list("running").length && !K.ready().length) {
+                    // cards that only wait out a rate-limit back-off are not "nothing to do": sleep until the first may run again
+                    // (pixel4a-lab, 2026-11-29: the run ended at once while three ready cards sat in a 10-minute back-off)
+                    const next = K.nextRetry();
+                    if (next && next < stopAt) {
+                        out(`swarm: waiting for a rate-limit back-off until ${new Date(next).toLocaleTimeString()}`);
+                        await sleepOrAbort(Math.max(5_000, next - Date.now() + 1_000), o.signal);
+                        continue;
+                    }
+                    reason = "nothing can start (blocked or waiting on dependencies)";
+                    break;
+                }
+                await sleepOrAbort((o.intervalS ?? 20) * 1000, o.signal);
+            }
+            out(`swarm: ${reason}; waiting for running cards`);
+            while (!o.signal?.aborted && K.list("running").length)
+                await sleepOrAbort(10_000, o.signal);
+            if (!o.signal?.aborted)
+                await K.drain?.();
+        }
+        finally {
+            rt.off("event", onEv);
+            release();
+        }
+        const cards = K.list().filter((c) => c.type !== "epic");
+        const done = cards.filter((c) => c.status === "done").length;
+        mgr.event("finish", { reason, done, open: cards.length - done });
+        try {
+            const pages = writeSwarmWiki(rt, project, mgr);
+            out(`swarm wiki: ${pages.join(", ")}`);
+        }
+        catch (e) {
+            out(`swarm wiki not written: ${e.message}`);
+        }
+        out(`swarm timeline: ${mgr.log}`);
+        return { done, open: cards.length - done, log: mgr.log, reason };
     }
     finally {
-        rt.off("event", onEv);
-        release();
+        if (o.board)
+            rt.kanban.boards.pin(prevPin);
     }
-    const cards = K.list().filter((c) => c.type !== "epic");
-    const done = cards.filter((c) => c.status === "done").length;
-    mgr.event("finish", { reason, done, open: cards.length - done });
-    try {
-        const pages = writeSwarmWiki(rt, project, mgr);
-        out(`swarm wiki: ${pages.join(", ")}`);
-    }
-    catch (e) {
-        out(`swarm wiki not written: ${e.message}`);
-    }
-    out(`swarm timeline: ${mgr.log}`);
-    return { done, open: cards.length - done, log: mgr.log, reason };
 }
 /** The harness repo's media/swarm folder (live view page and video recorder). */
 export const swarmMediaDir = () => resolve(dirname(fileURLToPath(import.meta.url)), "../../../media/swarm");
@@ -341,6 +598,8 @@ export async function recordSwarmVideos(project, app, outDir, log = console.log)
  * (with a .gitignore for the harness's own files) when there is none, and report a dirty checkout.
  */
 export function ensureRepo(dir, log = console.log) {
+    if (resolve(dir) === resolve(homedir()))
+        throw new Error(`refusing to initialize/stash git in home directory (${dir})`);
     const git = (...a) => execFileSync("git", a, { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
     if (!existsSync(join(dir, ".git")))
         git("init", "-q", "-b", "main");

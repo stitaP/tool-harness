@@ -59,6 +59,9 @@ export interface Card {
     /** the last failure's signature and how many attempts in a row failed the same way (same twice: retrying will not help) */
     last_failure?: string;
     same_failures?: number;
+    /** the model API refused for load this many times in a row; the card is not offered again before retry_after (ms) */
+    rate_limited?: number;
+    retry_after?: number;
     /** kanban.worktrees: the git worktree this card's worker uses until the card is merged */
     worktree?: {
         path: string;
@@ -170,6 +173,14 @@ export declare function missingCheckPaths(cwd: string, testCmd: string): string[
  */
 export declare function importClosure(cwd: string, files: string[]): string[];
 /** The folders and files a check command runs, existing or not (pytest legal → legal; python scripts/x.py → scripts/x.py). */
+/**
+ * The code a card removed from its files (deleted lines of `git diff <before its first commit>..HEAD`), for a restore card:
+ * with a small context window the model had no room to dig it out with git show before it was pushed to write
+ * (DineFlow US0456 was blocked twice asking to read). Capped; empty when there is no history.
+ */
+export declare function removedCode(cwd: string, key: string, files: string[], max?: number, focus?: string[]): string;
+/** What a check calls: the URL paths (/api/orders, /events) and imported names in its test files. */
+export declare function focusOf(cwd: string, testCmd: string): string[];
 export declare function checkPathsOf(cwd: string, testCmd: string): string[];
 /**
  * A fingerprint of the work in the folder (tracked changes and untracked files), so the no-progress stop counts real
@@ -330,6 +341,8 @@ export declare class KanbanBoard {
      * and the test command. A worker's goal loop asks this after each turn instead of a judge model; the reason carries
      * the real failure (the test output), which is what the next turn needs to fix.
      */
+    /** Merge the base branch into a worktree card that conflicted with it before; the conflict as a sentence, or "". */
+    private catchUpWithBase;
     quickCheck(ref: string): Promise<{
         done: boolean;
         reason: string;
@@ -342,6 +355,8 @@ export declare class KanbanBoard {
      * work touch. Empty when there is no filter, no git, or one matching file is the card's.
      */
     private othersTestsOnly;
+    /** Fixed-answer stub routes in the files this card changed (committed under its key, or uncommitted now). */
+    private stubRoutesOf;
     /** Run the card's test command. The result is stored on the card. */
     runTests(ref: string): Promise<TestResult>;
     /** Move a card to done only if its tests pass. */
@@ -412,10 +427,49 @@ export declare class KanbanBoard {
     /** Re-run tests for done cards; a failure reopens the card and files a linked bug. */
     regression(ref?: string): Promise<string>;
     ready(): Card[];
+    /** When the next card held back by a model API back-off may run (ms), or 0 when none is waiting. */
+    nextRetry(): number;
     /** a card assigned to a swarm agent (config agents.<name>.swarm) is worked here, as that agent */
     isSwarmAgent(name?: string): boolean;
+    /** Agent is eligible to run on a board: either enabled in swarm OR configured cleanly & selected on board. */
+    canRunAgent(name?: string, boardId?: string): boolean;
     /** cards each agent is working now */
     activeByAgent(): Record<string, number>;
+    /** Inventory of all agents & models with live busy/free status for board assignment UI and smart model-to-story routing. */
+    availableAgentsForBoard(boardRef?: string): {
+        name: string;
+        model: string;
+        base_url: string;
+        strengths: string[];
+        max_parallel: number;
+        has_key: boolean;
+        enabled: boolean;
+        busy_count: number;
+        queued_count: number;
+        free: boolean;
+        selected: boolean;
+    }[];
+    /**
+     * Smartly match models to user stories on a board based on selected board agents,
+     * free/unassigned agent preference, story kind (ui/backend/ml/tests/docs/research),
+     * model strengths, telemetry health, and balanced concurrency load.
+     */
+    allocateModelsForBoard(boardRef?: string, opts?: {
+        reassign?: boolean;
+        onlyFree?: boolean;
+    }): {
+        board_id: string;
+        board_name: string;
+        candidates: string[];
+        free_unassigned: string[];
+        assignments: {
+            key: string;
+            title: string;
+            kind: string;
+            assignee: string;
+            model: string;
+        }[];
+    };
     /** Hybrid mode: the keys of open cards assigned to an external worker, which the commit hook also accepts. */
     writeExternalKeys(gitDir: string): void;
     /** Put cards that were left running by a crash or power cut back on the queue. */

@@ -26,10 +26,17 @@ export function activity(rt, sessionId, n = 8) {
 function unmet(c, byId) {
     return c.depends_on.map((d) => byId.get(d)).filter((d) => !!d && d.status !== "done").map((d) => d.key ?? d.id);
 }
+function modelOfAssignee(rt, assignee) {
+    if (!assignee || assignee === "local" || assignee === "default")
+        return rt.cfg.data.model.name;
+    return rt.cfg.data.agents?.[assignee]?.model?.name ?? rt.cfg.data.model.name;
+}
 function slim(rt, c, byId) {
     const waiting = unmet(c, byId);
+    const assignee = c.assignee ?? "local";
     return {
         id: c.id, key: c.key ?? c.id, type: c.type ?? "task", kind: c.kind ?? null, section: c.section ?? null, title: c.title, status: c.status,
+        assignee, assignee_model: modelOfAssignee(rt, c.assignee),
         display: c.status === "ready" && waiting.length ? "waiting" : c.status, waits_on: waiting,
         parent: c.parent ?? null, priority: c.priority, attempts: c.attempts, criteria: c.acceptance?.length ?? 0, cases: c.test_cases?.length ?? 0, summary: c.summary ?? "",
         depends_on: c.depends_on.map((d) => byId.get(d)?.key ?? d), updated_at: c.updated_at, created_at: c.created_at, session_id: c.session_id ?? null,
@@ -51,9 +58,9 @@ export function boardSummary(rt, boardRef) {
         const n = (st) => kids.filter((k) => k.display === st).length;
         return { key: e.key, title: e.title, status: e.status, total: kids.length, done: n("done"), running: n("running"), blocked: n("blocked"), review: n("review"), waiting: n("waiting"), ready: n("ready") };
     });
-    const working = all.filter((c) => c.status === "running" && c.type !== "epic").map((c) => ({ key: c.key ?? c.id, title: c.title, active: rt.kanban.isActive(c.id), attempts: c.attempts, session_id: c.session_id ?? null, activity: activity(rt, c.session_id, 4) }));
+    const working = all.filter((c) => c.status === "running" && c.type !== "epic").map((c) => ({ key: c.key ?? c.id, title: c.title, assignee: c.assignee ?? "local", assignee_model: modelOfAssignee(rt, c.assignee), active: rt.kanban.isActive(c.id), attempts: c.attempts, session_id: c.session_id ?? null, activity: activity(rt, c.session_id, 4) }));
     const recent = all.flatMap((c) => (c.history ?? []).map((h) => ({ ...h, key: c.key ?? c.id, title: c.title }))).sort((a, b) => b.at - a.at).slice(0, 15);
-    return { now: Date.now(), board: { id: board.id, name: board.name, archived: !!board.archived, active: board.id === K.boards.activeId(), description: board.description ?? "", draft: !!board.draft, design: board.design ?? "", project: board.project ?? "", project_id: board.project_id ?? "", cwd: K.cwdOf({ board: board.id }) }, boards: K.boards.list({ archived: "all" }), projects: K.projects.list({ archived: "all" }).map((p) => ({ id: p.id, name: p.name, archived: !!p.archived, active: p.active, folders: p.folders, boards: p.boards.map((b) => b.id), description: p.description ?? "" })), enabled: rt.cfg.data.kanban.enabled, workers: rt.cfg.data.kanban.workers, counts, total: work.length, epics, cards, working, recent };
+    return { now: Date.now(), board: { id: board.id, name: board.name, archived: !!board.archived, active: board.id === K.boards.activeId(), description: board.description ?? "", draft: !!board.draft, design: board.design ?? "", project: board.project ?? "", project_id: board.project_id ?? "", cwd: K.cwdOf({ board: board.id }), agents: board.agents ?? [], use_free_agents: !!board.use_free_agents }, available_agents: K.availableAgentsForBoard(board.id), boards: K.boards.list({ archived: "all" }), projects: K.projects.list({ archived: "all" }).map((p) => ({ id: p.id, name: p.name, archived: !!p.archived, active: p.active, folders: p.folders, boards: p.boards.map((b) => b.id), description: p.description ?? "" })), enabled: rt.cfg.data.kanban.enabled, workers: rt.cfg.data.kanban.workers, counts, total: work.length, epics, cards, working, recent };
 }
 function evidenceRoot(rt, c) { return join(rt.kanban.cwdOf(c), ".stitap", "evidence", c.key ?? c.id); }
 function listEvidence(root) {
@@ -81,7 +88,8 @@ export function cardDetail(rt, ref) {
     const bd = c.board ? rt.kanban.boards.get(c.board) : null;
     const files = listEvidence(root);
     return {
-        ...c, board_info: bd ? { id: bd.id, name: bd.name, archived: !!bd.archived, active: bd.id === rt.kanban.boards.activeId() } : null, links_view: rt.kanban.boards.linksOf(c), depends_on_keys: c.depends_on.map((d) => byId.get(d)?.key ?? d), active: rt.kanban.isActive(c.id),
+        ...c, assignee_model: modelOfAssignee(rt, c.assignee), available_agents: rt.kanban.availableAgentsForBoard(c.board),
+        board_info: bd ? { id: bd.id, name: bd.name, archived: !!bd.archived, active: bd.id === rt.kanban.boards.activeId(), agents: bd.agents ?? [], use_free_agents: !!bd.use_free_agents } : null, links_view: rt.kanban.boards.linksOf(c), depends_on_keys: c.depends_on.map((d) => byId.get(d)?.key ?? d), active: rt.kanban.isActive(c.id),
         activity: activity(rt, c.session_id, 12), cwd_resolved: rt.kanban.cwdOf(c),
         evidence: { dir: root, shots: files.filter((f) => /\.(png|jpe?g|webp)$/i.test(f)), other: files.filter((f) => !/\.(png|jpe?g|webp)$/i.test(f)) },
         report: existsSync(join(root, "report.md")) ? readFileSync(join(root, "report.md"), "utf8").slice(0, 8000) : null,

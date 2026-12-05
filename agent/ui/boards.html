@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boards · stitaP</title>
+<style>
+:root{--bg:#000;--surface:#0b0b0b;--raised:#121212;--line:#1e1e1e;--line2:#2a2a2a;--ink:#f5f5f5;--mute:#8b8b8b;--faint:#555;--ok:#e8e8e8;--bad:#ff6b6b;--live:#7ee0a1;--warn:#e6c36a;
+  --f:"Inter",ui-sans-serif,-apple-system,"Helvetica Neue",Arial,sans-serif;--m:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--f)}
+header{display:flex;align-items:baseline;gap:16px;padding:20px 24px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+h1{font-size:18px;margin:0;font-weight:600;letter-spacing:-.01em}
+.sub{color:var(--mute);font-size:12px}
+.controls{margin-left:auto;display:flex;gap:14px;align-items:center;color:var(--mute);font-size:12px}
+.controls label{display:flex;gap:6px;align-items:center;cursor:pointer}
+main{padding:16px 24px 40px;max-width:1400px}
+.totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:18px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.tile b{display:block;font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
+.tile span{color:var(--mute);font-size:12px}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);font-weight:600;margin:22px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.card.live{border-color:#1f3a2a}
+.top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.name{font-weight:600;font-size:15px}
+.tag{font:11px var(--m);color:var(--mute);border:1px solid var(--line2);border-radius:999px;padding:1px 8px}
+.tag.live{color:var(--live);border-color:#1f3a2a}
+.tag.idle{color:var(--faint)}
+.pct{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:600}
+.bar{height:6px;background:var(--raised);border-radius:3px;overflow:hidden;margin:10px 0 8px;display:flex}
+.bar i{display:block;height:100%}
+.st{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+.st em{font-style:normal;color:var(--ink)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;vertical-align:middle}
+.proj{font:11px var(--m);color:var(--faint);margin-top:6px;word-break:break-all}
+table{width:100%;border-collapse:collapse;margin-top:10px;font-size:12px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:4px 6px;border-top:1px solid var(--line)}
+th{color:var(--mute);font-weight:500}
+td.n{text-align:right}
+.bad{color:var(--bad)}.warn{color:var(--warn)}.ok{color:var(--live)}
+.run{margin-top:8px;font-size:12px}
+.run div{display:flex;gap:8px;padding:2px 0}
+.run .k{font-family:var(--m);color:var(--mute);min-width:64px}
+.run .a{margin-left:auto;font-family:var(--m);color:var(--live)}
+.jobs td{font-family:var(--m);font-size:11px;word-break:break-all}
+a{color:var(--ink)}
+.empty{color:var(--faint);font-size:12px}
+.err{color:var(--bad);padding:24px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Boards</h1>
+  <span class="sub" id="when">loading…</span>
+  <div class="controls">
+    <label><input type="checkbox" id="showAll"> show empty and archived</label>
+    <a href="#" id="swarmLink">swarm view</a>
+  </div>
+</header>
+<main>
+  <div class="totals" id="totals"></div>
+  <h2>Being worked on now</h2>
+  <div class="grid" id="live"></div>
+  <h2>Other boards</h2>
+  <div class="grid" id="rest"></div>
+  <h2>Harness jobs</h2>
+  <div class="card"><table class="jobs" id="jobs"></table></div>
+</main>
+<script>
+const COLORS = { done: "#e8e8e8", running: "#7ee0a1", review: "#9db4ff", ready: "#555", blocked: "#ff6b6b", backlog: "#2a2a2a" };
+const ORDER = ["done", "running", "review", "ready", "blocked", "backlog"];
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const ago = (iso) => { if (!iso) return "never"; const s = (Date.now() - Date.parse(iso)) / 1000; return s < 90 ? `${Math.round(s)} s ago` : s < 5400 ? `${Math.round(s / 60)} min ago` : s < 172800 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} d ago`; };
+const showAll = document.getElementById("showAll");
+try { showAll.checked = localStorage.getItem("boards.showAll") === "1"; } catch {}
+showAll.onchange = () => { try { localStorage.setItem("boards.showAll", showAll.checked ? "1" : "0"); } catch {} render(last); };
+document.getElementById("swarmLink").href = window.__SWARM_PAGE || "/swarm";
+
+function boardCard(b) {
+  const pct = b.total ? Math.round((100 * b.done) / b.total) : 0;
+  const live = b.jobs.length > 0 || b.running.length > 0;
+  const bar = ORDER.filter((s) => b.counts[s]).map((s) => `<i title="${s} ${b.counts[s]}" style="width:${(100 * b.counts[s]) / b.total}%;background:${COLORS[s]}"></i>`).join("");
+  const st = ORDER.filter((s) => b.counts[s]).map((s) => `<span><span class="dot" style="background:${COLORS[s]}"></span>${s} <em>${b.counts[s]}</em></span>`).join("");
+  const run = b.running.length ? `<div class="run">${b.running.slice(0, 6).map((c) => `<div><span class="k">${esc(c.key)}</span><span>${esc(c.title).slice(0, 60)}</span><span class="a">${esc(c.assignee || "local")}</span></div>`).join("")}</div>` : "";
+  let agents = "";
+  if (b.swarm && Object.keys(b.swarm.agents).length) {
+    const rows = Object.entries(b.swarm.agents).sort((x, y) => y[1].done - x[1].done || y[1].start - x[1].start)
+      .map(([n, a]) => `<tr><td>${esc(n)}</td><td class="n">${a.start}</td><td class="n ok">${a.done}</td><td class="n ${a.failed ? "bad" : ""}">${a.failed}</td><td class="n ${a.cool ? "warn" : ""}">${a.cool}</td><td class="n">${ago(a.last)}</td></tr>`).join("");
+    agents = `<table><tr><th>agent · last 24 h</th><th class="n">started</th><th class="n">done</th><th class="n">failed</th><th class="n">cooled</th><th class="n">last seen</th></tr>${rows}</table>`;
+  }
+  const tags = [`<span class="tag">${esc(b.profile)}</span>`, live ? `<span class="tag live">● live</span>` : `<span class="tag idle">idle</span>`, b.active ? `<span class="tag">active</span>` : "", b.draft ? `<span class="tag">draft</span>` : "", b.archived ? `<span class="tag">archived</span>` : "", ...(b.agents || []).map((a) => `<span class="tag">@${esc(a)}</span>`), b.use_free_agents ? `<span class="tag live">free-agents ✓</span>` : ""].join("");
+  const swarmLast = b.swarm?.last ? ` · swarm activity ${ago(b.swarm.last)}` : "";
+  return `<div class="card ${live ? "live" : ""}">
+    <div class="top"><span class="name">${esc(b.name)}</span>${tags}<span class="pct">${b.done}/${b.total} · ${pct}%</span></div>
+    <div class="bar">${bar}</div><div class="st">${st || '<span class="empty">no cards</span>'}</div>
+    ${run}${agents}
+    <div class="proj">${esc(b.project || "")}${swarmLast}${b.jobs.length ? ` · job ${b.jobs.map((j) => `pid ${j.pid} (${j.elapsed})`).join(", ")}` : ""}</div>
+  </div>`;
+}
+
+let last = null;
+function render(d) {
+  if (!d) return;
+  const keep = (b) => showAll.checked || (!b.archived && b.total > 0);
+  const boards = d.boards.filter(keep).sort((x, y) => (y.jobs.length + y.running.length > 0) - (x.jobs.length + x.running.length > 0) || (y.swarm?.last ?? "").localeCompare(x.swarm?.last ?? "") || y.total - x.total);
+  const live = boards.filter((b) => b.jobs.length || b.running.length), rest = boards.filter((b) => !(b.jobs.length || b.running.length));
+  document.getElementById("live").innerHTML = live.map(boardCard).join("") || '<div class="empty">No board is being worked on.</div>';
+  document.getElementById("rest").innerHTML = rest.map(boardCard).join("") || '<div class="empty">None.</div>';
+  const all = d.boards.filter((b) => !b.archived);
+  const sum = (f) => all.reduce((n, b) => n + f(b), 0);
+  const tiles = [
+    [all.filter((b) => b.total).length, "boards with cards"], [live.length, "being worked on"],
+    [sum((b) => b.done) + " / " + sum((b) => b.total), "cards done"], [sum((b) => b.running.length), "cards running"],
+    [sum((b) => b.swarm?.done24 ?? 0), "swarm cards done · 24 h"], [sum((b) => b.swarm?.failed24 ?? 0), "swarm attempts failed · 24 h"],
+  ];
+  document.getElementById("totals").innerHTML = tiles.map(([v, l]) => `<div class="tile"><b>${esc(v)}</b><span>${l}</span></div>`).join("");
+  document.getElementById("jobs").innerHTML = `<tr><th>pid</th><th>profile</th><th>running for</th><th>command</th></tr>` +
+    (d.jobs.map((j) => `<tr><td>${j.pid}</td><td>${esc(j.profile)}</td><td>${esc(j.elapsed)}</td><td>${esc(j.command)}</td></tr>`).join("") || `<tr><td colspan="4" class="empty">none</td></tr>`);
+  document.getElementById("when").textContent = `updated ${new Date(d.at).toLocaleTimeString()} · refreshes every 15 s`;
+}
+async function load() {
+  try {
+    const r = await fetch(window.__BOARDS_API, { cache: "no-store" });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    last = await r.json(); render(last);
+  } catch (e) { document.getElementById("when").textContent = `could not load: ${e.message}`; }
+}
+load(); setInterval(load, 15000);
+</script>
+</body>
+</html>

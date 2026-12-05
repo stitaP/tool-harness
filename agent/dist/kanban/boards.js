@@ -156,6 +156,27 @@ export class Boards {
         this.rt.emitEvent("*", { type: "kanban_board", board: m });
         return m;
     }
+    /** Select one or more agents for a board and toggle using free unassigned agents. */
+    setAgents(ref, o) {
+        const b = this.need(ref);
+        const n = { ...b };
+        if (o.agents !== undefined) {
+            const cleaned = [...new Set(o.agents.map((x) => String(x).trim()).filter(Boolean))];
+            if (cleaned.length)
+                n.agents = cleaned;
+            else
+                delete n.agents;
+        }
+        if (o.use_free_agents !== undefined) {
+            if (o.use_free_agents)
+                n.use_free_agents = true;
+            else
+                delete n.use_free_agents;
+        }
+        this.rt.db.putRecord("kanban_board", n.id, n);
+        this.rt.emitEvent("*", { type: "kanban_board", board: n });
+        return n;
+    }
     /** The project folder of the board a ticket is on, if that board has one. */
     projectOf(boardId) {
         const b = boardId ? this.all().find((x) => x.id === boardId) : undefined;

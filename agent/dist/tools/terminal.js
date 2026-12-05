@@ -21,6 +21,9 @@ export const terminalTool = {
             return "error: empty command";
         const rt = ctx.rt;
         const cwd = a.workdir ? resolvePath(ctx.cwd, a.workdir) : ctx.cwd;
+        const wide = wideKill(command, cwd);
+        if (wide)
+            return wide;
         const why = dangerReason(command);
         if (why) {
             const ok = await ctx.requestApproval({ tool: "terminal", command, reason: why });
@@ -94,3 +97,25 @@ export const processTool = {
         }
     },
 };
+/**
+ * A process kill by name or pattern (pkill -f, killall, kill $(pgrep -f …)) that does not name the project's own folder
+ * reaches every matching process on the machine: a DineFlow worker's `pkill -f "apps/console/server.mjs"` also stopped
+ * another project's consoles (2026-11-28). Refused with the safe ways to do it; returns null when the command is fine.
+ */
+export function wideKill(command, cwd) {
+    const parts = command.split(/&&|\|\||;|\n/);
+    for (const part of parts) {
+        const m = part.match(/\b(pkill|killall)\b([^|]*)/) ?? part.match(/\bkill\b[^$]*\$\(\s*pgrep\b([^)]*)\)/);
+        if (!m)
+            continue;
+        const args = (m[2] ?? m[1] ?? "").replace(/(^|\s)-\w+(\s+\d+)?/g, " ").trim();
+        const pattern = args.replace(/^['"]|['"]$/g, "").trim();
+        if (!pattern)
+            continue;
+        const home = cwd.replace(/\/+$/, "");
+        if (pattern.includes(home) || (pattern.startsWith("/") && pattern.startsWith(home)))
+            continue;
+        return `BLOCKED: \`${part.trim()}\` would stop every process on this machine whose command matches "${pattern}", including other projects' servers. Stop only your own: use the process id you started (process_manage action=kill, or kill <pid>), or put this project's absolute path in the pattern, e.g. pkill -f "${home}/${pattern.replace(/^\.?\//, "")}".`;
+    }
+    return null;
+}

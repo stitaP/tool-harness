@@ -56,7 +56,8 @@ export const DEFAULT_CONFIG = {
     curator: { enabled: true, min_tool_calls: 6, auto_save_skills: true },
     delegation: { max_concurrent: 3, max_iterations: 30 },
     cron: { enabled: true, approval_mode: "deny" },
-    server: { host: "127.0.0.1", port: 7420, cors_origins: ["http://localhost:5173", "http://127.0.0.1:5173"], api_key: "" },
+    // allowed_hosts: extra exact host names a loopback server answers, e.g. its own `tailscale serve` name (tailnet only)
+    server: { host: "127.0.0.1", port: 7420, cors_origins: ["http://localhost:5173", "http://127.0.0.1:5173"], api_key: "", allowed_hosts: [] },
     gateway: {
         telegram: { enabled: false, token_env: "TELEGRAM_BOT_TOKEN", allowed_users: [] },
         discord: { enabled: false, token_env: "DISCORD_BOT_TOKEN", allowed_users: [] },

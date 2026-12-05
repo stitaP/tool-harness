@@ -40,6 +40,7 @@ export async function handleChatCompletions(rt, req, res, b) {
     const id = `chatcmpl-${newId()}`;
     const created = Math.floor(Date.now() / 1000);
     const model = b.model || "stitap-agent";
+    rt.telemetry?.recordInbound(model === "stitap-agent" ? rt.cfg.data.model.name : model.replace(/^stitap-agent\//, ""));
     if (b.stream) {
         res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" });
         const chunk = (delta, finish = null) => res.write(`data: ${JSON.stringify({ id, object: "chat.completion.chunk", created, model, choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`);

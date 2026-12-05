@@ -9,11 +9,44 @@ export interface SwarmAgent {
     strengths: string[];
     max: number;
     healthy: boolean;
-    fails: number;
+    fails: number; /** cards finished / failed on this project (its timeline) */
+    done?: number;
+    failed?: number;
 }
+export interface SwarmAgentInfo {
+    name: string;
+    enabled: boolean;
+    strengths: string[];
+    max_parallel: number;
+    manager: boolean;
+    model: string;
+    base_url: string;
+    api_key_env?: string;
+    has_key: boolean;
+}
+export interface SwarmProbeResult extends SwarmAgentInfo {
+    healthy: boolean;
+    status: number;
+    ms: number;
+    reply?: string;
+    error?: string;
+    at: number;
+}
+/** All configured swarm agents (enabled and disabled), with key presence status (never secret values). */
+export declare function allSwarmAgentDefs(rt: Runtime): SwarmAgentInfo[];
 export declare function swarmAgents(rt: Runtime): SwarmAgent[];
-/** One short tool-call request per agent; an agent that does not answer within `ms` is benched for this run. */
+/**
+ * One short request per agent; an agent that does not answer within `ms` is benched (it is checked again later, see
+ * runSwarm). A rate limit (429) or server error is retried twice with a pause: a shared key that is briefly over its
+ * limit benched the two best agents for a whole run (GridSight, 2026-11-28).
+ */
 export declare function probeAgents(rt: Runtime, agents: SwarmAgent[], ms?: number): Promise<void>;
+/** Interactive probe/test for configured swarm agents (including disabled ones) with response text and latency. */
+export declare function testSwarmAgents(rt: Runtime, opts?: {
+    only?: string[];
+    prompt?: string;
+    timeoutMs?: number;
+}): Promise<SwarmProbeResult[]>;
 /** Each agent's track record by kind of card, kept in the capability wiki (<wiki>/agents/records.json) across runs and apps. */
 export type AgentRecords = Record<string, Record<string, {
     done: number;
@@ -32,6 +65,17 @@ export declare class SwarmManager {
     readonly records: AgentRecords;
     private started;
     constructor(rt: Runtime, agents: SwarmAgent[], project: string);
+    /**
+     * An agent that has finished nothing on this project and failed at least `limit` cards is benched for the run, as long as
+     * another healthy agent is left; its waiting cards go to agents that finish (GridSight, 2026-11-28: MiniMax and Laguna
+     * made 465 tool calls and finished no card, while Mistral and Nemotron finished six).
+     */
+    benchNonFinishers(limit?: number): string[];
+    /**
+     * A blocked card gets one second chance: it moves to the healthy agent that finishes the most (this project first, then
+     * its record across apps), with fresh attempts. A card is rescued once; after that it waits for a person.
+     */
+    rescueBlocked(): string[];
     event(type: string, data: Record<string, unknown>): void;
     /**
      * Give each ready card to an agent. An agent keeps a waiting card only while it has room to start it; otherwise the card
@@ -57,8 +101,27 @@ export interface SwarmRunOpts {
     minutes?: number;
     probeS?: number;
     probeOnly?: boolean;
+    signal?: AbortSignal;
     log?: (line: string) => void;
 }
+/** HTTP 429 / "rate limited": wait and retry, never a reason to bench. */
+/** How long an agent takes no new cards after a rate limit. */
+export declare const COOL_MS: number;
+export declare function isRateLimit(result?: string): boolean;
+/** A card result caused by the provider, not the agent: these never count against its record or bench it. A rate limit
+ *  (HTTP 429) is one: two swarms on one NVIDIA account hit it within seconds (pixel4a-lab, 2026-11-29). */
+export declare function isModelError(result?: string): boolean;
+/** The folder whose git checkout the swarm prepares: the explicit one, else the active board's project, else a card's
+ *  folder, else the current directory. */
+export declare function swarmProjectDir(K: {
+    boards: {
+        projectOf(id?: string): string | undefined;
+        activeId(): string;
+    };
+    list(): {
+        cwd?: string;
+    }[];
+}, explicit?: string): string;
 /** Run the active board with the swarm until it is finished, blocked, out of time or a STOP file appears. */
 export declare function runSwarm(rt: Runtime, o?: SwarmRunOpts): Promise<{
     done: number;

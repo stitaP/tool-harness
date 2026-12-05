@@ -164,3 +164,87 @@ test("done: a card that keeps breaking earlier cards is split into one restore c
     assert.equal(K.splitRegressions(K.get(c.key), `breaks the check of ${a.key}, ${b.key}`).length, 0);   // not twice
   } finally { await t.close(); }
 });
+
+test("done: a worker stopped by a model API rate limit is not an attempt; the card waits out a back-off", async () => {
+  const t = await setup("kanban:\n  enforce_commit_keys: false\n");
+  try {
+    const K = t.rt.kanban;
+    const c = story(K, { title: "Tables API", cwd: t.work, test_cmd: "node --test tests/x.test.mjs" });
+    K.update(c.id, { attempts: 2, result: 'Error: rate limited: {"status":429,"title":"Too Many Requests"}' });
+    const v = await K.complete(c.key, "worker");
+    const r = K.get(c.key);
+    assert.equal(v.detail, "model API rate limited");
+    assert.equal(r.status, "ready"); assert.equal(r.attempts, 1); assert.ok(r.retry_after > Date.now());
+    assert.ok(!K.ready().some((x) => x.id === c.id));                // held back until the back-off ends
+    assert.ok(K.nextRetry() >= r.retry_after - 1);
+  } finally { await t.close(); }
+});
+
+test("terminal: a kill by name that does not name the project's folder is refused (it reached another project's servers)", async () => {
+  const { wideKill } = await import(dist("tools/terminal.js"));
+  const cwd = "/Users/x/proj";
+  assert.match(wideKill('pkill -f "apps/console/server.mjs" ; node --test t', cwd), /BLOCKED/);
+  assert.match(wideKill("killall node", cwd), /BLOCKED/);
+  assert.match(wideKill("kill $(pgrep -f server.mjs)", cwd), /BLOCKED/);
+  assert.equal(wideKill('pkill -f "/Users/x/proj/apps/console/server.mjs"', cwd), null);
+  assert.equal(wideKill("kill 1234", cwd), null);
+  assert.equal(wideKill("npm test", cwd), null);
+});
+
+test("reaper: an orphaned process inside the given folder is stopped, one outside it is not", async () => {
+  const { mkdtempSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { spawn } = await import("node:child_process");
+  const { reapOrphans } = await import(dist("tools/backends.js"));
+  const inside = mkdtempSync(join(tmpdir(), "reap-in-")), outside = mkdtempSync(join(tmpdir(), "reap-out-"));
+  // a shell that starts a long sleep in the background and exits at once: the sleep is orphaned (parent init/launchd)
+  const orphan = (cwd) => new Promise((r) => { const p = spawn("sh", ["-c", "node -e 'setTimeout(()=>{}, 60000)' & echo $!"], { cwd, detached: true }); let o = ""; p.stdout.on("data", (d) => (o += d)); p.on("exit", () => r(Number(o.trim()))); });
+  const a = await orphan(inside), b = await orphan(outside);
+  await new Promise((r) => setTimeout(r, 400));
+  const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+  const got = reapOrphans([inside]);
+  assert.ok(got.includes(a)); assert.ok(!got.includes(b));
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal(alive(a), false); assert.equal(alive(b), true);
+  process.kill(b, "SIGKILL");
+});
+
+test("reaper: never stops a supervisor shell, the harness, or its own process group", async () => {
+  const { mkdtempSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { spawn } = await import("node:child_process");
+  const { reapOrphans } = await import(dist("tools/backends.js"));
+  const dir = mkdtempSync(join(tmpdir(), "reap-sup-"));
+  // an orphaned supervisor loop (like run-board.sh started with nohup) in the folder: must survive
+  writeFileSync(join(dir, "run-board.sh"), "while true; do sleep 1; done\n");
+  const sup = await new Promise((r) => { const p = spawn("sh", ["-c", "zsh run-board.sh >/dev/null 2>&1 & echo $!"], { cwd: dir, detached: true }); let o = ""; p.stdout.on("data", (d) => (o += d)); p.on("exit", () => r(Number(o.trim()))); });
+  await new Promise((r) => setTimeout(r, 400));
+  reapOrphans([dir]);
+  const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+  assert.equal(alive(sup), true);
+  process.kill(sup, "SIGKILL");
+});
+
+test("reaper: the sweep after a test command stops only orphans that started during it", async () => {
+  const { mkdtempSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { spawn } = await import("node:child_process");
+  const { reapOrphans, etimeMs } = await import(dist("tools/backends.js"));
+  assert.equal(etimeMs("01:05"), 65_000);
+  assert.equal(etimeMs("02:00:01"), 7_201_000);
+  assert.equal(etimeMs("1-00:00:00"), 86_400_000);
+  const dir = mkdtempSync(join(tmpdir(), "reap-since-"));
+  const orphan = () => new Promise((r) => { const p = spawn("sh", ["-c", "node -e 'setTimeout(()=>{}, 60000)' & echo $!"], { cwd: dir, detached: true }); let o = ""; p.stdout.on("data", (d) => (o += d)); p.on("exit", () => r(Number(o.trim()))); });
+  const old = await orphan();                       // a server the worker started earlier
+  await new Promise((r) => setTimeout(r, 3500));
+  const since = Date.now();
+  const fresh = await orphan();                     // left behind by the test command that just ran
+  await new Promise((r) => setTimeout(r, 400));
+  const got = reapOrphans([dir], { startedAfter: since });
+  assert.ok(got.includes(fresh), `fresh orphan stopped: ${got}`);
+  assert.ok(!got.includes(old), "an orphan from before the command is left alone");
+  process.kill(old, "SIGKILL");
+});

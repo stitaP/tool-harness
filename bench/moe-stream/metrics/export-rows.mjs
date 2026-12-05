@@ -21,6 +21,6 @@ for (const r of rows) r.row_key ??= `${r.hour_utc}|${r.model}`;
 rows.sort((a, b) => a.hour_utc.localeCompare(b.hour_utc) || a.model.localeCompare(b.model));
 writeFileSync(`${R}/flint-hourly-rows.json`, JSON.stringify(rows));
 const list = execFileSync("node", [`${process.env.HOME}/Documents/GitHub/tool-harness/agent/bin/harness.mjs`, "-p", "flint", "kanban", "list"], { cwd: `${process.env.HOME}/Documents/AgenticAI/dineflow`, encoding: "utf8" });
-const cards = list.split("\n").filter((l) => /^US04\d+ \[/.test(l)).map((l) => { const m = l.match(/^(\S+) \[(\w+)\] p\d+ (.*?)(?: \(after .*\))?$/); return { key: m[1], status: m[2], title: m[3] }; });
+const cards = list.split("\n").filter((l) => /^US04\d+ \[/.test(l)).map((l) => { const m = l.match(/^(\S+) \[(\w+)\](?: @\S+)? p\d+ (.*?)(?: \(after .*\))?$/); return { key: m[1], status: m[2], title: m[3] }; });
 writeFileSync(`${R}/dineflow-board.json`, JSON.stringify(cards));
 console.log(rows.length, "hours;", cards.length, "cards;", JSON.stringify(cards.reduce((a, c) => (a[c.status] = (a[c.status] ?? 0) + 1, a), {})));

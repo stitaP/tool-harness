@@ -45,6 +45,7 @@ export declare function parseCwd(output: string, fallback: string): {
     cwd: string;
 };
 export declare function killTree(child: ChildProcess): void;
+export declare function killRunningCommands(): number;
 export interface BackgroundHandle {
     pid?: number;
     child: ChildProcess;
@@ -136,4 +137,16 @@ export declare class ProcessRegistry extends EventEmitter {
     /** Stop gracefully: SIGINT to the process group (lets recorders/servers flush), SIGKILL after graceMs if still alive. */
     kill(id: string, graceMs?: number): boolean;
     killAll(): void;
+    /** Stop the background processes one session started (a card attempt that ended); returns how many. */
+    killSession(sessionId: string): number;
 }
+/**
+ * Stop orphaned processes (parent gone, owned by init/launchd) whose working folder is inside one of `dirs`: test runs and
+ * servers a worker left behind ran for hours in a GridSight worktree (2026-11-29), holding ports and memory. Only orphans
+ * inside the given folders are touched; returns the pids stopped.
+ */
+export declare function reapOrphans(dirs: string[], opts?: {
+    startedAfter?: number;
+}): number[];
+/** ps etime ([[dd-]hh:]mm:ss) in ms. */
+export declare function etimeMs(t: string): number;
