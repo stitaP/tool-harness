@@ -1,10 +1,10 @@
-import '@vly-ai/integrations';
 import { Toaster } from "@/components/ui/sonner";
 import { RequireAuth } from "@/components/RequireAuth";
-import { VlyToolbar } from "../vly-toolbar-readonly.tsx";
+import { ConvexRequired } from "@/components/ConvexRequired";
+import { convexUrl } from "@/lib/convex-config";
 import { ConvexAuthProvider } from "@convex-dev/auth/react";
 import { ConvexReactClient } from "convex/react";
-import React, { StrictMode, useEffect, lazy, Suspense } from "react";
+import React, { StrictMode, useEffect, lazy, Suspense, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Route, Routes, useLocation } from "react-router";
 import "./index.css";
@@ -52,24 +52,6 @@ function RouteLoading() {
   );
 }
 
-/** Silent error boundary — if VlyToolbar crashes it renders nothing instead of
- *  crashing the whole app (e.g. hook errors in WebContainer environment). */
-class ToolbarErrorBoundary extends React.Component<
-  { children: React.ReactNode },
-  { hasError: boolean }
-> {
-  state = { hasError: false };
-  static getDerivedStateFromError() {
-    return { hasError: true };
-  }
-  componentDidCatch(err: Error) {
-    console.warn("[VlyToolbar] Caught error, toolbar disabled:", err.message);
-  }
-  render() {
-    return this.state.hasError ? null : this.props.children;
-  }
-}
-
 /** Hard guard so runtime errors never leave the preview as a blank page. */
 class RootErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -108,13 +90,30 @@ class RootErrorBoundary extends React.Component<
   }
 }
 
-const convex = new ConvexReactClient(import.meta.env.VITE_CONVEX_URL as string);
+// Convex is optional: without VITE_CONVEX_URL the public pages still render and
+// backend pages show <ConvexRequired />. See src/lib/convex-config.ts.
+const convex = convexUrl ? new ConvexReactClient(convexUrl) : null;
+
+function Backend({ children }: { children: ReactNode }) {
+  return convex ? (
+    <ConvexAuthProvider client={convex}>{children}</ConvexAuthProvider>
+  ) : (
+    <>{children}</>
+  );
+}
+
+/** Renders `children` only when a Convex deployment is configured. */
+function NeedsConvex({ feature, children }: { feature: string; children: ReactNode }) {
+  return convex ? <>{children}</> : <ConvexRequired feature={feature} />;
+}
 
 
 
 function RouteSyncer() {
   const location = useLocation();
   useEffect(() => {
+    // Only matters when the app is embedded in an iframe (e.g. a builder preview).
+    if (window.parent === window) return;
     window.parent.postMessage(
       { type: "iframe-route-change", path: location.pathname },
       "*",
@@ -139,10 +138,7 @@ function RouteSyncer() {
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <RootErrorBoundary>
-      <ToolbarErrorBoundary>
-        <VlyToolbar />
-      </ToolbarErrorBoundary>
-      <ConvexAuthProvider client={convex}>
+      <Backend>
         <BrowserRouter>
           <RouteSyncer />
           <Suspense fallback={<RouteLoading />}>
@@ -151,22 +147,30 @@ createRoot(document.getElementById("root")!).render(
               <Route path="/downloads" element={<Downloads />} />
               <Route
                 path="/auth"
-                element={<AuthPage redirectAfterAuth="/store" />}
+                element={
+                  <NeedsConvex feature="Sign-in">
+                    <AuthPage redirectAfterAuth="/store" />
+                  </NeedsConvex>
+                }
               />
               <Route
                 path="/dashboard"
                 element={
-                  <RequireAuth>
-                    <Dashboard />
-                  </RequireAuth>
+                  <NeedsConvex feature="The dashboard">
+                    <RequireAuth>
+                      <Dashboard />
+                    </RequireAuth>
+                  </NeedsConvex>
                 }
               />
               <Route
                 path="/settings"
                 element={
-                  <RequireAuth>
-                    <Settings />
-                  </RequireAuth>
+                  <NeedsConvex feature="Settings">
+                    <RequireAuth>
+                      <Settings />
+                    </RequireAuth>
+                  </NeedsConvex>
                 }
               />
               <Route path="/demo" element={<Demo />} />
@@ -186,7 +190,14 @@ createRoot(document.getElementById("root")!).render(
               <Route path="/notebook" element={<Notebook />} />
               <Route path="/studio" element={<AgentStudio />} />
               <Route path="/overview" element={<Overview />} />
-              <Route path="/api" element={<ApiDocs />} />
+              <Route
+                path="/api"
+                element={
+                  <NeedsConvex feature="The API page">
+                    <ApiDocs />
+                  </NeedsConvex>
+                }
+              />
               <Route path="/docs" element={<Docs />} />
               <Route path="/docs/pdf" element={<DocsPdf />} />
               <Route path="/docs/start" element={<StartHere />} />
@@ -200,7 +211,7 @@ createRoot(document.getElementById("root")!).render(
           </Suspense>
         </BrowserRouter>
         <Toaster />
-      </ConvexAuthProvider>
+      </Backend>
     </RootErrorBoundary>
   </StrictMode>,
 );
