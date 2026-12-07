@@ -1,3 +1,10 @@
+/**
+ * Context compression: when the conversation approaches the model's context
+ * window, summarize the middle with the auxiliary model and keep the tail
+ * verbatim. Originals are archived (still searchable), never deleted.
+ */
+import { existsSync, readFileSync } from "node:fs";
+import { resolve as resolvePath } from "node:path";
 import { estimateTokens } from "../util/misc.js";
 import { goalKey } from "./autonomy.js";
 import { planProgress } from "../tools/agent-tools.js";
@@ -136,7 +143,14 @@ export async function compressSession(rt, sessionId, opts = {}) {
     // Keep the verbatim tail within ~30% of the context window: with small windows a fixed message count
     // (8 large tool outputs) leaves the conversation over the threshold again, so it re-compresses every
     // turn and the server's prompt cache is invalidated each time.
-    const tailBudget = Math.floor((rt.cfg.data.model.context_window || 32768) * 0.3);
+    // the window of the model this session actually runs on (a swarm agent's own model), not the profile's main model
+    const sessionWindow = (() => { try {
+        return rt.providerFor(sessionId).contextWindow;
+    }
+    catch {
+        return 0;
+    } })() || Number(rt.cfg.data.model.context_window) || 32768;
+    const tailBudget = Math.floor(sessionWindow * 0.3);
     while (start < msgs.length - 2 && estimateMessages(msgs.slice(start)) > tailBudget) {
         start++;
         while (start < msgs.length - 2 && msgs[start].role === "tool")
@@ -146,7 +160,7 @@ export async function compressSession(rt, sessionId, opts = {}) {
         return { ok: false, before, after: before, note: "nothing to compress" };
     const middle = msgs.slice(0, start), tail = msgs.slice(start);
     // size the summarizer call to the window: its input must fit next to the prompt and the summary itself
-    const window = rt.cfg.data.model.context_window || 32768;
+    const window = sessionWindow;
     const summaryTokens = Math.min(4000, Math.max(1200, Math.round(window * 0.06)));
     const inputChars = Math.min(80_000, Math.max(12_000, Math.floor((window - summaryTokens) * 0.55) * 3));
     let summary;
@@ -175,8 +189,22 @@ export async function compressSession(rt, sessionId, opts = {}) {
     // only where the first message is the job itself (a card, a scheduled or batch task); in a chat the newest request leads
     const task = PINNED_SOURCES.has(rt.db.getSession(sessionId)?.source ?? "") ? pinnedTask(middle, window) : undefined;
     const taskBlock = task ? `\n\n--- the task you were given (verbatim; it still applies) ---\n${task}` : "";
+    // the card notebook survives the summary: the facts the model gathered, so it does not read the same files again
+    const notesFile = rt.db.getSession(sessionId)?.meta?.card_notes;
+    let notesBlock = "";
+    if (notesFile) {
+        try {
+            const p = resolvePath(rt.sessionCwd(sessionId), notesFile);
+            if (existsSync(p)) {
+                const t = readFileSync(p, "utf8").trim();
+                if (t)
+                    notesBlock = `\n\n--- your card notebook (${notesFile}; use these facts instead of re-reading the files) ---\n${t.slice(-4000)}`;
+            }
+        }
+        catch { /* optional */ }
+    }
     rt.db.archiveMessages(msgs.map((m) => m.id).filter(Boolean));
-    rt.db.addMessage(sessionId, { role: "user", content: `[Context summary — earlier conversation was compressed${opts.reason ? ` (${opts.reason})` : ""}]\n\n${summary}${taskBlock}\n\n--- current state ---\n${stateBlock(rt, sessionId, middle)}`, meta: { compression_summary: true, ...(task ? { pinned_task: task } : {}) } });
+    rt.db.addMessage(sessionId, { role: "user", content: `[Context summary — earlier conversation was compressed${opts.reason ? ` (${opts.reason})` : ""}]\n\n${summary}${taskBlock}${notesBlock}\n\n--- current state ---\n${stateBlock(rt, sessionId, middle)}`, meta: { compression_summary: true, ...(task ? { pinned_task: task } : {}) } });
     if (tail[0].role === "user")
         rt.db.addMessage(sessionId, { role: "assistant", content: "Understood — continuing from the summary above.", meta: { compression_ack: true } });
     for (const m of tail)

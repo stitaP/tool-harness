@@ -60,6 +60,8 @@ export interface Provider {
     readonly model: string;
     readonly contextWindow: number;
     chat(req: ChatRequest): Promise<ChatResponse>;
+    /** find the real context window first when it is configured as `auto` (resolves to the window to use) */
+    ensureContext?(): Promise<number>;
 }
 export type ErrorKind = "rate_limit" | "context_length" | "auth" | "server" | "network" | "bad_request" | "tools_unsupported" | "aborted" | "bad_tool_call" | "compute";
 export declare class ProviderError extends Error {

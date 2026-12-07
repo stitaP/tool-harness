@@ -15,6 +15,7 @@ export declare class AutoToolProvider implements Provider {
     get id(): string;
     get model(): string;
     get contextWindow(): number;
+    ensureContext(): Promise<number>;
     get mode(): "native" | "react";
     chat(req: ChatRequest): Promise<ChatResponse>;
 }
@@ -58,6 +59,7 @@ export declare class ResilientProvider implements Provider {
     get id(): string;
     get model(): string;
     get contextWindow(): number;
+    ensureContext(): Promise<number>;
     chat(req: ChatRequest): Promise<ChatResponse>;
 }
 export declare function buildProvider(mc: ModelConfig, cfg: ConfigStore): Provider;

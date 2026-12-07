@@ -9,6 +9,24 @@ import { platform, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { EventEmitter } from "node:events";
 import { shortId, sha1 } from "../util/misc.js";
+/** CPU seconds used so far by every process in a process group (ps TIME column), or -1 when ps cannot tell. */
+export function groupCpuSeconds(pgid) {
+    try {
+        const rows = execFileSync("ps", ["-axo", "pgid=,time="], { encoding: "utf8", maxBuffer: 16 << 20 });
+        let total = 0, seen = false;
+        for (const l of rows.split("\n")) {
+            const m = l.trim().match(/^(\d+)\s+(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+(?:\.\d+)?)$/);
+            if (!m || Number(m[1]) !== pgid)
+                continue;
+            seen = true;
+            total += ((Number(m[2] ?? 0) * 24 + Number(m[3] ?? 0)) * 60 + Number(m[4])) * 60 + Number(m[5]);
+        }
+        return seen ? total : -1;
+    }
+    catch {
+        return -1;
+    }
+}
 const MARK = "__STITAP_CWD__";
 const MAX_CAPTURE = 4 * 1024 * 1024;
 /** The harness's environment for user commands, minus what belongs to the harness's own process:
@@ -134,8 +152,9 @@ function runChild(exe, args, opts, kind) {
         });
         liveChildren.add(child);
         child.once("exit", () => liveChildren.delete(child));
-        let out = "", dropped = 0, timedOut = false, interrupted = false;
+        let out = "", dropped = 0, timedOut = false, interrupted = false, hung = false, lastOut = Date.now();
         const onData = (b) => {
+            lastOut = Date.now();
             const s = b.toString("utf8");
             if (out.length < MAX_CAPTURE)
                 out += s;
@@ -151,11 +170,41 @@ function runChild(exe, args, opts, kind) {
             reapOrphans([opts.cwd]);
         }
         catch { /* best effort */ } }, 1500).unref(); }, opts.timeoutMs);
+        // idle watchdog: a command that prints nothing and uses no CPU for idleMs is waiting on something that will not come
+        // (DineFlow US0464, 2026-12-06: a tutorial recorder sat at 0% CPU with no frames for 25 min inside a 3600 s limit,
+        // holding the card and its agent). A long encode or build keeps using CPU, so it is never cut short by this.
+        let idleTimer;
+        if (opts.idleMs && opts.idleMs > 0 && opts.idleMs < opts.timeoutMs && child.pid && platform() !== "win32") {
+            let cpu = -1, cpuAt = Date.now();
+            const every = Math.max(1000, Math.min(30_000, Math.floor(opts.idleMs / 6)));
+            idleTimer = setInterval(() => {
+                const now = groupCpuSeconds(child.pid);
+                if (now < 0)
+                    return;
+                if (now - cpu > 0.05) {
+                    cpu = now;
+                    cpuAt = Date.now();
+                    return;
+                }
+                if (Date.now() - Math.max(cpuAt, lastOut) >= opts.idleMs) {
+                    hung = true;
+                    clearInterval(idleTimer);
+                    killTree(child);
+                    setTimeout(() => { try {
+                        reapOrphans([opts.cwd]);
+                    }
+                    catch { /* best effort */ } }, 1500).unref();
+                }
+            }, every);
+            idleTimer.unref();
+        }
         const onAbort = () => { interrupted = true; killTree(child); };
         opts.signal?.addEventListener("abort", onAbort, { once: true });
         const startedAt = Date.now();
         const done = (code) => {
             clearTimeout(timer);
+            if (idleTimer)
+                clearInterval(idleTimer);
             // a test run that ended normally can still leave the servers it spawned (a before() hook threw before after()
             // stopped them): DineFlow E2E test servers piled up as orphans during one long attempt (2026-11-29). Sweep the
             // folder for orphans that started during this command only, so a worker's own earlier background server is safe.
@@ -168,7 +217,7 @@ function runChild(exe, args, opts, kind) {
             opts.signal?.removeEventListener("abort", onAbort);
             const p = parseCwd(out, opts.cwd);
             void kind;
-            resolveP({ exitCode: code, output: p.output, cwd: p.cwd, timedOut, interrupted, truncatedBytes: dropped });
+            resolveP({ exitCode: code, output: p.output, cwd: p.cwd, timedOut, interrupted, truncatedBytes: dropped, ...(hung ? { hung: true } : {}) });
         };
         child.on("error", (e) => { out += `\n[spawn error] ${e.message}`; done(127); });
         child.on("close", (code) => done(code));
@@ -271,7 +320,7 @@ export class DockerBackend {
     exec(cmd, opts) {
         this.ensure();
         const inner = `cd ${JSON.stringify(this.mapCwd(opts.cwd))} 2>/dev/null; ${wrapForCwd(cmd, "posix")}`;
-        return runChild("docker", ["exec", "-i", this.container, "sh", "-c", inner], { ...opts, spawnCwd: process.cwd() }, "posix");
+        return runChild("docker", ["exec", "-i", this.container, "sh", "-c", inner], { ...opts, idleMs: 0, spawnCwd: process.cwd() }, "posix"); // the work runs remotely: the local client always looks idle
     }
     spawnBackground(cmd, cwd) {
         this.ensure();
@@ -289,7 +338,7 @@ export class SshBackend {
     }
     exec(cmd, opts) {
         const inner = `cd ${JSON.stringify(opts.cwd)} 2>/dev/null; ${wrapForCwd(cmd, "posix")}`;
-        return runChild("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=15", this.host, "bash", "-lc", JSON.stringify(inner)], { ...opts, spawnCwd: process.cwd() }, "posix");
+        return runChild("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=15", this.host, "bash", "-lc", JSON.stringify(inner)], { ...opts, idleMs: 0, spawnCwd: process.cwd() }, "posix"); // the work runs remotely: the local client always looks idle
     }
     spawnBackground(cmd, cwd) {
         const child = spawn("ssh", ["-o", "BatchMode=yes", this.host, "bash", "-lc", JSON.stringify(`cd ${JSON.stringify(cwd)}; ${cmd}`)], { stdio: ["pipe", "pipe", "pipe"] });
@@ -471,8 +520,10 @@ function reapOnce(dirs, startedAfter) {
         // only leftover programs (test runners, servers, package scripts), never shells, supervisors or the harness itself
         // a shell counts only when it just wraps a test or package run (`zsh -c node --test …`, left by a timed-out command)
         const program = /^\S*(node|python3?|deno|bun|npm|npx)\b/.test(cmd);
-        const wrappedTest = /^\S*\b(z|ba)?sh\s+-c\s+.*\b(node\s+--test|npm\s+(run\s+)?test|npx\s|pytest|vitest|jest)\b/.test(cmd);
-        if (!(program || wrappedTest) || /harness\.mjs|run-board|kanban|caffeinate/.test(cmd))
+        // also a shell that wraps any program run (`zsh -c VERTICAL=1 node media/tutorials/run.mjs …`): its child still has a
+        // parent, so it never looked orphaned — three DineFlow tutorial recorders ran for 10 hours that way (2026-12-06)
+        const wrappedTest = /^\S*\b(z|ba)?sh\s+-c\s+.*\b(node|python3?|deno|bun|npm|npx|pytest|vitest|jest)\b/.test(cmd);
+        if (!(program || wrappedTest) || /harness\.mjs|run-board|run-swarm|kanban|caffeinate/.test(cmd))
             continue;
         let cwd = "";
         try {

@@ -405,3 +405,22 @@ agents:
     await t.close();
   }
 });
+
+test("swarm start: the board's launcher scripts, STOP and logs are not stashed with the card work", async () => {
+  const { mkdtempSync, writeFileSync, existsSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { execFileSync } = await import("node:child_process");
+  const { ensureRepo } = await import(dist("kanban/swarm.js"));
+  const d = mkdtempSync(join(tmpdir(), "ensure-op-"));
+  const git = (...a) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...a], { cwd: d, encoding: "utf8" });
+  git("init", "-q", "-b", "main"); writeFileSync(join(d, "a.txt"), "1"); git("add", "-A"); git("commit", "-qm", "first");
+  writeFileSync(join(d, "run-swarm.sh"), "#!/bin/zsh\n"); writeFileSync(join(d, "board-run.log"), "x"); writeFileSync(join(d, "STOP"), "");
+  ensureRepo(d, () => {});                                   // only operational files: nothing to stash
+  assert.equal(git("stash", "list"), "");
+  assert.ok(existsSync(join(d, "run-swarm.sh")));
+  writeFileSync(join(d, "feature.js"), "x");                  // card work: stashed, the launcher stays
+  ensureRepo(d, () => {});
+  assert.ok(git("stash", "list").includes("1 uncommitted change"));
+  assert.ok(existsSync(join(d, "run-swarm.sh")) && existsSync(join(d, "STOP")) && !existsSync(join(d, "feature.js")));
+});

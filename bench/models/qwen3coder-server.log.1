@@ -1,0 +1,179 @@
+warning: no usable GPU found, --gpu-layers option will be ignored
+warning: one possible reason is that llama.cpp was compiled without GPU support
+warning: consult docs/building.md for compilation instructions
+0.00.011.795 I srv  llama_server: initializing ...
+0.00.011.829 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.013.283 W srv  llama_server: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.026.090 I srv    load_model: loading model '/Users/prasu/Documents/AgenticAI/GGUF/Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf'
+0.00.103.283 W load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+load_tensors: the server's memory in the RAM plan: the reserve 1546 MiB = the rest 1093 MiB (a measured default: Ling Flash 16k -np 1; --moe-stream-other-rest sets it) + headroom 453 MiB; snapshots 2 x 1 slot(s) x 0.0 MiB = 0.0 MiB, the state-file restore buffer 3072.0 MiB (--cache-disk; it replaces the restoring slot's snapshots, which are freed first), the in-call checkpoints' staging 0.0 MiB -> at most 3072.0 MiB at once; does NOT fit: the non-pool memory grows by 2618.8 MiB (fewer slots)
+load_tensors: non-pool memory: 0.93 GiB of model weights stay in RAM, 1.51 GiB reserved for the KV cache, the compute buffers and the CUDA host allocations (the measured worst case of 36 runs + 0.25 GiB), 2.56 GiB more for the server's snapshots / restore buffer, 5.00 MiB for the wave plan's tables (262144 tokens), 5.00 GiB in total. The pools get MemAvailable minus that minus --moe-stream-ram-free
+load_tensors: non-pool memory: 5370117888 bytes (of them the guess helper's slot buffers 0: the host producer's + the GPU producer's pinned one)
+llama_moe_stream: MOE_STREAM_SKIP_BELOW=0.100 (NOT exact): in decode, a routed expert still being read with less than this share of its token's routing weight is left out
+llama_moe_stream: '/Users/prasu/Documents/AgenticAI/GGUF/Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf' is a stock GGUF (no tokenwing.format key / unaligned slices): streaming directly through aligned bounce reads
+llama_moe_stream: direct reads of '/Users/prasu/Documents/AgenticAI/GGUF/Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf' need 4096-byte alignment (the default): 144 of 144 expert slices (one per layer and projection) are not, those are read as the aligned range around them into an I/O thread's buffer and copied
+llama_moe_stream: bytes per expert by streamed layer: 0-5: 3059712, 6-7: 2654208, 8: 3059712, 9-10: 2654208, 11: 3059712, 12-13: 2654208, 14: 3059712, 15-16: 2654208, 17: 3059712, 18-19: 2654208, 20: 3059712, 21-22: 2654208, 23: 3059712, 24-25: 2654208, 26: 3059712, 27-28: 2654208, 29: 3059712, 30-31: 2654208, 32: 3059712, 33-34: 2654208, 35: 3059712, 36-37: 2654208, 38: 3059712, 39-40: 2654208, 41-47: 3059712; one slot in all 48 streamed layers = 137134080 bytes, pools = 137134080 x (72 slots + 8 zero slices) = 10970726400 bytes (10.22 GiB)
+llama_moe_stream: RAM: 0 MiB available, 0.50 GiB kept free (--moe-stream-ram-free), 5.00 GiB for the rest of this process, 10.22 GiB of pools = 72 slots per layer x 48 layers
+llama_moe_stream: settings: sidecar '/Users/prasu/Documents/AgenticAI/GGUF/Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf', 72 slots/layer, io-threads 2, prefetch on M=8, max-waves 0, chunk 0/0 KiB, gpu-waves 512, gpu-layers 0 (off), vram-for-layers n/a (not the auto-fit), ram-free 0.50 GiB, ram-budget off, cpu-repack off (sidecar 'plain', plain layout), oracle off, log off, policy decay, hugepages off, pin off, pred-shared off, prefetch lead 1 m2 0 demand-last off probation off inflight-cap 0 early-order off
+llama_moe_stream: io-wake read, promote on, guess-cap -1, evict-halflife 64.0, evict-credit 0.00, prompt-end first-use (halflife 128.0), prompt-values off, chance-model off, read-threshold 0.30, guess-cap-refill off, cpu-skip-zero off, cpu-x4 off, cpu-fuse on, x4-kernel off, x4-prefetch next, fused-route off, slot-check on, conv-silu off, hc-share off, rs-window off, ple-late off, hc-silu off, hc-q8 off, rs-inplace off, gpu-share-q8 off, cpu-dispatch off, vram-experts 0, gpu-skip-zero off, plan on, drop-stale on, cpu-weighted-sum off, needed-early off, behind off, guess-inflight off, guess-top off, lookahead 2 (pace 1, order B), protect-named off, wordstart off, proj-ready off, cpu-state-inplace off, cpu-small-ops on
+graph_reserve: reserve n_tokens 2048: waves yes, gpu-waves yes, op_offload 1:  CPU 496.1 MiB
+graph_reserve: reserve n_tokens 1: waves no, gpu-waves no, op_offload 1:  CPU 496.1 MiB
+graph_reserve: reserve n_tokens 2048: waves yes, gpu-waves yes, op_offload 1:  CPU 496.1 MiB
+vx_report: VRAM placement: whole MoE layers none (0); VRAM experts off; free after the context 0.000 of 0.000 GiB
+0.21.150.781 I cmn          init: llama threadpool init, n_threads = 8
+process_ubatch: the run's compute buffers (n_tokens 2): CPU 496.1 MiB
+overlap diag: 144 pools stored of 144 registrations attempted (1365 layers x 3 projections fit, so anything above that was being dropped): [0x11a000000 +70778880 B, slice 884736 B, n_as 80] [0x129800000 +103219200 B, slice 1290240 B, n_as 80] [0x139b00000 +70778880 B, slice 884736 B, n_as 80] [0x149800000 +70778880 B, slice 884736 B, n_as 80]
+overlap diag: first op: src0->data=0x11a000000 ne02=80 ne01=768 nb02=884736 matched=1 slot0=0
+overlap diag: ne01=768 n_as=80 moe_no_overlap=0
+overlap diag:   pass 0 computed 0 slices over 8 threads
+overlap diag:   pass 1 computed 120 slices over 8 threads
+overlap diag:   pass 0 skipped 0 (sum over threads; pass0+pass1 should be n_as*threads)
+0.29.445.139 I srv    load_model: initializing, n_slots = 1, n_ctx_slot = 32768, kv_unified = 'false'
+0.29.485.296 I srv          init: cache-disk: /Users/prasu/Documents/AgenticAI/tokenwing/cache-disk-qwen3coder, limit 8.000 GB, 4 entries (4 usable), 6.673 GB on disk
+0.29.485.698 W srv          init: --cache-idle-slots requires --cache-ram, disabling
+0.29.494.709 I srv  llama_server: model loaded
+0.29.494.951 I srv  server_usage: usage stats: one anonymous record a day (engine version, OS, CPU and GPU names); --no-stats or TOKENWING_NO_STATS=1 turns it off
+0.29.494.951 I srv  server_usage: update check: once a day the engine asks runmyai.org for the newest release (sends the engine version and system); TOKENWING_NO_UPDATE_CHECK=1 turns it off
+0.29.495.199 I srv  llama_server: listening on http://127.0.0.1:8090
+1.10.089.115 I slot get_availabl: id  0 | task -1 | selected slot by LRU, n_tokens = 0, t_last = -1
+1.10.091.070 I slot launch_slot_: id  0 | task 0 | processing task, is_child = 0
+verify_slot: read-back check done: 48 experts of 48 streamed layers against the model file (a filled slot, and the first, middle and last expert against the checksums in the file), 0.137 GB compared, 152.0 ms in total (--moe-stream-verify 0 skips it, N>1 checks N layers)
+1.54.225.096 I slot print_timing: id  0 | task 0 | n_gen =    100, tg =   2.74 t/s, tg_3s =   2.77 t/s
+1.57.236.518 I slot print_timing: id  0 | task 0 | n_gen =    116, tg =   2.94 t/s, tg_3s =   5.31 t/s
+2.00.992.688 I slot print_timing: id  0 | task 0 | n_gen =    140, tg =   3.24 t/s, tg_3s =   6.39 t/s
+2.04.760.730 I slot print_timing: id  0 | task 0 | n_gen =    158, tg =   3.36 t/s, tg_3s =   4.78 t/s
+2.07.867.494 I slot print_timing: id  0 | task 0 | n_gen =    172, tg =   3.43 t/s, tg_3s =   4.51 t/s
+2.10.995.486 I slot print_timing: id  0 | task 0 | n_gen =    183, tg =   3.44 t/s, tg_3s =   3.52 t/s
+2.14.244.005 I slot print_timing: id  0 | task 0 | n_gen =    197, tg =   3.49 t/s, tg_3s =   4.31 t/s
+2.17.909.301 I slot print_timing: id  0 | task 0 | n_gen =    201, tg =   3.34 t/s, tg_3s =   1.09 t/s
+2.21.080.311 I slot print_timing: id  0 | task 0 | n_gen =    208, tg =   3.28 t/s, tg_3s =   2.21 t/s
+2.24.384.445 I slot print_timing: id  0 | task 0 | n_gen =    212, tg =   3.18 t/s, tg_3s =   1.21 t/s
+2.27.506.871 I slot print_timing: id  0 | task 0 | n_gen =    222, tg =   3.18 t/s, tg_3s =   3.20 t/s
+2.31.326.723 I slot print_timing: id  0 | task 0 | n_gen =    236, tg =   3.21 t/s, tg_3s =   3.67 t/s
+2.34.437.152 I slot print_timing: id  0 | task 0 | n_gen =    241, tg =   3.14 t/s, tg_3s =   1.61 t/s
+2.38.634.233 I slot print_timing: id  0 | task 0 | n_gen =    247, tg =   3.05 t/s, tg_3s =   1.43 t/s
+2.42.225.779 I slot print_timing: id  0 | task 0 | n_gen =    248, tg =   2.93 t/s, tg_3s =   0.28 t/s
+2.45.274.070 I slot print_timing: id  0 | task 0 | n_gen =    249, tg =   2.84 t/s, tg_3s =   0.33 t/s
+2.51.163.364 I slot print_timing: id  0 | task 0 | n_gen =    251, tg =   2.69 t/s, tg_3s =   0.34 t/s
+2.54.992.894 I slot print_timing: id  0 | task 0 | n_gen =    253, tg =   2.60 t/s, tg_3s =   0.52 t/s
+2.58.587.222 I slot print_timing: id  0 | task 0 | n_gen =    255, tg =   2.53 t/s, tg_3s =   0.56 t/s
+moe-stream: skip-below 0.100: 256 words, 3491 of 97928 pairs left out (3.56%), routing weight left out 2.24% per layer-word, reads cancelled 3491, kept as started 0
+3.01.607.415 I slot print_timing: id  0 | task 0 | n_gen =    257, tg =   2.47 t/s, tg_3s =   0.66 t/s
+3.04.657.279 I slot print_timing: id  0 | task 0 | n_gen =    259, tg =   2.42 t/s, tg_3s =   0.66 t/s
+3.08.246.709 I slot print_timing: id  0 | task 0 | n_gen =    261, tg =   2.36 t/s, tg_3s =   0.56 t/s
+3.12.055.135 I slot print_timing: id  0 | task 0 | n_gen =    263, tg =   2.30 t/s, tg_3s =   0.53 t/s
+3.16.199.585 I slot print_timing: id  0 | task 0 | n_gen =    265, tg =   2.23 t/s, tg_3s =   0.48 t/s
+3.19.588.472 I slot print_timing: id  0 | task 0 | n_gen =    268, tg =   2.20 t/s, tg_3s =   0.89 t/s
+3.22.990.257 I slot print_timing: id  0 | task 0 | n_gen =    271, tg =   2.16 t/s, tg_3s =   0.88 t/s
+3.26.354.916 I slot print_timing: id  0 | task 0 | n_gen =    281, tg =   2.18 t/s, tg_3s =   2.97 t/s
+3.29.925.997 I slot print_timing: id  0 | task 0 | n_gen =    295, tg =   2.23 t/s, tg_3s =   3.92 t/s
+3.30.380.595 I slot print_timing: id  0 | task 0 | prompt eval time =    7968.09 ms /    26 tokens (  306.46 ms per token,     3.26 tokens per second)
+3.30.380.597 I slot print_timing: id  0 | task 0 |        eval time =  132320.99 ms /   300 tokens (  442.55 ms per token,     2.26 tokens per second)
+3.30.380.598 I slot print_timing: id  0 | task 0 |       total time =  140289.08 ms /   326 tokens
+3.30.380.598 I slot print_timing: id  0 | task 0 |     picked words = 0 on the GPU (backend sampling), 300 on the CPU
+3.30.380.634 I slot print_timing: id  0 | task 0 |       moe stream: 48 layers x 72 slots, this request 26 prompt + 299 decode tokens, hit rate 94.88%, 19.67 misses/decode token, 99.62 MiB/decode token read, stall 18.67 ms/decode token, 118.58 ms/prompt token
+3.30.380.748 I slot print_timing: id  0 | task 0 |       moe stream: causes [decode] per word: late 6.61 (3.66 ms), no-guess 2.10 (2.08 ms), named-not-read 2.83 (2.47 ms), not-named 10.08 (7.28 ms); read-backs <=8: 2.70 (by guess 1.72), <=64: 8.26 (by guess 4.98); evicted by the prompt: 0.12
+3.30.380.750 I slot print_timing: id  0 | task 0 |       moe stream: goal [decode]: 93.04% of the 1-ahead guess's top-k READY when it was made
+3.30.380.776 I slot print_timing: id  0 | task 0 |       moe stream: lookahead [decode] per word (new by the distance that added the entry, bound / picked by its latest distance at the bind: only the totals over the distances add up): d1: named 376.00 = new 18.06 + vote 3.48 + pace 0.00 + pool 354.45; bound 17.07, at the pick 2.10, picked by the target 9.48 (READY 4.83, loading 4.65); d2: named 368.00 = new 20.15 + vote 0.00 + pace 10.78 + pool 337.07; bound 15.93, at the pick 0.10, picked by the target 7.93 (READY 5.96, loading 1.97); dropped: became 1.46, bound while dropped (its read starts moved back) 0.72, named again 0.00, removed at the target's start 0.64; mid-way: started reads with a queued piece moved back 1.42; of all moved-back reads: picked by the target while loading 0.22, cancelled at its start 0.86, named again 0.00
+3.30.380.777 I slot print_timing: id  0 | task 0 |       moe stream: first streamed layer 0 [decode]: needed reads per word 2.100
+3.30.380.779 I slot print_timing: id  0 | task 0 |       moe stream: behind [decode]: 0 words behind at least once, 0.00% of the reader turns taken while behind (0 of 52925); entries skipped while behind 0: bound later 0, picked by their target 0, removed at their target's start 0, other 0; guess-inflight waits 0, 0.000 ms
+3.30.380.794 I slot print_timing: id  0 | task 0 |       moe stream: list [decode] per word: added 38.21, bound 35.20 (add -> bind 1.437 ms mean, p90 < 4.1 ms), removed without a read: picked 0.00, present 0.00, no room 0.00, word end 0.00, list full 0.00, aborted 0.00, stale 3.02; bound at the pick 2.20, bound after its target ran 0.00; bound and picked 17.41, bound unused 15.59; stale started, cancelled 2.80 (3.88 MiB)
+3.30.380.795 I slot print_timing: id  0 | task 0 |    graphs reused =        298
+3.30.380.795 I slot print_timing: id  0 | task 0 |   graph reallocs =          0    /     0        (same size) / (changed size)
+3.30.403.757 I srv          save: cache-disk: saved prefix-78e15f4f36cbae1d.state: 325 tokens, 0 checkpoints (+0 in snapshot files), 32.0 MB in 19.8 ms (reply end -> rename; checksum 2.9 ms); 5 entries, 6.705 of 8.000 GB
+3.30.403.761 I srv    operator(): cache-disk: save parts prefix-78e15f4f36cbae1d.state (saved): 32.0 MB: state copy 5.8, checksum 2.9, open 0.4, write 5.7, fsync 1.7, close 0.0, room 0.0, rename 1.9, dir fsync 0.0 ms; Dirty -0.0 -> -0.0 MB, Writeback -0.0 -> -0.0 MB
+3.30.405.074 I slot      release: id  0 | task 0 | stop processing: n_tokens = 325, truncated = 0
+3.39.373.892 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.179 (> 0.100 thold), f_keep = 0.015
+3.39.376.943 I slot launch_slot_: id  0 | task 301 | processing task, is_child = 0
+4.29.328.336 I slot print_timing: id  0 | task 301 | n_gen =    100, tg =   2.21 t/s, tg_3s =   2.24 t/s
+4.32.400.259 I slot print_timing: id  0 | task 301 | n_gen =    112, tg =   2.32 t/s, tg_3s =   3.91 t/s
+4.36.299.537 I slot print_timing: id  0 | task 301 | n_gen =    121, tg =   2.32 t/s, tg_3s =   2.31 t/s
+4.39.951.860 I slot print_timing: id  0 | task 301 | n_gen =    137, tg =   2.46 t/s, tg_3s =   4.38 t/s
+4.43.081.719 I slot print_timing: id  0 | task 301 | n_gen =    142, tg =   2.41 t/s, tg_3s =   1.60 t/s
+4.46.701.908 I slot print_timing: id  0 | task 301 | n_gen =    148, tg =   2.37 t/s, tg_3s =   1.66 t/s
+4.49.781.707 I slot print_timing: id  0 | task 301 | n_gen =    157, tg =   2.39 t/s, tg_3s =   2.92 t/s
+4.52.838.229 I slot print_timing: id  0 | task 301 | n_gen =    197, tg =   2.87 t/s, tg_3s =  13.09 t/s
+moe-stream: skip-below 0.100: 512 words, 7278 of 196232 pairs left out (3.71%), routing weight left out 2.33% per layer-word, reads cancelled 7278, kept as started 0
+4.55.874.678 I slot print_timing: id  0 | task 301 | n_gen =    238, tg =   3.33 t/s, tg_3s =  13.50 t/s
+4.58.657.587 I slot print_timing: id  0 | task 301 | prompt eval time =    5240.85 ms /    23 tokens (  227.86 ms per token,     4.39 tokens per second)
+4.58.657.591 I slot print_timing: id  0 | task 301 |        eval time =   74039.30 ms /   250 tokens (  297.35 ms per token,     3.36 tokens per second)
+4.58.657.592 I slot print_timing: id  0 | task 301 |       total time =   79280.15 ms /   273 tokens
+4.58.657.592 I slot print_timing: id  0 | task 301 |     picked words = 0 on the GPU (backend sampling), 250 on the CPU
+4.58.657.630 I slot print_timing: id  0 | task 301 |       moe stream: 48 layers x 72 slots, this request 23 prompt + 249 decode tokens, hit rate 95.36%, 17.55 misses/decode token, 111.00 MiB/decode token read, stall 21.54 ms/decode token, 55.01 ms/prompt token
+4.58.658.122 I slot print_timing: id  0 | task 301 |       moe stream: causes [decode] per word: late 10.67 (5.71 ms), no-guess 1.86 (2.03 ms), named-not-read 5.40 (4.84 ms), not-named 12.15 (8.52 ms); read-backs <=8: 4.32 (by guess 2.84), <=64: 12.02 (by guess 7.57); evicted by the prompt: 1.41
+4.58.658.124 I slot print_timing: id  0 | task 301 |       moe stream: goal [decode]: 90.62% of the 1-ahead guess's top-k READY when it was made
+4.58.658.144 I slot print_timing: id  0 | task 301 |       moe stream: lookahead [decode] per word (new by the distance that added the entry, bound / picked by its latest distance at the bind: only the totals over the distances add up): d1: named 376.00 = new 23.49 + vote 6.30 + pace 0.00 + pool 346.21; bound 20.61, at the pick 4.43, picked by the target 12.01 (READY 4.15, loading 7.86); d2: named 368.00 = new 23.47 + vote 0.00 + pace 14.66 + pool 329.87; bound 15.41, at the pick 0.21, picked by the target 8.49 (READY 5.67, loading 2.81); dropped: became 2.54, bound while dropped (its read starts moved back) 0.78, named again 0.00, removed at the target's start 1.55; mid-way: started reads with a queued piece moved back 1.48; of all moved-back reads: picked by the target while loading 0.22, cancelled at its start 1.20, named again 0.00
+4.58.658.146 I slot print_timing: id  0 | task 301 |       moe stream: first streamed layer 0 [decode]: needed reads per word 1.859
+4.58.658.150 I slot print_timing: id  0 | task 301 |       moe stream: behind [decode]: 0 words behind at least once, 0.00% of the reader turns taken while behind (0 of 50371); entries skipped while behind 0: bound later 0, picked by their target 0, removed at their target's start 0, other 0; guess-inflight waits 0, 0.000 ms
+4.58.658.348 I slot print_timing: id  0 | task 301 |       moe stream: list [decode] per word: added 46.96, bound 40.65 (add -> bind 1.425 ms mean, p90 < 4.0 ms), removed without a read: picked 0.00, present 0.00, no room 0.00, word end 0.00, list full 0.00, aborted 0.00, stale 6.31; bound at the pick 4.63, bound after its target ran 0.00; bound and picked 20.49, bound unused 15.52; stale started, cancelled 4.31 (6.12 MiB)
+4.58.658.350 I slot print_timing: id  0 | task 301 |    graphs reused =        545
+4.58.658.350 I slot print_timing: id  0 | task 301 |   graph reallocs =          0    /     0        (same size) / (changed size)
+4.58.672.558 I srv          save: cache-disk: saved prefix-284afe1ec0101d2b.state: 277 tokens, 0 checkpoints (+0 in snapshot files), 27.2 MB in 11.7 ms (reply end -> rename; checksum 2.2 ms); 6 entries, 6.733 of 8.000 GB
+4.58.672.564 I srv    operator(): cache-disk: save parts prefix-284afe1ec0101d2b.state (saved): 27.2 MB: state copy 2.9, checksum 2.2, open 0.3, write 4.1, fsync 1.5, close 0.0, room 0.0, rename 0.1, dir fsync 0.0 ms; Dirty -0.0 -> -0.0 MB, Writeback -0.0 -> -0.0 MB
+4.58.673.238 I slot      release: id  0 | task 301 | stop processing: n_tokens = 277, truncated = 0
+4.58.803.913 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 1.000 (> 0.100 thold), f_keep = 0.101
+4.58.805.277 I slot launch_slot_: id  0 | task 552 | processing task, is_child = 0
+4.58.805.283 W slot   operator(): id  0 | task 552 | need to evaluate at least 1 token for each active slot (n_past = 28, task.n_tokens() = 28)
+4.58.805.284 W slot   operator(): id  0 | task 552 | n_past was set to 27
+5.08.929.629 I slot print_timing: id  0 | task 552 | n_gen =    100, tg =   9.86 t/s, tg_3s =   9.96 t/s
+5.11.956.517 I slot print_timing: id  0 | task 552 | n_gen =    149, tg =  11.33 t/s, tg_3s =  16.19 t/s
+5.14.981.104 I slot print_timing: id  0 | task 552 | n_gen =    196, tg =  12.12 t/s, tg_3s =  15.54 t/s
+5.18.023.752 I slot print_timing: id  0 | task 552 | n_gen =    219, tg =  11.39 t/s, tg_3s =   7.56 t/s
+moe-stream: skip-below 0.100: 768 words, 12168 of 294536 pairs left out (4.13%), routing weight left out 2.59% per layer-word, reads cancelled 12168, kept as started 0
+5.19.976.629 I slot print_timing: id  0 | task 552 | prompt eval time =      84.56 ms /     1 tokens (   84.56 ms per token,    11.83 tokens per second)
+5.19.976.633 I slot print_timing: id  0 | task 552 |        eval time =   21086.53 ms /   250 tokens (   84.68 ms per token,    11.81 tokens per second)
+5.19.976.633 I slot print_timing: id  0 | task 552 |       total time =   21171.09 ms /   251 tokens
+5.19.976.634 I slot print_timing: id  0 | task 552 |     picked words = 0 on the GPU (backend sampling), 250 on the CPU
+5.19.976.666 I slot print_timing: id  0 | task 552 |       moe stream: 48 layers x 72 slots, this request 0 prompt + 250 decode tokens, hit rate 96.53%, 12.64 misses/decode token, 84.59 MiB/decode token read, stall 18.43 ms/decode token, 0.00 ms/prompt token
+5.19.976.847 I slot print_timing: id  0 | task 552 |       moe stream: causes [decode] per word: late 14.34 (8.51 ms), no-guess 1.64 (1.59 ms), named-not-read 6.60 (5.59 ms), not-named 10.24 (6.12 ms); read-backs <=8: 3.00 (by guess 1.86), <=64: 10.60 (by guess 6.05); evicted by the prompt: 0.09
+5.19.976.849 I slot print_timing: id  0 | task 552 |       moe stream: goal [decode]: 90.43% of the 1-ahead guess's top-k READY when it was made
+5.19.976.870 I slot print_timing: id  0 | task 552 |       moe stream: lookahead [decode] per word (new by the distance that added the entry, bound / picked by its latest distance at the bind: only the totals over the distances add up): d1: named 376.00 = new 21.03 + vote 8.14 + pace 0.00 + pool 346.83; bound 17.55, at the pick 5.54, picked by the target 10.72 (READY 0.84, loading 9.88); d2: named 368.00 = new 22.67 + vote 0.00 + pace 13.31 + pool 332.02; bound 12.18, at the pick 0.30, picked by the target 6.19 (READY 1.72, loading 4.46); dropped: became 3.24, bound while dropped (its read starts moved back) 0.89, named again 0.00, removed at the target's start 2.04; mid-way: started reads with a queued piece moved back 2.36; of all moved-back reads: picked by the target while loading 0.35, cancelled at its start 2.06, named again 0.00
+5.19.976.872 I slot print_timing: id  0 | task 552 |       moe stream: first streamed layer 0 [decode]: needed reads per word 1.636
+5.19.976.873 I slot print_timing: id  0 | task 552 |       moe stream: behind [decode]: 0 words behind at least once, 0.00% of the reader turns taken while behind (0 of 43585); entries skipped while behind 0: bound later 0, picked by their target 0, removed at their target's start 0, other 0; guess-inflight waits 0, 0.000 ms
+5.19.977.045 I slot print_timing: id  0 | task 552 |       moe stream: list [decode] per word: added 43.70, bound 35.57 (add -> bind 1.146 ms mean, p90 < 3.1 ms), removed without a read: picked 0.00, present 0.00, no room 0.00, word end 0.00, list full 0.00, aborted 0.00, stale 8.13; bound at the pick 5.84, bound after its target ran 0.00; bound and picked 16.91, bound unused 12.82; stale started, cancelled 6.69 (9.39 MiB)
+5.19.977.046 I slot print_timing: id  0 | task 552 |    graphs reused =        793
+5.19.977.047 I slot print_timing: id  0 | task 552 |   graph reallocs =          0    /     0        (same size) / (changed size)
+5.19.990.380 I srv          save: cache-disk: saved prefix-c25b342cf0562550.state: 277 tokens, 0 checkpoints (+0 in snapshot files), 27.2 MB in 11.7 ms (reply end -> rename; checksum 2.3 ms); 7 entries, 6.760 of 8.000 GB
+5.19.990.385 I srv    operator(): cache-disk: save parts prefix-c25b342cf0562550.state (saved): 27.2 MB: state copy 3.2, checksum 2.3, open 0.1, write 3.7, fsync 1.5, close 0.0, room 0.0, rename 0.5, dir fsync 0.0 ms; Dirty -0.0 -> -0.0 MB, Writeback -0.0 -> -0.0 MB
+5.19.990.761 I slot      release: id  0 | task 552 | stop processing: n_tokens = 277, truncated = 0
+9.19.316.393 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.273 (> 0.100 thold), f_keep = 0.011
+9.19.322.729 I slot launch_slot_: id  0 | task 803 | processing task, is_child = 0
+9.21.733.817 I slot print_timing: id  0 | task 803 | prompt eval time =    2104.88 ms /     8 tokens (  263.11 ms per token,     3.80 tokens per second)
+9.21.733.820 I slot print_timing: id  0 | task 803 |        eval time =     306.16 ms /     3 tokens (  153.08 ms per token,     6.53 tokens per second)
+9.21.733.820 I slot print_timing: id  0 | task 803 |       total time =    2411.05 ms /    11 tokens
+9.21.733.821 I slot print_timing: id  0 | task 803 |     picked words = 0 on the GPU (backend sampling), 3 on the CPU
+9.21.733.852 I slot print_timing: id  0 | task 803 |       moe stream: 48 layers x 72 slots, this request 8 prompt + 2 decode tokens, hit rate 94.18%, 61.50 misses/decode token, 46.28 MiB/decode token read, stall 0.56 ms/decode token, 21.08 ms/prompt token
+9.21.734.074 I slot print_timing: id  0 | task 803 |       moe stream: causes [decode] per word: late 3.00 (2.01 ms), no-guess 0.50 (0.00 ms), named-not-read 0.50 (0.00 ms), not-named 4.00 (0.00 ms); read-backs <=8: 1.50 (by guess 0.50), <=64: 3.00 (by guess 1.50); evicted by the prompt: 1.00
+9.21.734.075 I slot print_timing: id  0 | task 803 |       moe stream: goal [decode]: 97.47% of the 1-ahead guess's top-k READY when it was made
+9.21.734.089 I slot print_timing: id  0 | task 803 |       moe stream: lookahead [decode] per word (new by the distance that added the entry, bound / picked by its latest distance at the bind: only the totals over the distances add up): d1: named 376.00 = new 5.00 + vote 0.50 + pace 0.00 + pool 370.50; bound 4.50, at the pick 0.50, picked by the target 2.50 (READY 1.50, loading 1.00); d2: named 368.00 = new 14.50 + vote 0.00 + pace 2.50 + pool 351.00; bound 14.00, at the pick 0.00, picked by the target 5.50 (READY 3.50, loading 2.00); dropped: became 0.50, bound while dropped (its read starts moved back) 0.50, named again 0.00, removed at the target's start 0.00; mid-way: started reads with a queued piece moved back 3.00; of all moved-back reads: picked by the target while loading 0.00, cancelled at its start 2.00, named again 0.00
+9.21.734.091 I slot print_timing: id  0 | task 803 |       moe stream: first streamed layer 0 [decode]: needed reads per word 0.500
+9.21.734.092 I slot print_timing: id  0 | task 803 |       moe stream: behind [decode]: 0 words behind at least once, 0.00% of the reader turns taken while behind (0 of 178); entries skipped while behind 0: bound later 0, picked by their target 0, removed at their target's start 0, other 0; guess-inflight waits 0, 0.000 ms
+9.21.734.097 I slot print_timing: id  0 | task 803 |       moe stream: list [decode] per word: added 19.50, bound 19.00 (add -> bind 0.298 ms mean, p90 < 0.7 ms), removed without a read: picked 0.00, present 0.00, no room 0.00, word end 0.00, list full 0.00, aborted 0.00, stale 0.50; bound at the pick 0.50, bound after its target ran 0.00; bound and picked 8.00, bound unused 10.50; stale started, cancelled 3.50 (4.38 MiB)
+9.21.734.097 I slot print_timing: id  0 | task 803 |    graphs reused =        794
+9.21.734.098 I slot print_timing: id  0 | task 803 |   graph reallocs =          0    /     0        (same size) / (changed size)
+9.21.737.124 I srv          save: cache-disk: saved prefix-75051d53218e8ba2.state: 13 tokens, 0 checkpoints (+0 in snapshot files), 1.3 MB in 2.2 ms (reply end -> rename; checksum 0.1 ms); 8 entries, 6.761 of 8.000 GB
+9.21.737.128 I srv    operator(): cache-disk: save parts prefix-75051d53218e8ba2.state (saved): 1.3 MB: state copy 0.3, checksum 0.1, open 0.4, write 0.1, fsync 0.3, close 0.0, room 0.0, rename 0.5, dir fsync 0.0 ms; Dirty -0.0 -> -0.0 MB, Writeback -0.0 -> -0.0 MB
+9.21.737.131 I slot      release: id  0 | task 803 | stop processing: n_tokens = 13, truncated = 0
+14.17.063.858 I slot get_availabl: id  0 | task -1 | selected slot by LRU, n_tokens = 13, t_last = 63895063852
+14.17.070.679 I slot launch_slot_: id  0 | task 807 | processing task, is_child = 0
+llama_moe_stream: gave back 3 slots per layer for a 2048-word prompt (the call needs 490 MiB of its own, 194 MiB free under the memory limit after 0 MiB promised to empty slots; 69 of 72 slots per layer on)
+15.07.282.144 I slot print_timing: id  0 | task 807 | prompt processing, n_tokens =   2048, progress = 0.10, t =  50.21 s / 40.79 tokens per second
+16.08.206.986 I slot print_timing: id  0 | task 807 | prompt processing, n_tokens =   4096, progress = 0.19, t = 111.14 s / 36.86 tokens per second
+17.17.422.488 I slot print_timing: id  0 | task 807 | prompt processing, n_tokens =   6144, progress = 0.29, t = 180.35 s / 34.07 tokens per second
+18.39.329.742 I slot print_timing: id  0 | task 807 | prompt processing, n_tokens =   8192, progress = 0.38, t = 262.26 s / 31.24 tokens per second
+20.15.723.991 I slot print_timing: id  0 | task 807 | prompt processing, n_tokens =  10240, progress = 0.48, t = 358.65 s / 28.55 tokens per second
+22.04.045.683 I slot print_timing: id  0 | task 807 | prompt processing, n_tokens =  12288, progress = 0.57, t = 466.92 s / 26.32 tokens per second
+23.58.933.366 I slot print_timing: id  0 | task 807 | prompt processing, n_tokens =  14336, progress = 0.67, t = 581.81 s / 24.64 tokens per second
+24.20.924.705 W srv          stop: cancel task, id_task = 815
+Received second interrupt, terminating immediately.
+Traceback (most recent call last):
+  File "/Users/prasu/Documents/GitHub/tool-harness/bench/models/../moe-stream/domain/memguard.py", line 74, in <module>
+    main()
+    ~~~~^^
+  File "/Users/prasu/Documents/GitHub/tool-harness/bench/models/../moe-stream/domain/memguard.py", line 68, in main
+    time.sleep(a.every)
+    ~~~~~~~~~~^^^^^^^^^
+  File "/Users/prasu/Documents/GitHub/tool-harness/bench/models/../moe-stream/domain/memguard.py", line 49, in forward
+    os.killpg(p.pid, sig)
+    ~~~~~~~~~^^^^^^^^^^^^
+PermissionError: [Errno 1] Operation not permitted

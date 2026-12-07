@@ -5,6 +5,7 @@
  */
 import { excerptBlock } from "../rag/index.js";
 import { mkdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { GENERATED_MEDIA, isTextFile } from "../util/media.js";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { ProviderError } from "../providers/types.js";
 import { parseToolArgs } from "../util/jsonrepair.js";
@@ -12,7 +13,7 @@ import { errMsg, isAbort, truncateMiddle } from "../util/misc.js";
 import { redactToolOutput } from "../util/redact.js";
 import { log } from "../util/log.js";
 import { compressSession, estimateMessages } from "./compression.js";
-import { progressProbes } from "./autonomy.js";
+import { progressProbes, sessionInboxes } from "./autonomy.js";
 import { compactSchemas, planTools, selectionActive } from "./toolselect.js";
 import { collapseRepeats, sameReply } from "./repeats.js";
 import { effortOf, PLAN_NOTE, readOnlyBlock, takeShellContext } from "../runtime/modes.js";
@@ -263,6 +264,8 @@ export async function runTurn(rt, o) {
     const tools = o.noTools ? [] : rt.activeTools(sid, o.allowedTools);
     const schemas = selectionActive(rt, sid) ? compactSchemas(rt.tools.schemas(tools)) : rt.tools.schemas(tools);
     const provider = rt.providerFor(sid);
+    // context_window: auto — learn the endpoint's real window before the first budget decision (cached after the first time)
+    await provider.ensureContext?.().catch(() => 0);
     const maxOut = rt.cfg.data.agent.tool_profile === "slm" ? Math.min(rt.cfg.data.agent.max_tool_output_chars, 4000) : rt.cfg.data.agent.max_tool_output_chars;
     const lastOut = new Map(); // callKey -> output of its previous run (to spot repeated successes)
     const recent = []; // recent tool-call keys (window LOOP_WINDOW)
@@ -304,6 +307,19 @@ export async function runTurn(rt, o) {
     stallState.set(sid, st0);
     let lastSig = st0.sig, lastChangeAt = st0.at, lastProbeAt = 0; // reading-switched-off refusals in a row (the model keeps asking to read instead of writing)
     let writeOnlyByClock = 0; // minutes, when the clock (not the step count) switched reading off
+    let cardMtimes = ""; // sizes and times of the card's files after the last step
+    const cardFilesChanged = (files, cwd) => {
+        const now = files.map((f) => { try {
+            const s = statSync(resolve(cwd, f));
+            return `${s.size}:${s.mtimeMs}`;
+        }
+        catch {
+            return "-";
+        } }).join("|");
+        const changed = cardMtimes !== "" && now !== cardMtimes;
+        cardMtimes = now;
+        return changed;
+    };
     const WRITE_ONLY_NOTE = (n) => `[Harness note: ${writeOnlyByClock ? `${writeOnlyByClock} minutes without writing any of this card's files` : `${n} steps in a row without writing anything, after three reminders`}. Reading is switched off now: ` +
         `only write_file, patch and kanban work until you write a file. Write the file(s) this task needs from what you already know. ` +
         `If a fact is truly missing, put a clearly marked placeholder (TODO_OWNER: …) in the file and comment on the ticket with the kanban tool, then go on.]`;
@@ -335,19 +351,34 @@ export async function runTurn(rt, o) {
             emit({ type: "tool_end", id: call.id, name: call.name, ok: false, result: msg, ms: 0 });
             return msg;
         }
-        if (noWriteSteps >= WRITE_ONLY_AFTER && !WRITE_TOOLS.has(tool.name)) {
-            refusedInRow++;
-            // name the files the card still needs, so the model has a concrete first write instead of asking to look around again
+        // name the files the card still needs, so the model has a concrete first write instead of asking to look around again.
+        // A video, image or PDF the card lists is MADE by running a command (recorder, renderer): it is never a write_file job.
+        // (DineFlow US0462, 2026-12-05: told "write …mp4 now with write_file", the model wrote a 382-byte text file as the video,
+        // and the terminal it needed to record was switched off with the reading tools.)
+        const pendingCardFiles = () => {
             const cardFiles = Array.isArray(rt.db.getSession(sid)?.meta?.card_files) ? rt.db.getSession(sid).meta.card_files : [];
             const cwdNow = rt.sessionCwd(sid);
             const todo = cardFiles.filter((f) => { try {
-                return !statSync(resolve(cwdNow, f)).isFile();
+                const p = resolve(cwdNow, f);
+                return !statSync(p).isFile() || (GENERATED_MEDIA.test(f) && isTextFile(p));
             }
             catch {
                 return true;
             } });
+            return { text: todo.filter((f) => !GENERATED_MEDIA.test(f)), made: todo.filter((f) => GENERATED_MEDIA.test(f)) };
+        };
+        const runsAllowed = (name) => {
+            if (name !== "terminal" && name !== "process_manage")
+                return false;
+            const p = pendingCardFiles();
+            return p.made.length > 0 && p.text.length === 0; // only made files left: running is the work
+        };
+        if (noWriteSteps >= WRITE_ONLY_AFTER && !WRITE_TOOLS.has(tool.name) && !runsAllowed(tool.name)) {
+            refusedInRow++;
+            const { text: todo, made } = pendingCardFiles();
             const msg = `error: reading is switched off until you write a file (${noWriteSteps} steps without writing). ` +
                 (todo.length ? `This card still needs: ${todo.join(", ")}. Write ${todo[0]} now with write_file — a short, honest first version from what you already know (TODO_OWNER for anything truly unknown); you can improve it after. ` : "Use write_file or patch now. ") +
+                (made.length ? `${made.join(", ")} ${made.length > 1 ? "are" : "is"} made by running the command that produces it (terminal), never with write_file; once the text files are written, the terminal works again for that. ` : "") +
                 "Or use the kanban tool to comment on the ticket what is missing.";
             emit({ type: "tool_end", id: call.id, name: tool.name, ok: false, result: msg, ms: 0 });
             return msg;
@@ -659,6 +690,16 @@ export async function runTurn(rt, o) {
                         const rel = relative(cwdW, resolve(cwdW, p));
                         if (/\.(tmp|bak|swp|orig)$|tmp_|_tmp|scratch/i.test(rel))
                             return false;
+                        // the card notebook counts once it holds real notes (a discovery step is work, a 10-byte file is not)
+                        const notesFile = typeof sm2.card_notes === "string" ? sm2.card_notes : "";
+                        if (notesFile && rel === relative(cwdW, resolve(cwdW, notesFile))) {
+                            try {
+                                return statSync(resolve(cwdW, notesFile)).size >= 300;
+                            }
+                            catch {
+                                return false;
+                            }
+                        }
                         return cardFiles.some((f) => relative(cwdW, resolve(cwdW, f)) === rel) || checkPaths.some((d) => rel === d || rel.startsWith(d.replace(/\/$/, "") + "/")) || /(^|\/)(tests?\/|test_)|\.test\./.test(rel);
                     };
                     const wrote = resp.toolCalls.some((c, i) => ((c.name === "write_file" || c.name === "patch") && !/^error/.test(outputs[i] ?? "") && realWrite(c)) || c.name === "kanban" ||
@@ -667,7 +708,8 @@ export async function runTurn(rt, o) {
                         }
                         catch {
                             return false;
-                        } })()));
+                        } })())) ||
+                        cardFilesChanged(cardFiles, cwdW); // a command that made or changed a card file (a recorder writing its mp4) is progress
                     noWriteSteps = wrote ? 0 : noWriteSteps + 1;
                     if (wrote) {
                         writeOnlyNoted = false;
@@ -780,6 +822,12 @@ export async function runTurn(rt, o) {
                 }
                 if (loopNote)
                     outputs[outputs.length - 1] += loopNote;
+                {
+                    const inbox = sessionInboxes.get(sid);
+                    const fresh = inbox && outputs.length ? inbox() : [];
+                    if (fresh.length)
+                        outputs[outputs.length - 1] += `\n\n[NEW COMMENT on your card from the person watching this work (added just now; it overrides what you planned). Read it and follow it:\n${fresh.join("\n---\n")}]`;
+                }
                 const probe = stallMs > 0 ? progressProbes.get(sid) : undefined;
                 if (probe) {
                     const wroteNow = resp.toolCalls.some((c) => c.name === "write_file" || c.name === "patch" || (c.name === "terminal" && /git (commit|add)|npm (install|i)\b/.test(c.arguments)));

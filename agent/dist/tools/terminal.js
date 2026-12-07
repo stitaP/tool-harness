@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { dangerReason, isMutating } from "../safety/dangerous.js";
 import { resolvePath } from "../safety/paths.js";
 import { obj, str, int, bool, enm } from "./types.js";
+import { reapOrphans } from "./backends.js";
 export const terminalTool = {
     name: "terminal",
     toolset: "terminal",
@@ -32,14 +33,29 @@ export const terminalTool = {
         }
         if (isMutating(command))
             rt.checkpoints.take(cwd, `before: ${command.slice(0, 120)}`);
+        // a test run gets the same time limit as the board's own check (kanban.test_timeout_s): a test that leaves a browser
+        // or server open never exits, and five such runs of one DineFlow card hung for up to an hour each (2026-12-05)
+        const testCap = TEST_RUN.test(command) ? Math.max(30, Number(rt.cfg.data.kanban?.test_timeout_s) || 600) : 0;
         if (a.background) {
             const p = rt.processes.start(rt.terminal, command, cwd, ctx.session.id, true);
-            return `Started background process ${p.id} (pid ${p.pid ?? "?"}). Use process_manage with action=poll/log/wait/kill and id=${p.id}. You'll be notified when it exits.`;
+            if (testCap)
+                setTimeout(() => { if (rt.processes.get(p.id)?.status === "running")
+                    rt.processes.kill(p.id); }, testCap * 1000).unref();
+            return `Started background process ${p.id} (pid ${p.pid ?? "?"}). Use process_manage with action=poll/log/wait/kill and id=${p.id}. You'll be notified when it exits.` +
+                (testCap ? ` It is a test run, so it is stopped after ${testCap} s if it has not exited.` : "");
         }
-        const timeoutS = Math.min(Number(a.timeout) || rt.cfg.data.terminal.timeout, 3600);
+        const timeoutS = Math.min(Number(a.timeout) || rt.cfg.data.terminal.timeout, 3600, testCap || 3600);
+        // a test run starts clean: servers an earlier command left orphaned in the folder would hold the ports it needs
+        if (testCap) {
+            try {
+                reapOrphans([cwd]);
+            }
+            catch { /* best effort */ }
+        }
         let lastFlush = 0, pending = "";
         const res = await rt.terminal.exec(command, {
             cwd, timeoutMs: timeoutS * 1000, signal: ctx.signal,
+            idleMs: Number(rt.cfg.data.terminal.idle_timeout ?? 300) * 1000,
             onOutput: (chunk) => {
                 pending += chunk;
                 const now = Date.now();
@@ -54,7 +70,8 @@ export const terminalTool = {
             ctx.progress(pending);
         if (res.cwd && res.cwd !== ctx.cwd && existsSync(res.cwd))
             ctx.setCwd(res.cwd);
-        const head = res.interrupted ? "[interrupted by user]" : res.timedOut ? (/\b(--test|pytest|jest|vitest|mocha|npm (run )?test|go test|cargo test)\b/.test(command) ? `[timed out after ${timeoutS}s — a test never finished: something keeps it waiting (open server, socket, stream, SSE connection, timer, or a promise that never resolves). Do not run it in the background; find the stuck test and fix it]` : `[timed out after ${timeoutS}s — consider background=true]`) : `exit code: ${res.exitCode}`;
+        const idleS = Number(rt.cfg.data.terminal.idle_timeout ?? 300);
+        const head = res.interrupted ? "[interrupted by user]" : res.hung ? `[stopped: HUNG — no output and no CPU for ${idleS} s, so it was waiting for something that never came (a page or selector that never appears, a server that is not running, a network request with no timeout, a prompt). Running it again will hang the same way. Find what it waits on: add a timeout to that wait and print a line before each step so the stuck step shows; check that any server it needs is up first]` : res.timedOut ? (/\b(--test|pytest|jest|vitest|mocha|npm (run )?test|go test|cargo test)\b/.test(command) ? `[timed out after ${timeoutS}s — a test never finished: something keeps it waiting (open server, socket, stream, SSE connection, timer, or a promise that never resolves). Do not run it in the background; find the stuck test and fix it]` : `[timed out after ${timeoutS}s and was stopped. Long jobs (recording a video, encoding with ffmpeg, a build, a download) are normal and allowed: run the same command again with background=true, then process_manage action=wait id=<id> timeout=600 (repeat until it exits) and process_manage action=log to read its output. Do not replace the job's output file with a placeholder.]`) : `exit code: ${res.exitCode}`;
         const body = res.output.trim() || "(no output)";
         return `${head}\n${body}${res.truncatedBytes ? `\n[${res.truncatedBytes} more bytes not captured]` : ""}${res.cwd !== cwd ? `\n[cwd is now ${res.cwd}]` : ""}`;
     },
@@ -119,3 +136,5 @@ export function wideKill(command, cwd) {
     }
     return null;
 }
+/** Commands that run a test suite (also inside `cd … && …` and pipes). */
+export const TEST_RUN = /\b(node\s+--test|npm\s+(run\s+)?test|npx\s+(vitest|jest|playwright\s+test)|pytest|vitest|jest|mocha|go\s+test|cargo\s+test)\b/;

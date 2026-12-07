@@ -26,6 +26,9 @@ export const goalKey = (sid: string) => `goal:${sid}`;
 export const goalChecks = new Map<string, () => Promise<{ done: boolean; reason: string }>>();
 /** Per-session progress probes (the card's check result, reduced to a signature): the stall watchdog compares them. */
 export const progressProbes = new Map<string, () => Promise<string>>();
+/** Per-session inboxes: comments a person adds to the card WHILE the attempt runs (returns only the new ones). Without
+ *  this a monitor's fix reached the worker only at the next attempt (DineFlow US04510, 2026-12-06). */
+export const sessionInboxes = new Map<string, () => string[]>();
 export const loopKey = (sid: string) => `loop:${sid}`;
 export const heartbeatKey = (sid: string) => `heartbeat:${sid}`;
 

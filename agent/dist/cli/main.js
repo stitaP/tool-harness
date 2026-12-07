@@ -598,6 +598,13 @@ export async function main(argv) {
                     if (!v.ok)
                         process.exitCode = 1;
                 }
+                else if (sub === "screens") {
+                    const { screenProblems, formatScreenProblems } = await import("../kanban/screens.js");
+                    const ps = screenProblems(resolve(a1 || process.cwd()));
+                    console.log(ps.length ? formatScreenProblems(ps) : "no screen problems found");
+                    if (ps.length)
+                        process.exitCode = 1;
+                }
                 else if (sub === "gentests")
                     console.log(`wrote ${K.genTests(a1)}`);
                 else if (sub === "regression")
@@ -681,7 +688,7 @@ export async function main(argv) {
                         console.log(`${K.fmt(v.card)} — ${v.detail}`);
                     }
                     else
-                        console.log(K.fmt(K.update(c.id, { ...(f.title ? { title: f.title } : {}), ...(f.goal !== undefined ? { body: f.goal } : {}), ...(f.test !== undefined ? { test_cmd: f.test || undefined } : {}), ...(f.status ? { status: f.status } : {}),
+                        console.log(K.fmt(K.update(c.id, { ...(f.title ? { title: f.title } : {}), ...(f.goal !== undefined ? { body: f.goal, attempts: 0, same_failures: 0 } /* a rewritten story starts its attempts over: earlier ones were against the old text */ : {}), ...(f.test !== undefined ? { test_cmd: f.test || undefined } : {}), ...(f.status ? { status: f.status } : {}),
                             ...(f.folder !== undefined ? { folder: f.folder ? K.projects.checkFolder(c.board, f.folder) : undefined } : {}), ...(f.cwd !== undefined ? { cwd: f.cwd || undefined } : {}), ...(f.parent ? { parent: f.parent } : {}), ...(f.writesTests ? { writes_tests: true } : {}) }, { by: "user" })));
                 }
                 else if (sub === "wiki") {

@@ -1,0 +1,42 @@
+warning: no usable GPU found, --gpu-layers option will be ignored
+warning: one possible reason is that llama.cpp was compiled without GPU support
+warning: consult docs/building.md for compilation instructions
+0.00.003.192 I srv  llama_server: initializing ...
+0.00.003.195 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.006.356 W srv  llama_server: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.008.292 I srv    load_model: loading model '/Users/prasu/Documents/AgenticAI/GGUF/Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf'
+0.00.054.042 W load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+load_tensors: the server's memory in the RAM plan: the reserve 1546 MiB = the rest 1093 MiB (a measured default: Ling Flash 16k -np 1; --moe-stream-other-rest sets it) + headroom 453 MiB; snapshots 2 x 1 slot(s) x 0.0 MiB = 0.0 MiB, the state-file restore buffer 0.0 MiB (no --cache-disk; it replaces the restoring slot's snapshots, which are freed first), the in-call checkpoints' staging 0.0 MiB -> at most 0.0 MiB at once; fits, 453 MiB of headroom left: the pools are unchanged
+load_tensors: non-pool memory: 0.93 GiB of model weights stay in RAM, 1.51 GiB reserved for the KV cache, the compute buffers and the CUDA host allocations (the measured worst case of 36 runs + 0.25 GiB), 5.00 MiB for the wave plan's tables (262144 tokens), 2.44 GiB in total. The pools get MemAvailable minus that minus --moe-stream-ram-free
+load_tensors: non-pool memory: 2624149002 bytes (of them the guess helper's slot buffers 0: the host producer's + the GPU producer's pinned one)
+llama_moe_stream: MOE_STREAM_SKIP_BELOW=0.100 (NOT exact): in decode, a routed expert still being read with less than this share of its token's routing weight is left out
+llama_moe_stream: '/Users/prasu/Documents/AgenticAI/GGUF/Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf' is a stock GGUF (no tokenwing.format key / unaligned slices): streaming directly through aligned bounce reads
+llama_moe_stream: direct reads of '/Users/prasu/Documents/AgenticAI/GGUF/Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf' need 4096-byte alignment (the default): 144 of 144 expert slices (one per layer and projection) are not, those are read as the aligned range around them into an I/O thread's buffer and copied
+llama_moe_stream: bytes per expert by streamed layer: 0-5: 3059712, 6-7: 2654208, 8: 3059712, 9-10: 2654208, 11: 3059712, 12-13: 2654208, 14: 3059712, 15-16: 2654208, 17: 3059712, 18-19: 2654208, 20: 3059712, 21-22: 2654208, 23: 3059712, 24-25: 2654208, 26: 3059712, 27-28: 2654208, 29: 3059712, 30-31: 2654208, 32: 3059712, 33-34: 2654208, 35: 3059712, 36-37: 2654208, 38: 3059712, 39-40: 2654208, 41-47: 3059712; one slot in all 48 streamed layers = 137134080 bytes, pools = 137134080 x (64 slots + 8 zero slices) = 9873653760 bytes (9.20 GiB)
+llama_moe_stream: RAM: 0 MiB available, 0.50 GiB kept free (--moe-stream-ram-free), 2.44 GiB for the rest of this process, 9.20 GiB of pools = 64 slots per layer x 48 layers
+llama_moe_stream: settings: sidecar '/Users/prasu/Documents/AgenticAI/GGUF/Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf', 64 slots/layer, io-threads 2, prefetch on M=8, max-waves 0, chunk 0/0 KiB, gpu-waves 512, gpu-layers 0 (off), vram-for-layers n/a (not the auto-fit), ram-free 0.50 GiB, ram-budget off, cpu-repack off (sidecar 'plain', plain layout), oracle off, log off, policy decay, hugepages off, pin off, pred-shared off, prefetch lead 1 m2 0 demand-last off probation off inflight-cap 0 early-order off
+llama_moe_stream: io-wake read, promote on, guess-cap -1, evict-halflife 64.0, evict-credit 0.00, prompt-end first-use (halflife 128.0), prompt-values off, chance-model off, read-threshold 0.30, guess-cap-refill off, cpu-skip-zero off, cpu-x4 off, cpu-fuse on, x4-kernel off, x4-prefetch next, fused-route off, slot-check on, conv-silu off, hc-share off, rs-window off, ple-late off, hc-silu off, hc-q8 off, rs-inplace off, gpu-share-q8 off, cpu-dispatch off, vram-experts 0, gpu-skip-zero off, plan on, drop-stale on, cpu-weighted-sum off, needed-early off, behind off, guess-inflight off, guess-top off, lookahead 2 (pace 1, order B), protect-named off, wordstart off, proj-ready off, cpu-state-inplace off, cpu-small-ops on
+graph_reserve: reserve n_tokens 2048: waves yes, gpu-waves yes, op_offload 1:  CPU 496.1 MiB
+graph_reserve: reserve n_tokens 1: waves no, gpu-waves no, op_offload 1:  CPU 496.1 MiB
+graph_reserve: reserve n_tokens 2048: waves yes, gpu-waves yes, op_offload 1:  CPU 496.1 MiB
+vx_report: VRAM placement: whole MoE layers none (0); VRAM experts off; free after the context 0.000 of 0.000 GiB
+0.53.114.415 I cmn          init: llama threadpool init, n_threads = 8
+process_ubatch: the run's compute buffers (n_tokens 2): CPU 496.1 MiB
+overlap diag: 144 pools stored of 144 registrations attempted (1365 layers x 3 projections fit, so anything above that was being dropped): [0x150000000 +63700992 B, slice 884736 B, n_as 72] [0x125600000 +92897280 B, slice 1290240 B, n_as 72] [0x12ae98000 +63700992 B, slice 884736 B, n_as 72] [0x12eb58000 +63700992 B, slice 884736 B, n_as 72]
+overlap diag: first op: src0->data=0x150000000 ne02=72 ne01=768 nb02=884736 matched=1 slot0=0
+overlap diag: ne01=768 n_as=72 moe_no_overlap=0
+overlap diag:   pass 0 computed 0 slices over 8 threads
+overlap diag:   pass 1 computed 120 slices over 8 threads
+overlap diag:   pass 0 skipped 0 (sum over threads; pass0+pass1 should be n_as*threads)
+1.01.548.151 I srv    load_model: initializing, n_slots = 1, n_ctx_slot = 32768, kv_unified = 'false'
+1.01.564.683 W srv          init: --cache-idle-slots requires --cache-ram, disabling
+1.01.617.414 I srv  llama_server: model loaded
+1.01.620.303 I srv  server_usage: usage stats: one anonymous record a day (engine version, OS, CPU and GPU names); --no-stats or TOKENWING_NO_STATS=1 turns it off
+1.01.620.307 I srv  server_usage: update check: once a day the engine asks runmyai.org for the newest release (sends the engine version and system); TOKENWING_NO_UPDATE_CHECK=1 turns it off
+1.01.620.495 I srv  llama_server: listening on http://127.0.0.1:8090
+5.58.327.454 I slot get_availabl: id  0 | task -1 | selected slot by LRU, n_tokens = 0, t_last = -1
+5.58.369.854 I slot launch_slot_: id  0 | task 0 | processing task, is_child = 0
+llama_moe_stream: gave back 3 slots per layer for a 2048-word prompt (the call needs 496 MiB of its own, 222 MiB free under the memory limit after 0 MiB promised to empty slots; 61 of 64 slots per layer on)
+verify_slot: read-back check done: 48 experts of 48 streamed layers against the model file (a filled slot, and the first, middle and last expert against the checksums in the file), 0.137 GB compared, 561.1 ms in total (--moe-stream-verify 0 skips it, N>1 checks N layers)
+8.19.186.123 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =   2048, progress = 0.15, t = 140.81 s / 14.54 tokens per second
+[memguard] KILLED llama-server (pid 81511): wired 10.59 GiB (limit 12.5), reclaimable 0.21 GiB (floor 0.25)

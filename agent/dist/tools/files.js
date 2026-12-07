@@ -1,7 +1,8 @@
-import { afterEdit } from "./afteredit.js";
+import { afterEdit, parseError } from "./afteredit.js";
 import { execFile } from "node:child_process";
 import { runningDesignJob, DESIGN_WAIT } from "../kanban/design.js";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { GENERATED_MEDIA } from "../util/media.js";
 import { dirname, extname, isAbsolute, join, relative } from "node:path";
 import { promisify } from "node:util";
 import { blockedReason, protectedReason, resolvePath } from "../safety/paths.js";
@@ -91,12 +92,49 @@ export function placeholderError(before, after) {
         ? "content contains \"[REDACTED]\", a display placeholder for a hidden value, not code. Write the real expression (re-read the file or the spec), or read the value from an environment variable."
         : null;
 }
+const wholeReads = new Map();
+/** Numbered outline of a large file: its declarations, routes, tests and headings (what a model needs to pick a range). */
+export function fileOutline(rel, lines, n) {
+    const re = /^\s*(export\s|async\s+function|function\s|class\s|interface\s|type\s+\w+\s*=|(const|let|var)\s+[\w$]+\s*=\s*(async\s*)?(\(|function)|(add|register|route|get|post|put|patch|delete|app\.\w+|router\.\w+)\(\s*['"`/]|describe\(|test\(|it\(|def\s|#{1,3}\s|\/\/\s*-{2,})/;
+    const picked = [];
+    lines.forEach((l, i) => { if (re.test(l) && picked.length < 160)
+        picked.push(`${String(i + 1).padStart(5)}| ${l.trim().slice(0, 140)}`); });
+    return `${rel} (${lines.length} lines) — OUTLINE ONLY: this is your ${n}th whole read of this file in this session, and it changes between reads, so the full text is not sent again.\n` +
+        `Read only the lines you need: read_file with offset and limit (for example offset=${Math.max(1, Number(picked[1]?.trim().split("|")[0] ?? 1))} limit=60), or search_files for a name. Write the line numbers you will need into your card notebook.\n` +
+        `(reread=true sends the whole file anyway.)\n${picked.join("\n")}`;
+}
 /** Overwriting most of an existing file is how earlier work gets lost (a page replaced by an empty shell). */
 export function shrinkError(before, after, rel, canForce) {
     const was = before.split("\n").length, now = after.split("\n").length;
-    if (was < 20 || now >= was * 0.5)
+    if (was < 20)
         return null;
-    return `this would replace ${rel} (${was} lines) with ${now} lines, dropping most of the existing file. Change existing files with patch, or add with append=true.` +
+    // same length but rewritten: how many of the old file's lines survive (DineFlow US0459, 2026-12-06: a 669-line routes
+    // file rewritten as 633 lines passed the length check, lost the waiter route adapter, and stopped the server for all)
+    const kept = (() => {
+        const pool = new Map();
+        for (const l of after.split("\n")) {
+            const k = l.trim();
+            if (k)
+                pool.set(k, (pool.get(k) ?? 0) + 1);
+        }
+        let total = 0, hit = 0;
+        for (const l of before.split("\n")) {
+            const k = l.trim();
+            if (!k)
+                continue;
+            total++;
+            const n = pool.get(k) ?? 0;
+            if (n > 0) {
+                hit++;
+                pool.set(k, n - 1);
+            }
+        }
+        return total ? hit / total : 1;
+    })();
+    if (now >= was * 0.5 && (was < 40 || kept >= 0.6))
+        return null;
+    const what = now < was * 0.5 ? `with ${now} lines, dropping most of the existing file` : `with a rewrite that keeps only ${Math.round(kept * 100)}% of its ${was} lines`;
+    return `this would replace ${rel} (${was} lines) ${what}. Change existing files with patch (small edits that leave the rest as it is), or add with append=true.` +
         (canForce ? " If you really mean to replace the whole file, call write_file again with replace_whole=true." : " Unattended runs can't replace whole files; use patch.");
 }
 function isBinary(buf) {
@@ -142,6 +180,19 @@ export const readFileTool = {
         if (prev && a.reread !== true && prev.mtimeMs === st.mtimeMs && prev.size === st.size && stillInContext(ctx, prev.callId)) {
             return `${relative(ctx.cwd, abs) || abs} is unchanged since you last read it (${lines.length} lines): use that earlier read_file result. (reread=true sends it again.)`;
         }
+        // a large file read from the top again and again (each patch changes it, so the "unchanged" answer above never
+        // applies): from the 4th whole read in a session, send its outline with line numbers instead of the text, so the model
+        // reads only the part it needs (DineFlow US0459, 2026-12-06: a 669-line routes file read 160 times in two hours on a
+        // 32k window — every read pushed the previous one out)
+        const countKey = `${ctx.session.id}|${abs}`;
+        if (lines.length > 300 && !a.offset && !a.limit && a.reread !== true) {
+            const n = (wholeReads.get(countKey) ?? 0) + 1;
+            wholeReads.set(countKey, n);
+            if (wholeReads.size > 5000)
+                wholeReads.delete(wholeReads.keys().next().value);
+            if (n > 3)
+                return fileOutline(relative(ctx.cwd, abs) || abs, lines, n);
+        }
         lastReads.delete(key);
         lastReads.set(key, { mtimeMs: st.mtimeMs, size: st.size, callId: ctx.toolCallId });
         if (lastReads.size > 5000)
@@ -174,12 +225,15 @@ export const writeFileTool = {
         const guardMsg = badPathError(a.path, abs) ?? specOwnsError(ctx, abs) ?? boardOwnsError(ctx, abs);
         if (guardMsg)
             throw new Error(guardMsg);
+        // write_file writes text; a video, image, audio file, PDF or archive written this way is a fake (DineFlow US0462)
+        if (GENERATED_MEDIA.test(String(a.path)))
+            throw new Error(`${a.path} is a binary file (video, image, audio, PDF or archive). write_file cannot make it: write the script or command that produces it, run that with terminal, then check the result (for a video: ffprobe).`);
         {
             const before = existsSync(abs) && statSync(abs).isFile() ? readFileSync(abs, "utf8") : "";
             const content = String(a.content ?? "");
             const append = a.append === true || a.append === "true";
             const bad = placeholderError(before, append ? before + content : content) ??
-                (append || a.replace_whole === true && ctx.session.source !== "pipeline" ? null : shrinkError(before, content, relative(ctx.cwd, abs) || abs, ctx.session.source !== "pipeline"));
+                (append || a.replace_whole === true && ctx.session.source !== "pipeline" && !(ctx.session.source === "kanban" && before.split("\n").length > 150) ? null : shrinkError(before, content, relative(ctx.cwd, abs) || abs, ctx.session.source !== "pipeline" && !(ctx.session.source === "kanban" && before.split("\n").length > 150)));
             if (bad)
                 throw new Error(bad);
             const vac = vacuousTestError(relative(ctx.cwd, abs), append ? before + content : content);
@@ -201,10 +255,30 @@ export const writeFileTool = {
             const total = readFileSync(abs, "utf8");
             return `Appended ${content.split("\n").length} lines to ${rel} (now ${total.split("\n").length} lines, ${Buffer.byteLength(total)} bytes)`;
         }
+        if (existed && !(a.append === true || a.append === "true")) {
+            const pe = breaksParse(readFileSync(abs, "utf8"), content, abs, ctx);
+            if (pe)
+                throw new Error(pe);
+        }
         writeFileSync(abs, content);
         return `${existed ? "Overwrote" : "Created"} ${rel} (${content.split("\n").length} lines, ${Buffer.byteLength(content)} bytes)${await afterEditNote(abs, ctx)}`;
     },
 };
+/**
+ * An edit that turns a JS/TS file that parsed into one that does not is refused (nothing is written). DineFlow 2026-12-06:
+ * nemotron added a second `import { registerRiderRoutes }` to src/server/routes/index.ts twice; the project has no tsc, so
+ * the edit got no feedback, the server stopped starting, and every card on the shared checkout failed for hours.
+ * agent.refuse_parse_errors: false turns this off.
+ */
+export function breaksParse(before, after, abs, ctx) {
+    if (ctx?.rt?.cfg?.data?.agent?.refuse_parse_errors === false)
+        return null;
+    const rel = relative(ctx?.cwd ?? "", abs) || abs;
+    const now = parseError(after, abs);
+    if (!now || parseError(before, abs))
+        return null;
+    return `this edit would break ${rel} so it no longer parses — ${now.replace(abs, rel)}. No changes were written. Fix the edit (e.g. do not add an import or a declaration that already exists; read the lines around it first) and try again.`;
+}
 /** Format + compiler feedback after an edit (agent.format_after_edit, agent.diagnostics_after_edit). */
 async function afterEditNote(abs, ctx) {
     const a = (ctx.rt?.cfg?.data?.agent ?? {});
@@ -313,6 +387,9 @@ export const patchTool = {
         const vac = vacuousTestError(relative(ctx.cwd, abs), text);
         if (vac)
             return `error: ${vac} No changes were written.`;
+        const pe = breaksParse(readFileSync(abs, "utf8"), text, abs, ctx);
+        if (pe)
+            return `error: ${pe}`;
         ctx.rt.checkpoints.take(ctx.rt.checkpointRoot(ctx.session.id, abs, ctx.cwd), `before patch ${relative(ctx.cwd, abs)}`, abs);
         writeFileSync(abs, text);
         return `Patched ${relative(ctx.cwd, abs) || abs}: ${notes.join("; ")}${await afterEditNote(abs, ctx)}`;

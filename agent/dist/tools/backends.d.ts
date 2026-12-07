@@ -10,7 +10,8 @@ export interface ExecOptions {
     timeoutMs: number;
     signal?: AbortSignal;
     onOutput?: (chunk: string) => void;
-    env?: Record<string, string>;
+    env?: Record<string, string>; /** stop the command when it prints nothing and uses no CPU for this long (0/undefined = never) */
+    idleMs?: number;
 }
 export interface ExecResult {
     exitCode: number | null;
@@ -18,8 +19,11 @@ export interface ExecResult {
     cwd: string;
     timedOut: boolean;
     interrupted: boolean;
-    truncatedBytes: number;
+    truncatedBytes: number; /** stopped by the idle watchdog: no output and no CPU for idleMs */
+    hung?: boolean;
 }
+/** CPU seconds used so far by every process in a process group (ps TIME column), or -1 when ps cannot tell. */
+export declare function groupCpuSeconds(pgid: number): number;
 /** The harness's environment for user commands, minus what belongs to the harness's own process:
  * NODE_TEST_CONTEXT (set when the harness runs under `node --test`) makes every `node --test` the user runs skip its files. */
 export declare function childEnv(): NodeJS.ProcessEnv;

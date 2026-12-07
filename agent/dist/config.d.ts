@@ -12,7 +12,8 @@ export interface AgentDef {
         temperature?: number;
         api_key_env?: string;
         max_output_tokens?: number;
-        context_window?: number;
+        context_window?: number | "auto";
+        context_budget?: number;
         request_timeout?: number;
         extra_body?: Record<string, unknown>;
     };

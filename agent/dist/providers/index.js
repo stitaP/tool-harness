@@ -22,6 +22,7 @@ export class AutoToolProvider {
     get id() { return `auto:${this.inner.id}`; }
     get model() { return this.inner.model; }
     get contextWindow() { return this.inner.contextWindow; }
+    ensureContext() { return this.inner.ensureContext?.() ?? Promise.resolve(this.contextWindow); }
     get mode() { return this.useReact ? "react" : "native"; }
     async chat(req) {
         if (this.useReact || !req.tools?.length)
@@ -69,6 +70,7 @@ export class ResilientProvider {
     get id() { return this.chain[this.active].id; }
     get model() { return this.chain[this.active].model; }
     get contextWindow() { return this.chain[this.active].contextWindow; }
+    ensureContext() { return this.chain[this.active].ensureContext?.() ?? Promise.resolve(this.contextWindow); }
     async chat(req) {
         let lastErr;
         for (let p = this.active; p < this.chain.length; p++) {
@@ -164,7 +166,7 @@ export function buildProvider(mc, cfg) {
         case "vllm":
         case "openrouter":
         case "azure":
-            base = new OpenAIProvider({ baseUrl: mc.base_url, model: mc.name, apiKey, contextWindow: mc.context_window, maxOutputTokens: mc.max_output_tokens, temperature: mc.temperature, headers: mc.headers, extraBody: mc.extra_body, timeoutMs: mc.request_timeout ? mc.request_timeout * 1000 : undefined });
+            base = new OpenAIProvider({ baseUrl: mc.base_url, model: mc.name, apiKey, contextWindow: typeof mc.context_window === "number" ? mc.context_window : undefined, contextAuto: mc.context_window === "auto", contextBudget: Number(mc.context_budget ?? 0) || undefined, maxOutputTokens: mc.max_output_tokens, temperature: mc.temperature, headers: mc.headers, extraBody: mc.extra_body, timeoutMs: mc.request_timeout ? mc.request_timeout * 1000 : undefined });
             break;
         default:
             throw new Error(`unknown model provider "${mc.provider}" (use openai or anthropic)`);

@@ -70,6 +70,8 @@ export declare class SwarmManager {
      * another healthy agent is left; its waiting cards go to agents that finish (GridSight, 2026-11-28: MiniMax and Laguna
      * made 465 tool calls and finished no card, while Mistral and Nemotron finished six).
      */
+    /** cards this agent finished on the board (any run, swarm or not) */
+    doneOnBoard(name: string): number;
     benchNonFinishers(limit?: number): string[];
     /**
      * A blocked card gets one second chance: it moves to the healthy agent that finishes the most (this project first, then
@@ -133,12 +135,9 @@ export declare function runSwarm(rt: Runtime, o?: SwarmRunOpts): Promise<{
 export declare const swarmMediaDir: () => string;
 /** Record the narrated time-lapse of a project's swarm build (16:9 and 9:16) with media/swarm/record.mjs. */
 export declare function recordSwarmVideos(project: string, app: string, outDir: string, log?: (l: string) => void): Promise<void>;
-/**
- * Cards build in their own git worktrees only when the app's checkout has a commit and no uncommitted changes; otherwise
- * every agent edits the same folder at once (GridSight, 2026-11-28: a fresh repo with no commit). Make the first commit
- * (with a .gitignore for the harness's own files) when there is none, and report a dirty checkout.
- */
-export declare function ensureRepo(dir: string, log?: (l: string) => void): void;
+export declare function ensureRepo(dir: string, log?: (l: string) => void, o?: {
+    stash?: boolean;
+}): void;
 export interface BuildAppsOpts extends SwarmRunOpts {
     searches?: number;
     videos?: boolean;
