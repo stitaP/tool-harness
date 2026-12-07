@@ -9,8 +9,8 @@
  *  - formatters (agent.format_after_edit): prettier / biome from node_modules, ruff or black for Python, gofmt for Go,
  *    otherwise `eslint --fix` when the project has an eslint config
  */
-import { execFile } from "node:child_process";
-import { existsSync, readFileSync, unlinkSync } from "node:fs";
+import { execFile, spawnSync } from "node:child_process";
+import { existsSync, readFileSync, unlinkSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
 import { dirname, join, relative, resolve, extname } from "node:path";
 import { tmpdir } from "node:os";
 import { promisify } from "node:util";
@@ -108,8 +108,12 @@ export async function diagnose(abs, root) {
     if (TS.has(ext)) {
         const proj = nearest(abs, root, "tsconfig.json");
         const tsc = bin("tsc", abs, root);
-        if (!proj || !tsc)
-            return undefined;
+        // no tsc: the project runs .ts through Node's type stripping (DineFlow). Check that Node can still parse the file;
+        // without this an edit that broke the file (a duplicate import) got no feedback at all and stopped the server for every card
+        if (!proj || !tsc) {
+            const e = parseError(readFileSync(abs, "utf8"), abs);
+            return { checker: "node (types stripped)", errors: e ? [e.replace(abs, rel)] : [] };
+        }
         const r = await tryRun(tsc, ["--noEmit", "--pretty", "false", "-p", proj], proj, 90_000);
         if (r.ok)
             return { checker: "tsc", errors: [] };
@@ -182,6 +186,56 @@ export async function compileErrors(files, root) {
         }
     }
     return out;
+}
+/**
+ * The syntax error Node reports for this JavaScript/TypeScript source, or null when it parses (or the language is not JS/TS).
+ * TypeScript is type-stripped first (Node's own stripper keeps line numbers). Catches what `node --check file.ts` misses,
+ * e.g. "Identifier 'registerRiderRoutes' has already been declared" from a duplicate import. Synchronous, ~50 ms.
+ */
+export function parseError(source, file) {
+    const ext = extname(file).toLowerCase();
+    if (!TS.has(ext) && !JS.has(ext))
+        return null;
+    let js = source;
+    if (TS.has(ext)) {
+        if (ext === ".tsx")
+            return null; // JSX needs a compiler; not checked here
+        try {
+            // eslint-disable-next-line @typescript-eslint/no-require-imports
+            const strip = process.getBuiltinModule?.("node:module")?.stripTypeScriptTypes;
+            if (!strip)
+                return null;
+            const warn = process.emitWarning;
+            process.emitWarning = () => { };
+            try {
+                js = strip(source, { mode: "strip" });
+            }
+            finally {
+                process.emitWarning = warn;
+            }
+        }
+        catch (e) {
+            return `${file}: ${String(e.message).split("\n")[0]}`;
+        }
+    }
+    const dir = mkdtempSync(join(tmpdir(), "stitap-parse-"));
+    const tmp = join(dir, ext === ".cjs" ? "x.cjs" : /\bimport\b|\bexport\b/.test(js) || ext !== ".js" ? "x.mjs" : "x.js");
+    try {
+        writeFileSync(tmp, js);
+        const r = spawnSync(process.execPath, ["--check", tmp], { encoding: "utf8", timeout: 20_000 });
+        if (r.status === 0 || r.status === null)
+            return null;
+        const out = `${r.stderr ?? ""}`.split("\n");
+        const name = tmp.split(/[\\/]/).pop(); // macOS prints /private/var/… for tmpdir()'s /var/…
+        const at = out.findIndex((l) => new RegExp(`[\\\\/]${name.replace(".", "\\.")}:\\d+$`).test(l));
+        const line = at >= 0 ? /:(\d+)$/.exec(out[at])?.[1] : undefined;
+        const err = out.find((l) => /^\w*Error:/.test(l)) ?? out.filter(Boolean)[0] ?? "syntax error";
+        const code = at >= 0 ? out[at + 1]?.trim() : "";
+        return `${file}${line ? `:${line}` : ""}: ${err}${code ? `  (line: ${code.slice(0, 160)})` : ""}`;
+    }
+    finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
 }
 /** The note appended to a write_file / patch result: what formatted the file and what the compiler says about it. */
 export async function afterEdit(abs, root, o = {}) {

@@ -7,3 +7,5 @@ export declare const processTool: Tool;
  * another project's consoles (2026-11-28). Refused with the safe ways to do it; returns null when the command is fine.
  */
 export declare function wideKill(command: string, cwd: string): string | null;
+/** Commands that run a test suite (also inside `cd … && …` and pipes). */
+export declare const TEST_RUN: RegExp;

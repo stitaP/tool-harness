@@ -51,6 +51,9 @@ export declare const goalChecks: Map<string, () => Promise<{
 }>>;
 /** Per-session progress probes (the card's check result, reduced to a signature): the stall watchdog compares them. */
 export declare const progressProbes: Map<string, () => Promise<string>>;
+/** Per-session inboxes: comments a person adds to the card WHILE the attempt runs (returns only the new ones). Without
+ *  this a monitor's fix reached the worker only at the next attempt (DineFlow US04510, 2026-12-06). */
+export declare const sessionInboxes: Map<string, () => string[]>;
 export declare const loopKey: (sid: string) => string;
 export declare const heartbeatKey: (sid: string) => string;
 export declare function judge(rt: Runtime, sid: string, objective: string, contract: string | undefined, lastReply: string, kind: "goal" | "condition"): Promise<{

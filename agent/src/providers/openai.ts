@@ -6,6 +6,7 @@ import { request as httpRequest } from "node:http";
 import { Readable } from "node:stream";
 import type { Msg, ToolCall } from "../state/db.js";
 import { newId } from "../util/misc.js";
+import { knownContextLimit, discoverContextLimit } from "./context-limit.js";
 import {
   type ChatRequest, type ChatResponse, type Provider, ProviderError,
   classifyHttpError, sseEvents, splitThinking, extractInlineToolCalls,
@@ -16,6 +17,10 @@ export interface OpenAIOptions {
   model: string;
   apiKey?: string;
   contextWindow?: number;
+  /** context_window: auto — ask the endpoint for its real window (providers/context-limit.ts); contextWindow is the fallback */
+  contextAuto?: boolean;
+  /** an upper bound on the window the harness uses (context_budget), e.g. to keep prompts fast; 0 = the whole window */
+  contextBudget?: number;
   maxOutputTokens?: number;
   temperature?: number;
   headers?: Record<string, string>;
@@ -91,28 +96,48 @@ function postLocal(url: string, headers: Record<string, string>, body: string, s
 export class OpenAIProvider implements Provider {
   readonly id: string;
   readonly model: string;
-  contextWindow: number;
+  private ctxFixed: number;
   private noStreamOptions = false;
   private ctxChecked = 0;
+  private ctxProbe: Promise<number> | null = null;
 
   constructor(private o: OpenAIOptions) {
     this.model = o.model;
-    this.contextWindow = o.contextWindow ?? 32768;
+    // context_window: auto with a context_budget: until the endpoint has said its window (a probe can fail while it is
+    // overloaded — kimi, 2026-12-06), work with the budget the owner chose, not a 32k guess that starves the agent
+    this.ctxFixed = o.contextWindow ?? (o.contextAuto && o.contextBudget && o.contextBudget > 0 ? o.contextBudget : 32768);
     this.id = `openai:${o.model}@${o.baseUrl}`;
     void this.detectContext();
+  }
+
+  /** The window the harness works with: the endpoint's real one when `auto` found it, capped by context_budget. */
+  get contextWindow(): number {
+    const found = this.o.contextAuto ? knownContextLimit(this.o.baseUrl, this.o.model) : 0;
+    const w = found || this.ctxFixed;
+    return this.o.contextBudget && this.o.contextBudget > 0 ? Math.min(w, this.o.contextBudget) : w;
+  }
+  set contextWindow(n: number) { this.ctxFixed = n; }
+
+  /** context_window: auto on a remote endpoint — find the real window once (cached 7 days per endpoint+model). */
+  ensureContext(): Promise<number> {
+    if (!this.o.contextAuto || isLocalHttp(this.o.baseUrl)) return Promise.resolve(this.contextWindow);
+    if (knownContextLimit(this.o.baseUrl, this.o.model)) return Promise.resolve(this.contextWindow);
+    this.ctxProbe ??= discoverContextLimit({ baseUrl: this.o.baseUrl, model: this.o.model, apiKey: this.o.apiKey, headers: this.o.headers }).finally(() => { this.ctxProbe = null; });
+    return this.ctxProbe.then(() => this.contextWindow);
   }
 
   /** A local llama.cpp server decides its context size at start (e.g. `--fit`); use what it actually runs with,
    * not the config value, so the stats and autocompaction match. Re-checked at most once a minute. */
   async detectContext(): Promise<number> {
-    if (!isLocalHttp(this.o.baseUrl) || Date.now() - this.ctxChecked < 60_000) return this.contextWindow;
+    if (!isLocalHttp(this.o.baseUrl)) return this.o.contextAuto ? this.ensureContext() : this.contextWindow;
+    if (Date.now() - this.ctxChecked < 60_000) return this.contextWindow;
     this.ctxChecked = Date.now();
     try {
       const r = await fetch(this.o.baseUrl.replace(/\/v1\/?$/, "").replace(/\/+$/, "") + "/props", { signal: AbortSignal.timeout(2000) });
       if (r.ok) {
         const j: any = await r.json();
         const n = Number(j?.default_generation_settings?.n_ctx ?? j?.n_ctx);
-        if (n > 0) this.contextWindow = n;
+        if (n > 0) this.ctxFixed = n;
       }
     } catch { /* not llama.cpp, or not up yet: keep the configured value */ }
     return this.contextWindow;

@@ -11,6 +11,9 @@ export const goalKey = (sid) => `goal:${sid}`;
 export const goalChecks = new Map();
 /** Per-session progress probes (the card's check result, reduced to a signature): the stall watchdog compares them. */
 export const progressProbes = new Map();
+/** Per-session inboxes: comments a person adds to the card WHILE the attempt runs (returns only the new ones). Without
+ *  this a monitor's fix reached the worker only at the next attempt (DineFlow US04510, 2026-12-06). */
+export const sessionInboxes = new Map();
 export const loopKey = (sid) => `loop:${sid}`;
 export const heartbeatKey = (sid) => `heartbeat:${sid}`;
 function recentActivity(rt, sid, n = 14) {

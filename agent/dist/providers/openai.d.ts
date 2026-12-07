@@ -5,6 +5,10 @@ export interface OpenAIOptions {
     model: string;
     apiKey?: string;
     contextWindow?: number;
+    /** context_window: auto — ask the endpoint for its real window (providers/context-limit.ts); contextWindow is the fallback */
+    contextAuto?: boolean;
+    /** an upper bound on the window the harness uses (context_budget), e.g. to keep prompts fast; 0 = the whole window */
+    contextBudget?: number;
     maxOutputTokens?: number;
     temperature?: number;
     headers?: Record<string, string>;
@@ -24,10 +28,16 @@ export declare class OpenAIProvider implements Provider {
     private o;
     readonly id: string;
     readonly model: string;
-    contextWindow: number;
+    private ctxFixed;
     private noStreamOptions;
     private ctxChecked;
+    private ctxProbe;
     constructor(o: OpenAIOptions);
+    /** The window the harness works with: the endpoint's real one when `auto` found it, capped by context_budget. */
+    get contextWindow(): number;
+    set contextWindow(n: number);
+    /** context_window: auto on a remote endpoint — find the real window once (cached 7 days per endpoint+model). */
+    ensureContext(): Promise<number>;
     /** A local llama.cpp server decides its context size at start (e.g. `--fit`); use what it actually runs with,
      * not the config value, so the stats and autocompaction match. Re-checked at most once a minute. */
     detectContext(): Promise<number>;

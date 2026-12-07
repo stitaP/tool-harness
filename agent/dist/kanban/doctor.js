@@ -74,6 +74,21 @@ export function cardDoctor(cwd, c, o = {}) {
     return out;
 }
 /** A failure reduced to what stays the same between attempts (no timings, ids or counts of seconds). */
+/**
+ * The line of a failing check's output that says what failed: the first error line after node's "failing tests:" (or the
+ * last error-looking line), never a stack frame. The last line was "at async Test.processPendingSubtests (...)" for every
+ * node:test failure, so two different failures looked the same and DineFlow US0463 was blocked as "the same failure twice"
+ * (2026-12-06: a broken server, then a missing #dishes row).
+ */
+export function failureLine(output) {
+    const lines = output.split("\n").map((l) => l.trim()).filter(Boolean);
+    const noise = (l) => /^at\s|^ℹ\s|^\^+$|^[{}\[\]],?$|^(generatedMessage|code|actual|expected|operator|errno|syscall):/.test(l);
+    const isErr = (l) => /Error\b|!==|!=|not ok|did not start|ECONNREFUSED|Cannot find|is not (a function|defined)|expected|timed? ?out/i.test(l);
+    const start = lines.findIndex((l) => /failing tests:/.test(l));
+    const after = start >= 0 ? lines.slice(start + 1) : lines;
+    const err = after.find((l) => !noise(l) && isErr(l) && !/^test at /.test(l)) ?? [...lines].reverse().find((l) => !noise(l) && isErr(l));
+    return err ?? [...lines].reverse().find((l) => !noise(l)) ?? "";
+}
 export function failureSignature(detail) {
     return (detail.split("\n").find((l) => l.trim()) ?? "").trim()
         .replace(/\bin [\d.]+s\b/g, "").replace(/\d+(\.\d+)?\s*(ms|s|seconds|minutes)\b/g, "")

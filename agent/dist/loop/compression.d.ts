@@ -1,8 +1,3 @@
-/**
- * Context compression: when the conversation approaches the model's context
- * window, summarize the middle with the auxiliary model and keep the tail
- * verbatim. Originals are archived (still searchable), never deleted.
- */
 import type { Msg } from "../state/db.js";
 import type { Runtime } from "../runtime/runtime.js";
 export declare function estimateMessages(msgs: Msg[]): number;

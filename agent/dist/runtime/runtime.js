@@ -48,7 +48,7 @@ import { MemoryStore } from "../memory/store.js";
 import { SkillStore } from "../skills/store.js";
 import { buildSystemPrompt } from "../prompt/builder.js";
 import { runTurn } from "../loop/agent.js";
-import { afterTurn, goalChecks, progressProbes, goalKey, heartbeatKey, heartbeatPrompt, loopKey, loopPrompt } from "../loop/autonomy.js";
+import { afterTurn, goalChecks, progressProbes, sessionInboxes, goalKey, heartbeatKey, heartbeatPrompt, loopKey, loopPrompt } from "../loop/autonomy.js";
 import { curate } from "../loop/curator.js";
 import { CronScheduler, cronTool } from "../cron/scheduler.js";
 import { KanbanBoard, kanbanTool } from "../kanban/board.js";
@@ -62,6 +62,7 @@ import { StoreBridge } from "./store-bridge.js";
 import { log } from "../util/log.js";
 import { errMsg, newId } from "../util/misc.js";
 import { redact } from "../util/redact.js";
+import { setContextCacheDir } from "../providers/context-limit.js";
 export const VERSION = "0.1.0";
 class SessionRunner {
     rt;
@@ -211,6 +212,7 @@ export class Runtime extends EventEmitter {
         this.setMaxListeners(200);
         this.home = opts.home ?? resolveHome(opts.profile);
         this.cfg = new ConfigStore(this.home);
+        setContextCacheDir(this.home);
         log.init(this.home);
         this.db = openState(this.home);
         this.startCwd = resolve(opts.cwd ?? this.cfg.data.terminal.cwd ?? process.cwd() ?? ".") || process.cwd();
@@ -501,6 +503,8 @@ export class Runtime extends EventEmitter {
             goalChecks.set(s.id, o.check);
         if (o.probe)
             progressProbes.set(s.id, o.probe);
+        if (o.inbox)
+            sessionInboxes.set(s.id, o.inbox);
         let first;
         try {
             first = await this.send(s.id, o.prompt, { source: o.source, approvalMode: o.approvalMode ?? "deny" });
@@ -509,6 +513,7 @@ export class Runtime extends EventEmitter {
         finally {
             goalChecks.delete(s.id);
             progressProbes.delete(s.id);
+            sessionInboxes.delete(s.id);
         }
         const last = [...this.db.getMessages(s.id)].reverse().find((m) => m.role === "assistant" && !m.tool_calls?.length);
         return { sessionId: s.id, final: last?.content ?? first.final, error: first.error, goal: this.db.getMeta(goalKey(s.id)) ?? undefined };

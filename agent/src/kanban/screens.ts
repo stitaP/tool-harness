@@ -1,0 +1,157 @@
+/**
+ * Screen gate: static checks of browser screens (an HTML page and the scripts it loads) that unit tests miss.
+ * Why: on DineFlow (2026-12-06) five screens rendered blank while every card's tests passed:
+ *  - the rider scripts looked up ids the page did not have (getElementById(...) -> null -> addEventListener crash);
+ *  - the customer page imported a .ts file the browser cannot load (404);
+ *  - screens called /api/... routes the server never registered (404 on every load).
+ * Each check is cheap (no browser, no server) and names the exact id, file or route, so a small model can fix it.
+ */
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { dirname, join, relative, resolve, sep } from "node:path";
+
+export interface ScreenProblem { page: string; kind: "missing-id" | "bad-import" | "unknown-route"; detail: string }
+
+const SKIP_DIRS = new Set(["node_modules", ".git", ".stitap", "dist", "build", "coverage", "media", "tests", "test", ".next", "vendor"]);
+const read = (p: string): string => { try { return readFileSync(p, "utf8"); } catch { return ""; } };
+
+/** The folder a "/x.js" script path is served from: the nearest ancestor of the page named public/static/www, else the page's folder. */
+function webRoot(page: string): string {
+  let d = dirname(page);
+  for (let i = 0; i < 8; i++) {
+    if (/^(public|static|www|web)$/.test(d.split(sep).pop() ?? "")) return d;
+    const up = dirname(d); if (up === d) break; d = up;
+  }
+  return dirname(page);
+}
+
+const hasBundler = (cwd: string, page: string): boolean => {
+  for (let d = dirname(page); ; d = dirname(d)) {
+    try { if (readdirSync(d).some((f) => /^(vite|webpack|rollup|esbuild|parcel)\.config\./.test(f))) return true; } catch { /* unreadable */ }
+    if (d === cwd || dirname(d) === d || !d.startsWith(cwd)) return false;
+  }
+};
+
+/** Local scripts a page loads (script src + static imports, followed), each with the path the page asked for. */
+function pageScripts(cwd: string, page: string): { scripts: string[]; bad: string[] } {
+  const html = read(page), root = webRoot(page), bad: string[] = [], seen = new Set<string>();
+  const local = (ref: string) => !/^(https?:)?\/\//.test(ref) && !ref.startsWith("data:");
+  const at = (from: string, ref: string) => ref.startsWith("/") ? join(root, ref.split(/[?#]/)[0]) : resolve(dirname(from), ref.split(/[?#]/)[0]);
+  const bundled = hasBundler(cwd, page);
+  const visit = (file: string, asked: string, from: string) => {
+    if (seen.has(file)) return;
+    if (!existsSync(file)) { bad.push(`${relative(cwd, from)} loads "${asked}", which does not exist (${relative(cwd, file)})`); return; }
+    if (/\.tsx?$/.test(file) && !bundled) { bad.push(`${relative(cwd, from)} loads "${asked}": a browser cannot run a TypeScript file and the project has no bundler, so it fails to load. Import a .js/.mjs file instead (or serve compiled JS)`); return; }
+    seen.add(file);
+    const src = read(file);
+    for (const m of src.matchAll(/(?:^|[\s;])import\s+(?:[\w*{}\s,$]+\s+from\s+)?["']([^"']+)["']|import\(\s*["']([^"']+)["']\s*\)/g)) {
+      const ref = m[1] ?? m[2];
+      if (ref && (ref.startsWith(".") || ref.startsWith("/")) && local(ref)) visit(at(file, ref), ref, file);
+    }
+  };
+  for (const m of html.matchAll(/<script\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/gi)) if (local(m[1])) visit(at(page, m[1]), m[1], page);
+  for (const m of html.matchAll(/<script\b[^>]*type\s*=\s*["']module["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+    for (const i of m[1].matchAll(/import\s+(?:[\w*{}\s,$]+\s+from\s+)?["']([^"']+)["']/g)) if (local(i[1]) && /^[./]/.test(i[1])) visit(at(page, i[1]), i[1], page);
+  }
+  return { scripts: [...seen], bad };
+}
+
+/** ids the scripts look up but neither the page nor any of its scripts creates. */
+function missingIds(page: string, scripts: string[]): string[] {
+  const html = read(page);
+  const js = scripts.map(read).join("\n");
+  const known = new Set<string>();
+  for (const m of (html + "\n" + js).matchAll(/\bid\s*=\s*\\?["']([\w-]+)\\?["']/g)) known.add(m[1]);
+  for (const m of js.matchAll(/\.id\s*=\s*["'`]([\w-]+)["'`]|\bid\s*:\s*["'`]([\w-]+)["'`]|setAttribute\(\s*["']id["']\s*,\s*["'`]([\w-]+)["'`]/g)) known.add(m[1] ?? m[2] ?? m[3]);
+  const used = new Set<string>();
+  for (const m of js.matchAll(/getElementById\(\s*["'`]([\w-]+)["'`]\s*\)/g)) used.add(m[1]);
+  // small wrappers: function el(id) { return document.getElementById(id) } / const $ = (id) => document.getElementById(id)
+  const wrappers = new Set<string>();
+  for (const m of js.matchAll(/function\s+([\w$]+)\s*\(\s*(\w+)\s*\)\s*\{\s*return\s+document\.getElementById\(\s*\2\s*\)/g)) wrappers.add(m[1]);
+  for (const m of js.matchAll(/(?:const|let|var)\s+([\w$]+)\s*=\s*\(?\s*(\w+)\s*\)?\s*=>\s*document\.getElementById\(\s*\2\s*\)/g)) wrappers.add(m[1]);
+  for (const w of wrappers) for (const m of js.matchAll(new RegExp(`(?<![\\w$.])${w.replace(/\$/g, "\\$")}\\(\\s*["'\`]([\\w-]+)["'\`]\\s*\\)`, "g"))) used.add(m[1]);
+  for (const m of js.matchAll(/querySelector\(\s*["'`]#([\w-]+)["'`]\s*\)/g)) used.add(m[1]);
+  return [...used].filter((id) => !known.has(id)).sort();
+}
+
+/** API paths the scripts name: any '/api/...' string or template literal outside comments (fetch, EventSource, helpers). */
+function clientCalls(scripts: string[]): { path: string; file: string }[] {
+  const out: { path: string; file: string }[] = [];
+  for (const f of scripts) {
+    const src = read(f).replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`\\])\/\/[^\n]*/g, "$1");
+    for (const m of src.matchAll(/(["'`])(\/api\/(?:\$\{[^}]*\}|[^"'`\s])*)\1/g)) {
+      if (m[1] !== "`" && m[2].includes("${")) continue;
+      const path = m[2].split("?")[0].replace(/\$\{[^}]*\}/g, "x1").replace(/\/+$/, "");
+      if (path.split("/").length > 2 && !/x1x1|\/\//.test(path)) out.push({ path, file: f });
+    }
+  }
+  return out;
+}
+
+const walk = (dir: string, out: string[] = [], depth = 0): string[] => {
+  if (depth > 8) return out;
+  let names: string[] = []; try { names = readdirSync(dir); } catch { return out; }
+  for (const n of names) {
+    if (SKIP_DIRS.has(n) || n.startsWith(".")) continue;
+    const p = join(dir, n);
+    let st; try { st = statSync(p); } catch { continue; }
+    if (st.isDirectory()) walk(p, out, depth + 1); else out.push(p);
+  }
+  return out;
+};
+
+/** Every route the server code names: '/api/x/:id' strings and /^\/api\/x\/([^/]+)$/ regex literals, as matchers. */
+export function serverRoutes(cwd: string): RegExp[] {
+  const res: RegExp[] = [];
+  for (const f of walk(cwd)) {
+    if (!/\.(m?[jt]s|cjs)$/.test(f) || /\.(test|spec)\./.test(f) || /[\\/](public|static|www)[\\/]/.test(f)) continue;
+    const src = read(f);
+    if (!src.includes("/api")) continue;
+    for (const m of src.matchAll(/["'`](\/api\/[^"'`\s]*)["'`]/g)) {
+      const s = m[1].split("?")[0];
+      const prefix = s.endsWith("/") && !/[:$]/.test(s) && s.split("/").filter(Boolean).length >= 2; // "/api/" alone matches nothing
+      const body = s.replace(/\/+$/, "").split("/").map((seg) => /^:|\$\{/.test(seg) ? "[^/]+" : seg.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("/");
+      try { res.push(new RegExp(`^${body}${prefix ? "(/.*)?" : "/?"}$`)); } catch { /* odd literal */ }
+    }
+    for (const m of src.matchAll(/\/(\^\\\/api\\\/(?:\\.|\[(?:\\.|[^\]\n])*\]|[^/\n[])*)\/[gimsuy]*/g)) { try { res.push(new RegExp(m[1])); } catch { /* not a regex */ } }
+  }
+  return res;
+}
+
+/** The problems of the given pages (HTML files), or of every page under the project's public folders when none are given. */
+export function screenProblems(cwd: string, pages?: string[]): ScreenProblem[] {
+  const all = pages ?? walkPages(cwd);
+  const problems: ScreenProblem[] = [];
+  let routes: RegExp[] | null = null;
+  for (const p of all) {
+    const abs = resolve(cwd, p);
+    if (!existsSync(abs)) continue;
+    const rel = relative(cwd, abs);
+    const { scripts, bad } = pageScripts(cwd, abs);
+    for (const b of bad) problems.push({ page: rel, kind: "bad-import", detail: b });
+    const ids = missingIds(abs, scripts);
+    if (ids.length) problems.push({ page: rel, kind: "missing-id", detail: `scripts look up id${ids.length > 1 ? "s" : ""} ${ids.map((i) => `#${i}`).join(", ")}, which neither ${rel} nor its scripts create: getElementById returns null and the next .addEventListener/.textContent crashes the screen. Add the element${ids.length > 1 ? "s" : ""} to ${rel} (with the tag each script expects), or fix the id in the script` });
+    const calls = clientCalls(scripts);
+    if (calls.length) {
+      routes ??= serverRoutes(cwd);
+      if (routes.length >= 3) {
+        const unknown = [...new Map(calls.filter((c) => !routes!.some((r) => r.test(c.path))).map((c) => [c.path, c])).values()];
+        for (const u of unknown) problems.push({ page: rel, kind: "unknown-route", detail: `${relative(cwd, u.file)} calls ${u.path.replace(/x1/g, ":id")}, but no server file registers that route (it answers 404). Add the route on the server, or call the route the server has` });
+      }
+    }
+  }
+  return problems;
+}
+
+/** Pages a card is responsible for: its HTML files, plus pages that load one of its script files. */
+export function cardPages(cwd: string, files: string[] = []): string[] {
+  const html = files.filter((f) => /\.html?$/.test(f));
+  const scripts = files.filter((f) => /\.(m?js)$/.test(f) && /(^|\/)(public|static|www|web)\//.test(f)).map((f) => resolve(cwd, f));
+  if (scripts.length) for (const p of walkPages(cwd)) if (pageScripts(cwd, resolve(cwd, p)).scripts.some((s) => scripts.includes(s))) html.push(p);
+  return [...new Set(html)];
+}
+
+function walkPages(cwd: string): string[] {
+  return walk(cwd).filter((f) => /\.html?$/.test(f) && /[\\/](public|static|www|web)[\\/]/.test(f)).map((f) => relative(cwd, f));
+}
+
+export const formatScreenProblems = (ps: ScreenProblem[]): string => ps.map((p) => `- [${p.kind}] ${p.page}: ${p.detail}`).join("\n");

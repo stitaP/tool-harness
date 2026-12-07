@@ -8,6 +8,7 @@
  * Every assignment, start, finish and failure is written to <project>/.stitap/swarm.jsonl (the swarm timeline: the
  * dashboard and the videos read it).
  */
+import { discoverContextLimit } from "../providers/context-limit.js";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { wikiDir } from "./wiki.js";
 import { globalIndexPath, loadIndex } from "./capabilities.js";
@@ -129,6 +130,15 @@ export async function probeAgents(rt: Runtime, agents: SwarmAgent[], ms = 90_000
     (a as any).probeStatus = r.status;
     if (!a.healthy) { a.fails++; (a as any).benchedFor ??= "probe"; } else if ((a as any).benchedFor === "probe" || (a as any).benchedFor === "model") (a as any).benchedFor = undefined;
     (a as any).probeMs = r.ms;
+    // context_window: auto — learn the agent's real window now, so its cards are planned for it (one cached probe per model)
+    const mc = { ...rt.cfg.data.model, ...(a.def.model ?? {}) } as any;
+    if (a.healthy && mc.context_window === "auto" && mc.base_url) {
+      const key = mc.api_key ?? (mc.api_key_env ? rt.cfg.secret(mc.api_key_env) : rt.cfg.secret(rt.cfg.data.model.api_key_env));
+      const found = await discoverContextLimit({ baseUrl: mc.base_url, model: mc.name, apiKey: key }).catch(() => 0);
+      const budget = Number(mc.context_budget ?? 0) || 0;
+      (a as any).contextWindow = found ? (budget ? Math.min(found, budget) : found) : 0;
+      (a as any).contextFound = found;
+    }
   }));
 }
 
@@ -177,6 +187,13 @@ export class SwarmManager {
         if (e.type === "failed" && e.cause === "agent") a.failed = (a.failed ?? 0) + 1;
       }
     } catch { /* first run */ }
+    // cards the agent finished on this board before the swarm ran (kanban run, an earlier tool): the swarm log alone made
+    // Mistral look like a non-finisher on DineFlow, where it had finished most cards, and benched it (2026-12-06)
+    try {
+      const doneBy = new Map<string, number>();
+      for (const c of (rt.kanban as any).listAll?.("done") ?? []) if (c.assignee) doneBy.set(c.assignee, (doneBy.get(c.assignee) ?? 0) + 1);
+      for (const a of this.agents) a.done = Math.max(a.done ?? 0, doneBy.get(a.name) ?? 0);
+    } catch { /* no board */ }
   }
 
   /**
@@ -184,10 +201,21 @@ export class SwarmManager {
    * another healthy agent is left; its waiting cards go to agents that finish (GridSight, 2026-11-28: MiniMax and Laguna
    * made 465 tool calls and finished no card, while Mistral and Nemotron finished six).
    */
+  /** cards this agent finished on the board (any run, swarm or not) */
+  doneOnBoard(name: string): number {
+    // cards with no assignee ran on the profile's main model: they count for the agent that uses that model (on DineFlow
+    // the nvidia agent is the main model, mistral, and had finished 114 cards that way)
+    const a = this.agents.find((x) => x.name === name);
+    const main = (this.rt.cfg.data as any).model?.name;
+    const isMain = !!a && !!main && (a.def?.model?.name ?? main) === main;
+    try { return ((this.rt as any).kanban.listAll("done") as Card[]).filter((c) => c.assignee === name || (isMain && (!c.assignee || c.assignee === "local"))).length; }
+    catch (e) { this.event("note", { what: "doneOnBoard failed", error: String((e as Error)?.message ?? e).slice(0, 200) }); return 0; }
+  }
+
   benchNonFinishers(limit = Number((this.rt.cfg.data.kanban as any).swarm_bench_after ?? 2)): string[] {
     const out: string[] = [];
     for (const a of this.agents) {
-      if (!a.healthy || (a.done ?? 0) > 0 || (a.failed ?? 0) < limit) continue;
+      if (!a.healthy || (a.done ?? 0) > 0 || this.doneOnBoard(a.name) > 0 || (a.failed ?? 0) < limit) continue;
       if (this.agents.filter((x) => x.healthy && x !== a).length < 1) break;
       a.healthy = false; (a as any).benchedFor = "skill"; out.push(a.name);
       this.event("bench", { agent: a.name, reason: `no card finished on this project and ${a.failed} failed` });
@@ -342,7 +370,8 @@ export async function runSwarm(rt: Runtime, o: SwarmRunOpts = {}): Promise<{ don
   if (o.board) rt.kanban.boards.pin(o.board);
   try {
   // cards of this board left "running" by a stopped swarm go back in the queue (this board only)
-  const back = rt.kanban.recover(rt.kanban.boards.activeId());
+  // a probe only asks the endpoints: it must not re-queue cards, stash files or merge anything (2026-12-05: --probe stashed 12 files)
+  const back = o.probeOnly ? [] : rt.kanban.recover(rt.kanban.boards.activeId());
   if (back.length) (o.log ?? console.log)(`swarm: re-queued ${back.length} card(s) left running by an earlier stop: ${back.map((c) => c.key).join(", ")}`);
   const all = swarmAgents(rt);
   const agents = o.only?.length ? all.filter((a) => o.only!.includes(a.name)) : all;
@@ -351,9 +380,9 @@ export async function runSwarm(rt: Runtime, o: SwarmRunOpts = {}): Promise<{ don
   // the board's own project first: falling back to process.cwd() stashed the harness repo's uncommitted work when the
   // swarm was started from the harness checkout for a board whose project is a nested repo (pixel4a-lab, 2026-11-29)
   const project = swarmProjectDir(K, o.project);
-  try { ensureRepo(project, out); } catch (e) { out(`  git check skipped: ${(e as Error).message.split("\n")[0]}`); }
+  if (!o.probeOnly) try { ensureRepo(project, out, { stash: !!(rt.kanban as any).cfg?.worktrees }); } catch (e) { out(`  git check skipped: ${(e as Error).message.split("\n")[0]}`); }
   // cards held for review only because their worktree could not merge: try the merge again now
-  for (const c of rt.kanban.list("review").filter((x) => x.worktree && (x.comments ?? []).some((k) => /^Could not merge/.test(k.text)))) {
+  for (const c of o.probeOnly ? [] : rt.kanban.list("review").filter((x) => x.worktree && (x.comments ?? []).some((k) => /^Could not merge/.test(k.text)))) {
     rt.kanban.update(c.id, { status: "done" }, { by: "system", reason: "retry the worktree merge" });
     await rt.kanban.mergeCardWorktree(c.id).catch(() => undefined);
     const after = rt.kanban.get(c.id); out(`  ${c.key}: worktree merge retried → ${after?.status}`);
@@ -363,7 +392,8 @@ export async function runSwarm(rt: Runtime, o: SwarmRunOpts = {}): Promise<{ don
   out(`swarm: ${agents.length} agents, at most ${(rt.cfg.data.kanban as any).workers} cards at once; probing endpoints…`);
   await probeAgents(rt, agents, (o.probeS ?? 240) * 1000);
   for (const a of agents) {
-    out(`  ${a.healthy ? "✓" : "✗"} ${a.name.padEnd(10)} ${a.def.model?.name ?? "(main model)"} strengths ${a.strengths.join(",")} max ${a.max} (${Math.round(((a as any).probeMs ?? 0) / 1000)} s)`);
+    const cw = (a as any).contextWindow as number | undefined, cf = (a as any).contextFound as number | undefined;
+    out(`  ${a.healthy ? "✓" : "✗"} ${a.name.padEnd(10)} ${a.def.model?.name ?? "(main model)"} strengths ${a.strengths.join(",")} max ${a.max} (${Math.round(((a as any).probeMs ?? 0) / 1000)} s)${cf ? ` context ${cf.toLocaleString("en")}${cw && cw < cf ? ` (using ${cw.toLocaleString("en")})` : ""}` : ""}`);
     mgr.event("probe", { agent: a.name, healthy: a.healthy, ms: (a as any).probeMs, model: a.def.model?.name ?? rt.cfg.data.model.name, strengths: a.strengths });
   }
   if (o.count && o.count > 0) {
@@ -415,7 +445,8 @@ export async function runSwarm(rt: Runtime, o: SwarmRunOpts = {}): Promise<{ don
       for (const c of K.list()) {
         const prev = seen.get(c.id); if (prev === c.status) continue; seen.set(c.id, c.status);
         if (c.status === "running" && prev !== undefined) { mgr.event("start", { card: c.key, agent: c.assignee ?? "local", title: c.title }); out(`  ▶ ${c.key} → ${c.assignee ?? "local"}: ${c.title.slice(0, 70)}`); }
-        if (prev === "running" && c.status !== "running") { finished = true; const modelErr = isModelError(c.result); mgr.noteResult(c, c.status === "done", modelErr); out(`  ${c.status === "done" ? "✔" : "↺"} ${c.key} (${c.assignee ?? "local"}) → ${c.status}`); }
+        if (prev === "running" && c.status !== "running" && Date.now() - Number((c as any).env_wait_at ?? 0) < 120_000) { out(`  ⏸ ${c.key} waits: the project's ready check fails (another card's change); not counted for ${c.assignee ?? "local"}`); }
+        else if (prev === "running" && c.status !== "running") { finished = true; const modelErr = isModelError(c.result); mgr.noteResult(c, c.status === "done", modelErr); out(`  ${c.status === "done" ? "✔" : "↺"} ${c.key} (${c.assignee ?? "local"}) → ${c.status}`); }
       }
       if (finished) try { writeSwarmWiki(rt, project, mgr); } catch { /* next round */ }   // the wiki stays current during the run
       if (!K.list().filter((c) => c.type !== "epic" && ["ready", "running"].includes(c.status)).length) { reason = "board finished"; break; }
@@ -463,7 +494,9 @@ export async function recordSwarmVideos(project: string, app: string, outDir: st
  * every agent edits the same folder at once (GridSight, 2026-11-28: a fresh repo with no commit). Make the first commit
  * (with a .gitignore for the harness's own files) when there is none, and report a dirty checkout.
  */
-export function ensureRepo(dir: string, log: (l: string) => void = console.log): void {
+/** Files that run the board, not card work: the stash left run-swarm.sh in it on 2026-12-05 and the board could not start. */
+const OPERATIONAL = /^(STOP|run-[\w.-]+\.sh|[\w.-]+\.log)$/;
+export function ensureRepo(dir: string, log: (l: string) => void = console.log, o: { stash?: boolean } = {}): void {
   if (resolve(dir) === resolve(homedir())) throw new Error(`refusing to initialize/stash git in home directory (${dir})`);
   const git = (...a: string[]) => execFileSync("git", a, { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
   if (!existsSync(join(dir, ".git"))) git("init", "-q", "-b", "main");
@@ -478,11 +511,15 @@ export function ensureRepo(dir: string, log: (l: string) => void = console.log):
   } else {
     // work left uncommitted in the main checkout (a stopped run, cards that ran before worktrees) blocks every worktree and
     // later merges: stash it (kept in `git stash list`, not deleted) so cards get their own worktrees again
-    const dirty = git("status", "--porcelain").split("\n").filter((l) => l && !/\.stitap(-worktrees|-protected)?(\/|$)/.test(l.slice(3)));
-    if (dirty.length) {
+    const dirty = git("status", "--porcelain").split("\n").filter((l) => l && !/\.stitap(-worktrees|-protected)?(\/|$)/.test(l.slice(3)) && !OPERATIONAL.test(l.slice(3).replace(/^"|"$/g, "")));
+    // a board without worktrees (kanban.worktrees off) builds in this checkout: the uncommitted files are the running cards'
+    // work, and they resume from them after a restart. Stashing them hid that work at every restart (DineFlow 2026-12-06:
+    // five stashes in four hours took the shared test fixture, two cards' tests and a tutorial script)
+    if (dirty.length && o.stash === false) log(`  ${dirty.length} uncommitted change(s) kept in ${dir}: this board builds in the checkout (no worktrees), so resumed cards continue from them`);
+    else if (dirty.length) {
       // the harness's own files stay out of the stash: listed in this repo's local ignore file (.git/info/exclude), never
       // as pathspec excludes (git refuses an exclude of an already ignored path and leaves the stash half done)
-      try { const ex = join(dir, ".git", "info", "exclude"); const have = existsSync(ex) ? readFileSync(ex, "utf8") : ""; const add = [".stitap/", ".stitap-worktrees/", ".stitap-protected"].filter((x) => !have.split("\n").includes(x)); if (add.length) { mkdirSync(join(dir, ".git", "info"), { recursive: true }); writeFileSync(ex, `${have}${have && !have.endsWith("\n") ? "\n" : ""}${add.join("\n")}\n`); } } catch { /* a worktree's .git is a file: skip */ }
+      try { const ex = join(dir, ".git", "info", "exclude"); const have = existsSync(ex) ? readFileSync(ex, "utf8") : ""; const add = [".stitap/", ".stitap-worktrees/", ".stitap-protected", "STOP", "run-*.sh", "*.log"].filter((x) => !have.split("\n").includes(x)); if (add.length) { mkdirSync(join(dir, ".git", "info"), { recursive: true }); writeFileSync(ex, `${have}${have && !have.endsWith("\n") ? "\n" : ""}${add.join("\n")}\n`); } } catch { /* a worktree's .git is a file: skip */ }
       git("-c", "user.name=stitaP swarm", "-c", "user.email=swarm@example.invalid", "stash", "push", "--include-untracked", "-m", `swarm start ${new Date().toISOString()}: ${dirty.length} uncommitted change(s) left in the checkout`);
       log(`  stashed ${dirty.length} uncommitted change(s) left in ${dir} (git stash list) so cards build in their own worktrees`);
     }
@@ -526,7 +563,7 @@ async function buildAppsHeld(rt: Runtime, dirs: string[], o: BuildAppsOpts): Pro
       out(`  draft board "${r.board.name}": ${r.stories} stories in ${r.epics} epics`);
       board = r.board.name;
     }
-    ensureRepo(d, out);
+    ensureRepo(d, out, { stash: !!(rt.kanban as any).cfg?.worktrees });
     const a = rt.kanban.boards.approve(board, { use: false } as any);
     rt.kanban.boards.pin(board);
     out(`  approved ${a.approved.length} card(s); this swarm works board "${a.board.name}"`);

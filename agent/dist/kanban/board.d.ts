@@ -183,6 +183,12 @@ export declare function removedCode(cwd: string, key: string, files: string[], m
 export declare function focusOf(cwd: string, testCmd: string): string[];
 export declare function checkPathsOf(cwd: string, testCmd: string): string[];
 /**
+ * `node --test tests/grid/`: since Node 21 the arguments are file globs, and a folder is loaded as a module
+ * ("Cannot find module …/tests/grid"), so the check fails while every test passes (GridSight US0021, 53/53).
+ * A folder argument of `node --test` becomes the glob of the test files under it.
+ */
+export declare function nodeTestDirs(cmd: string, cwd: string): string;
+/**
  * A fingerprint of the work in the folder (tracked changes and untracked files), so the no-progress stop counts real
  * edits as progress: US0412 was stopped after 46 min of edits to orders.ts and server.mjs because its check kept
  * saying the same last file was missing.
@@ -358,6 +364,18 @@ export declare class KanbanBoard {
     /** Fixed-answer stub routes in the files this card changed (committed under its key, or uncommitted now). */
     private stubRoutesOf;
     /** Run the card's test command. The result is stored on the card. */
+    /**
+     * The project's readiness check: the command in <project>/.stitap/ready-check (first line that is not a comment), else
+     * kanban.ready_cmd; null when the project has none. Many workers share one checkout, so one worker's half-written file
+     * can stop the app for all (DineFlow 2026-12-06: a duplicate import in routes/index.ts stopped the server and every
+     * other card's tests failed for reasons that were not theirs).
+     */
+    readyCheck(c: Card): Promise<{
+        ok: boolean;
+        out: string;
+        cmd: string;
+        mine: boolean;
+    } | null>;
     runTests(ref: string): Promise<TestResult>;
     /** Move a card to done only if its tests pass. */
     complete(ref: string, by?: string): Promise<{
@@ -495,6 +513,10 @@ export declare class KanbanBoard {
     /** The board's memory; built once from the cards already done when the board has none yet. */
     boardMemory(board?: string): BoardMemory;
     private projectNotes;
+    /** the context window of the agent this card runs on: agents.<name>.model.context_window (a number, or `auto` = the
+     * window the endpoint reported, capped by context_budget), else the main model's; 0 when unknown. Read from
+     * agents.<name>.context_window before 2026-12-06, which no config sets, so the lean prompt never switched on. */
+    private agentWindow;
     private buildPrompt;
     work(ref: string): Promise<Card>;
     /**
@@ -513,3 +535,14 @@ export declare class KanbanBoard {
     report(): string;
 }
 export declare const kanbanTool: Tool;
+/** The distinct, domain-specific words of a match: structure words dropped, and a word that starts another (serv/server) counted once. */
+export declare function domainHits(hits: readonly string[]): string[];
+/** Files a running app or its tests rewrite: SQLite databases and their journals. */
+export declare const RUNTIME_DATA: RegExp;
+/**
+ * A tracked SQLite file that the server or tests rewrote is not work: it made the main checkout "dirty", so worktrees
+ * were skipped (GridSight US0031 then built straight in main) and every merge into main failed with "your local changes
+ * to data/gridsight.db would be overwritten" (GridSight US0022, US00210, 2026-12-07). Stash those files (recoverable with
+ * `git stash list`) and nothing else; returns the files stashed.
+ */
+export declare function stashRuntimeData(root: string, why: string): Promise<string[]>;

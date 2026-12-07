@@ -11,6 +11,13 @@ export declare function cardDoctor(cwd: string, c: DoctorCard, o?: {
     hasCommand?: (name: string) => boolean;
 }): string[];
 /** A failure reduced to what stays the same between attempts (no timings, ids or counts of seconds). */
+/**
+ * The line of a failing check's output that says what failed: the first error line after node's "failing tests:" (or the
+ * last error-looking line), never a stack frame. The last line was "at async Test.processPendingSubtests (...)" for every
+ * node:test failure, so two different failures looked the same and DineFlow US0463 was blocked as "the same failure twice"
+ * (2026-12-06: a broken server, then a missing #dishes row).
+ */
+export declare function failureLine(output: string): string;
 export declare function failureSignature(detail: string): string;
 /** The card's state as the stall watchdog sees it: changes whenever the check result or the missing files change. */
 export declare function progressSignature(reason: string): string;

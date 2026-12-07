@@ -115,6 +115,23 @@ test("reuse required: a card that ignores a strong copy-from module fails; copyi
   } finally { await t.close(); }
 });
 
+test("reuse required: a match made only of structure words (public, plain, module, server) is not required", async () => {
+  const { domainHits } = await import(dist("kanban/board.js"));
+  assert.deepEqual(domainHits(["public", "plain", "modul", "serv", "entry", "server"]), []);
+  assert.deepEqual(domainHits(["order", "updat", "telegram", "channel"]), ["order", "updat", "telegram", "channel"]);
+  const t = await setup("kanban:\n  enforce_commit_keys: false\n");
+  try {
+    const K = t.rt.kanban;
+    const other = join(t.home, "older-project"); mkdirSync(join(other, "public"), { recursive: true });
+    writeFileSync(join(other, "public/menu-photos.js"), Array.from({ length: 12 }, (_, i) => `const photo${i} = fetch('/api/menu-availability/photo?i=${i}');`).join("\n"));
+    mkdirSync(join(t.work, "public"), { recursive: true });
+    writeFileSync(join(t.work, "public/app.mjs"), "export const grid = renderTheSpreadsheetGridForTheWorkbook();\n");
+    const c = story(K, { title: "Set up public frontend", cwd: t.work, files: ["public/app.mjs"] });
+    K.update(c.key, { reuse: [{ id: "module:older-project/public/menu-photos.js", kind: "module", summary: "Owner menu photos (plain JS)", how: `copy or vendor ${join(other, "public/menu-photos.js")} (built in another project)`, score: 18, hits: ["public", "plain", "modul", "serv", "entry", "server"] }] });
+    assert.equal((await K.reuseMissing(K.get(c.key), t.work)).length, 0);
+  } finally { await t.close(); }
+});
+
 test("reuse required: a card's REUSE FIRST list must be used (one of them is enough)", async () => {
   const t = await setup("kanban:\n  enforce_commit_keys: false\n");
   try {
@@ -210,6 +227,25 @@ test("reaper: an orphaned process inside the given folder is stopped, one outsid
   process.kill(b, "SIGKILL");
 });
 
+test("reaper: an orphaned `zsh -c VAR=1 node script` wrapper and the program under it are stopped (DineFlow tutorial recorders ran 10 h)", async () => {
+  const { mkdtempSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { spawn, execFileSync } = await import("node:child_process");
+  const { reapOrphans } = await import(dist("tools/backends.js"));
+  const dir = mkdtempSync(join(tmpdir(), "reap-wrap-"));
+  // the wrapper keeps running (a second command after node stops zsh from exec-ing it), so node still has a live parent
+  const shell = await new Promise((r) => { const p = spawn("sh", ["-c", "zsh -c \"VERTICAL=1 node -e 'setTimeout(()=>{}, 60000)'; true\" >/dev/null 2>&1 & echo $!"], { cwd: dir, detached: true }); let o = ""; p.stdout.on("data", (d) => (o += d)); p.on("exit", () => r(Number(o.trim()))); });
+  await new Promise((r) => setTimeout(r, 600));
+  const child = Number(execFileSync("pgrep", ["-P", String(shell)], { encoding: "utf8" }).trim().split("\n")[0]);
+  assert.ok(child > 0, "the program runs under the wrapper");
+  const got = reapOrphans([dir]);
+  assert.ok(got.includes(shell), `wrapper ${shell} stopped (got ${got})`);
+  await new Promise((r) => setTimeout(r, 300));
+  const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+  assert.equal(alive(shell), false); assert.equal(alive(child), false, "its program went with it");
+});
+
 test("reaper: never stops a supervisor shell, the harness, or its own process group", async () => {
   const { mkdtempSync, writeFileSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
@@ -247,4 +283,20 @@ test("reaper: the sweep after a test command stops only orphans that started dur
   assert.ok(got.includes(fresh), `fresh orphan stopped: ${got}`);
   assert.ok(!got.includes(old), "an orphan from before the command is left alone");
   process.kill(old, "SIGKILL");
+});
+
+test("idle watchdog: a command with no output and no CPU is stopped as hung; a quiet command that keeps computing is not", async () => {
+  const { LocalBackend } = await import(dist("tools/backends.js"));
+  const { mkdtempSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const b = new LocalBackend();
+  const cwd = mkdtempSync(join(tmpdir(), "idle-"));
+  const t0 = Date.now();
+  const hung = await b.exec(`echo start; node -e "setTimeout(()=>{}, 60000)"`, { cwd, timeoutMs: 60_000, idleMs: 3000 });
+  assert.equal(hung.hung, true);
+  assert.ok(Date.now() - t0 < 15_000, `stopped after ${Date.now() - t0} ms`);
+  const busy = await b.exec(`node -e "const e=Date.now()+5000; while(Date.now()<e){}; console.log('done')"`, { cwd, timeoutMs: 60_000, idleMs: 3000 });
+  assert.equal(busy.hung, undefined);
+  assert.match(busy.output, /done/);
 });

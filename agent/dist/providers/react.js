@@ -82,6 +82,7 @@ export class ReactAdapter {
         this.model = inner.model;
     }
     get contextWindow() { return this.inner.contextWindow; }
+    ensureContext() { return this.inner.ensureContext?.() ?? Promise.resolve(this.contextWindow); }
     async chat(req) {
         if (!req.tools?.length)
             return this.inner.chat(req);

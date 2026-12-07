@@ -21,6 +21,7 @@ export declare class ReactAdapter implements Provider {
     readonly model: string;
     constructor(inner: Provider);
     get contextWindow(): number;
+    ensureContext(): Promise<number>;
     chat(req: ChatRequest): Promise<ChatResponse>;
 }
 /** In-process provider driven by a function — used by tests and the SDK. */

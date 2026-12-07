@@ -79,6 +79,7 @@ export class ReactAdapter implements Provider {
     this.model = inner.model;
   }
   get contextWindow() { return this.inner.contextWindow; }
+  ensureContext(): Promise<number> { return (this.inner as any).ensureContext?.() ?? Promise.resolve(this.contextWindow); }
   async chat(req: ChatRequest): Promise<ChatResponse> {
     if (!req.tools?.length) return this.inner.chat(req);
     const msgs = renderReactHistory(req.messages);

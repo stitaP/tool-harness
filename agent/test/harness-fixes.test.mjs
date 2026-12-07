@@ -860,3 +860,12 @@ test("stubRoutes: fixed-answer routes are found; routes that read the request or
   ].join("\n");
   assert.deepEqual(stubRoutes(src), ["GET /api/me", "POST /api/stock/wastage", "GET /api/kitchen/stations"]);
 });
+
+test("terminal: test runs are recognised (and get the board's test time limit); other commands are not", async () => {
+  const { TEST_RUN } = await import(dist("tools/terminal.js"));
+  for (const c of ["node --test tests/a.test.mjs", "cd /x && node --test --test-timeout=20000 tests/T00.test.mjs 2>&1 | tail -20", "npm test", "npm run test", "npx vitest run", "pytest -q", "go test ./..."])
+    assert.ok(TEST_RUN.test(c), c);
+  for (const c of ["node server.mjs", "npm install", "ls tests", "cat tests/a.test.mjs", "git commit -m 'test fix'"])
+    assert.ok(!TEST_RUN.test(c), c);
+});
+

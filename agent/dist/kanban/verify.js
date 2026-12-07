@@ -9,8 +9,9 @@
  * Everything is written to <project>/.stitap/evidence/<KEY>/. generateVerifyTest() also writes a dependency-free
  * node:test file (tests/verify/<phase>.verify.test.mjs) so the static part of the check keeps running in `npm test`.
  */
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { GENERATED_MEDIA, fakeMediaReason } from "../util/media.js";
 import { serve, sitePages, checkPages } from "../tools/pagecheck.js";
 import { loadPlaywright, resolvePw, runScenario } from "../tools/webtest.js";
 const FILE_RE = /^(?:\.(?:git\w+|env(?:\.[\w-]+)?|editorconfig|nvmrc|npmrc|prettierrc(?:\.\w+)?|eslintrc(?:\.\w+)?|htaccess|dockerignore|babelrc)|[\w./-]+\.(?:m?js|html|css|json|md|svg|ya?ml|txt|xml))$/;
@@ -22,6 +23,12 @@ export function stubFiles(cwd, files = []) {
         const p = join(cwd, f);
         if (!existsSync(p) || statSync(p).isDirectory() || /(^|\/)\.[\w.-]+$/.test(f))
             continue; // dotfiles (.gitignore) may legitimately be tiny
+        if (GENERATED_MEDIA.test(f)) {
+            const why = fakeMediaReason(f, p);
+            if (why)
+                out.push(why);
+            continue;
+        } // binary: the text checks below do not apply
         const text = readFileSync(p, "utf8")
             .replace(/\/\*[\s\S]*?\*\//g, "").replace(/<!--[\s\S]*?-->/g, "").replace(/^\s*\/\/.*$/gm, "").replace(/\s+/g, "");
         if (text.length < 24)
@@ -63,10 +70,87 @@ export function exportsName(src, name) {
     return new RegExp(`export\\s+(?:async\\s+)?(?:function\\*?|const|let|var|class)\\s+${name}\\b`).test(src)
         || new RegExp(`export\\s*\\{[^}]*\\b${name}\\b[^}]*\\}`).test(src);
 }
+/**
+ * A file a card lists exists. A listed pattern counts as present when at
+ * least one file matches it (stars and double stars, e.g. public/js/components/STAR.mjs). Before 2026-12-06 a pattern was checked as a literal file name, so a card that listed one
+ * could never pass however many matching files the agent wrote (GridSight US00210: blocked after 4 attempts with all
+ * six component files written).
+ */
+export function cardFileExists(cwd, f) {
+    if (!/[*?[{]/.test(f)) {
+        if (existsSync(join(cwd, f)))
+            return true;
+        // a test listed as TypeScript and written as plain JS runs the same under `node --test` (GridSight US0021:
+        // tests/grid/types.test.ts written as types.test.mjs, 53 passing, blocked as "missing")
+        const m = f.match(/^(.*\.test)\.(m?ts|tsx)$/);
+        return !!m && [".mjs", ".js", ".ts", ".mts"].some((x) => existsSync(join(cwd, m[1] + x)));
+    }
+    return globMatches(cwd, f, 1).length > 0;
+}
+/** Files under cwd matching a simple glob (*, **, ?, {a,b}); at most `limit`. Skips node_modules, .git, worktrees. */
+export function globMatches(cwd, pattern, limit = 200) {
+    const norm = pattern.replace(/^\.\//, "");
+    const parts = norm.split("/");
+    const fixed = [];
+    while (parts.length > 1 && !/[*?[{]/.test(parts[0]))
+        fixed.push(parts.shift());
+    const base = fixed.join("/");
+    let rx = "";
+    for (let i = 0; i < norm.length; i++) {
+        const ch = norm[i];
+        if (ch === "*" && norm[i + 1] === "*") {
+            rx += norm[i + 2] === "/" ? "(?:.*/)?" : ".*";
+            i += norm[i + 2] === "/" ? 2 : 1;
+        }
+        else if (ch === "*")
+            rx += "[^/]*";
+        else if (ch === "?")
+            rx += "[^/]";
+        else if (ch === "{") {
+            const end = norm.indexOf("}", i);
+            if (end > i) {
+                rx += "(?:" + norm.slice(i + 1, end).split(",").map((x) => x.replace(/[.+^$()|\\]/g, "\\$&")).join("|") + ")";
+                i = end;
+            }
+            else
+                rx += "\\{";
+        }
+        else
+            rx += ch.replace(/[.+^$()|[\]\\]/g, "\\$&");
+    }
+    const re = new RegExp(`^${rx}$`);
+    const out = [];
+    const deep = /\*\*/.test(norm);
+    const maxDepth = deep ? 12 : norm.split("/").length - fixed.length;
+    const walk = (rel, depth) => {
+        if (out.length >= limit || depth > maxDepth)
+            return;
+        let entries;
+        try {
+            entries = readdirSync(join(cwd, rel), { withFileTypes: true });
+        }
+        catch {
+            return;
+        }
+        for (const e of entries) {
+            if (out.length >= limit)
+                return;
+            if (e.name === "node_modules" || e.name === ".git" || e.name === ".stitap-worktrees")
+                continue;
+            const r = rel ? `${rel}/${e.name}` : e.name;
+            if (e.isDirectory())
+                walk(r, depth + 1);
+            else if (re.test(r))
+                out.push(r);
+        }
+    };
+    walk(base, 1);
+    return out;
+}
 /** Files that must exist and exports that must be present. Returns the problems found (empty = built). */
 export function checkBuilt(cwd, files = [], exports = {}) {
     const problems = [];
-    const missing = files.filter((f) => !existsSync(join(cwd, f)));
+    const missing = files.filter((f) => !cardFileExists(cwd, f));
     if (missing.length)
         problems.push(`missing files: ${missing.join(", ")}`);
     for (const [f, names] of Object.entries(exports)) {
@@ -160,7 +244,7 @@ export async function verifyCard(board, ref, o = {}) {
     const specPath = card.spec ? join(cwd, card.spec) : "";
     const manifest = specPath && existsSync(specPath) ? parseManifest(readFileSync(specPath, "utf8")) : { files: [], exports: {}, pages: [] };
     // 1. built
-    const missing = manifest.files.filter((f) => !existsSync(join(cwd, f)));
+    const missing = manifest.files.filter((f) => !cardFileExists(cwd, f));
     add("built: files", missing.length === 0, manifest.files.length ? (missing.length ? `missing: ${missing.join(", ")}` : `${manifest.files.length} file(s) present`) : "spec names no files", !manifest.files.length);
     const missingExports = [];
     for (const [f, names] of Object.entries(manifest.exports)) {
