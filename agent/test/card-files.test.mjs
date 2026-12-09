@@ -77,3 +77,14 @@ test("a merge whose only conflict is a SQLite file keeps main's copy and merges 
   assert.equal(readFileSync(join(d, "ui.mjs"), "utf8"), "export const ui = 1;\n");
   assert.equal(git("status", "--porcelain").trim(), "");
 });
+
+test("a worktree card's commands and paths into the main checkout land in its worktree; main's .stitap stays (GridSight US0044)", async () => {
+  const { commandIntoWorktree, resolvePath } = await import("../dist/safety/paths.js");
+  const wt = "/p/app/.stitap-worktrees/US0044";
+  assert.equal(commandIntoWorktree(wt + "/src", "cd /p/app && npm install x --save-dev"), `cd ${wt} && npm install x --save-dev`);
+  assert.equal(commandIntoWorktree(wt, "cat /p/app/.stitap/design/s.md /p/app/package.json"), `cat /p/app/.stitap/design/s.md ${wt}/package.json`);
+  assert.equal(commandIntoWorktree(wt, "cd /p/app-two"), "cd /p/app-two");
+  assert.equal(commandIntoWorktree("/p/app", "cd /p/app"), "cd /p/app", "the main checkout itself is untouched");
+  assert.equal(resolvePath(wt, "/p/app/src/a.js"), `${wt}/src/a.js`);
+  assert.equal(resolvePath(wt, "/p/app/.stitap/design/s.md"), "/p/app/.stitap/design/s.md");
+});

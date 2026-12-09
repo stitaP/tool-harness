@@ -88,7 +88,7 @@ export class SkillStore {
       }
     };
     walk(s.dir);
-    return readFileSync(s.path, "utf8") + (others.length ? `\n\n[Supporting files — load with skill_view(name, file): ${others.join(", ")}]` : "");
+    return readFileSync(s.path, "utf8") + (others.length ? `\n\n[Supporting files — load with skill_view(name, file): ${others.join(", ")}; skill folder (copy them from here): ${s.dir}]` : "");
   }
 
   create(name: string, description: string, body: string, category = "learned", extra: Record<string, any> = {}, overwrite = false): SkillInfo {

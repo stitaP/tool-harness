@@ -316,6 +316,25 @@ test("swarm: a rate-limited agent cools down and its waiting cards go to an agen
   } finally { await t.close(); }
 });
 
+test("swarm: an agent whose provider is overloaded (503) cools down too; its waiting cards go to an agent that answers (GridSight 2026-12-07)", async () => {
+  const t = await setup(cfg.replace("swarm: { strengths: [ui, general], max_parallel: 2 }", "swarm: { strengths: [general], max_parallel: 3 }").replace("swarm: { strengths: [backend, ml], max_parallel: 1 }", "swarm: { strengths: [backend], max_parallel: 3 }"));
+  try {
+    const S = await import(dist("kanban/swarm.js"));
+    const K = t.rt.kanban;
+    assert.ok(S.isModelError('server error 503: {"type":"Overloaded"}'));
+    assert.ok(S.isModelError("model server stopped sending for 240 s in the middle of an answer"));
+    assert.ok(!S.isModelError("✖ GET /api/x: expected 503, got 200"), "an app's own 503 in test output is the agent's failure");
+    const mgr = new S.SwarmManager(t.rt, S.swarmAgents(t.rt), t.work);
+    const cs = []; for (let i = 0; i < 3; i++) cs.push(story(K, { title: `Build API part ${i}`, cwd: t.work }));
+    for (const c of cs) K.update(c.id, { assignee: "be1" });
+    const hit = K.update(cs[0].id, { status: "ready", result: "paused after error: cannot reach model server at https://integrate.api.nvidia.com/v1/chat/completions: UND_ERR_SOCKET" });
+    mgr.noteResult(hit, false, true);
+    assert.ok(mgr.agents.find((a) => a.name === "be1").healthy, "one provider error does not bench");
+    mgr.assign();
+    assert.equal(K.list("ready").filter((c) => c.assignee === "be1").length, 0, "nothing waits on the agent whose provider fails");
+  } finally { await t.close(); }
+});
+
 test("a card sent back for a merge conflict is not done until its branch holds main; the conflict is left for the agent", async () => {
   const { writeFileSync, readFileSync } = await import("node:fs");
   const { join } = await import("node:path");
@@ -423,4 +442,26 @@ test("swarm start: the board's launcher scripts, STOP and logs are not stashed w
   ensureRepo(d, () => {});
   assert.ok(git("stash", "list").includes("1 uncommitted change"));
   assert.ok(existsSync(join(d, "run-swarm.sh")) && existsSync(join(d, "STOP")) && !existsSync(join(d, "feature.js")));
+});
+
+test("swarm: while the Manager runs a board, tick() leaves its assignments alone (no tug of war with use_free_agents)", async () => {
+  const t = await setup(cfg);
+  try {
+    const K = t.rt.kanban;
+    K.boards.setAgents(K.boards.activeId(), { use_free_agents: true });
+    const dep = story(K, { title: "SQL query engine", cwd: t.work });
+    K.update(dep.id, { status: "blocked" });
+    const card = story(K, { title: "Dashboard screen", cwd: t.work, depends_on: [dep.id] });
+    K.update(card.id, { assignee: "be1" });
+    // without a Manager the board's allocator re-assigns it (that is its job on a board with no swarm)
+    await K.tick();
+    const moved = K.get(card.key).assignee;
+    assert.notEqual(moved, "be1", "the allocator should act on a board with no Manager (else this test proves nothing)");
+    // with a Manager running the board, the Manager's choice stands
+    K.update(card.id, { assignee: "be1" });
+    K.swarmManaged = true;
+    await K.tick(); await K.tick();
+    assert.equal(K.get(card.key).assignee, "be1", `allocator moved it to ${K.get(card.key).assignee} (it chose ${moved} with no Manager)`);
+    assert.equal(K.get(card.key).status, "ready");
+  } finally { await t.close(); }
 });

@@ -209,6 +209,7 @@ export declare function cardDetail(rt: Runtime, ref: string): {
     spec?: string;
     cwd?: string;
     functional?: import("../tools/webtest.js").Step[];
+    test_timeout_s?: number;
     last_failure?: string;
     same_failures?: number;
     rate_limited?: number;

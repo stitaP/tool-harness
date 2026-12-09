@@ -115,6 +115,19 @@ test("reuse required: a card that ignores a strong copy-from module fails; copyi
   } finally { await t.close(); }
 });
 
+test("reuse required: the match must name the module itself, not share passing words (PortalForge US0313, 2026-12-08)", async () => {
+  const { namesSubject } = await import(dist("kanban/board.js"));
+  // a llama.cpp server manager matched GridSight's cell comments module on start/stop/thread/poll and was blocked with 12/12 tests passing
+  assert.equal(namesSubject("module:gridsight/public/js/grid-comments.mjs", ["start", "stop", "setting", "clas", "thread", "tim", "provid", "siz", "selector", "load", "updat", "poll"], "Local llama.cpp server lifecycle (start, stop, health, tokens/s)"), false);
+  // a project folder name is not the subject; one generic word of the file name is not enough
+  assert.equal(namesSubject("module:process-experts/lab/experts/data/fill_missing_votes.py", ["token", "model", "prompt", "proces", "fill", "script", "updat"], "Local llama.cpp server lifecycle"), false);
+  // two words of the file name, or one the card's title is about, is a real match
+  assert.equal(namesSubject("module:gridsight/public/js/grid-comments.mjs", ["comment", "thread", "grid"], "Comments on cells"), true);
+  assert.equal(namesSubject("module:gridsight/src/db/drivers/sqlite-driver.mjs", ["sqlit", "schema", "tabl", "databas"], "Vid project SQLite schema and core CRUD service", "SQLite database driver: schema and tables"), true);
+  // one shared word is chance ("health": a Traccar check_server.py and a llama.cpp server card)
+  assert.equal(namesSubject("example:oat-and-ember-bakes/harness/tools/traccar/check_server.py", ["server", "health", "setting", "memory", "validat"], "Local llama.cpp server lifecycle (start, stop, health, tokens/s)", "Check the Traccar server health"), false);
+});
+
 test("reuse required: a match made only of structure words (public, plain, module, server) is not required", async () => {
   const { domainHits } = await import(dist("kanban/board.js"));
   assert.deepEqual(domainHits(["public", "plain", "modul", "serv", "entry", "server"]), []);

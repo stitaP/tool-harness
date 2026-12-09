@@ -56,6 +56,8 @@ export interface Card {
     spec?: string;
     cwd?: string;
     functional?: Step[];
+    /** this card's check may run longer than kanban.test_timeout_s (recording a tutorial video takes minutes) */
+    test_timeout_s?: number;
     /** the last failure's signature and how many attempts in a row failed the same way (same twice: retrying will not help) */
     last_failure?: string;
     same_failures?: number;
@@ -150,6 +152,7 @@ export type NewCard = {
     order?: number;
     writes_tests?: boolean;
     review_flags?: string[];
+    test_timeout_s?: number;
     tools?: string[];
     assignee?: string;
     /** an explicit key; otherwise an epic is the next main feature (MF010) and a story is numbered after it (US0101) */
@@ -200,6 +203,13 @@ export declare function reuseFirstSources(body: string): {
 }[];
 /** Every name the test files import from the module node complained about, that the module does not export. */
 export declare function missingExportsHint(cwd: string, paths: string[], out: string): string;
+/**
+ * A browser test whose Playwright wants a browser build that is not downloaded ("Executable doesn't exist at
+ * …/ms-playwright/chromium_headless_shell-1255/…"): the project installed its own, newer playwright, and downloads need the
+ * owner. The harness's playwright-core matches the browsers on this machine; say how to load it (GridSight US0241 spent
+ * two attempts looking for another browser, 2026-12-07).
+ */
+export declare function playwrightBrowserHint(out: string, harnessPkg?: string, cache?: string): string | undefined;
 /** What to tell a worker whose check was killed for running too long. */
 export declare function checkTimeoutHint(cmd: string, seconds: number): string;
 /** sh -n on a command: the parse error's first line, or null when the shell accepts it. */
@@ -228,6 +238,12 @@ export declare class KanbanBoard {
         status: number;
         json(): Promise<any>;
     }>;
+    /**
+     * Set while a swarm Manager (swarm.ts) runs this process's board: the Manager assigns cards (health, cool-down, load), so
+     * tick() must not run the board's own model allocation as well. GridSight 2026-12-08: with use_free_agents on, the two
+     * took US0245 from each other 483 times in 45 minutes (Manager → mistral, allocator → the idle agent) and it never started.
+     */
+    swarmManaged: boolean;
     constructor(rt: Runtime);
     isActive(id: string): boolean;
     private get cfg();
@@ -526,7 +542,10 @@ export declare class KanbanBoard {
      */
     private openCardWorktree;
     /** Merge a done card's worktree branch into the branch it came from, then remove the worktree. Conflicts → review. */
+    /** cards whose worktree merge is in progress: tick() and the worker's finish both merged US0058 at once (2026-12-07) */
+    private merging;
     mergeCardWorktree(ref: string): Promise<void>;
+    private mergeCardWorktreeNow;
     fmt(c: Card): string;
     show(ref: string): string;
     /** One line per board: name, progress, active/archived. */
@@ -537,6 +556,13 @@ export declare class KanbanBoard {
 export declare const kanbanTool: Tool;
 /** The distinct, domain-specific words of a match: structure words dropped, and a word that starts another (serv/server) counted once. */
 export declare function domainHits(hits: readonly string[]): string[];
+/**
+ * A hard reuse demand needs a shared word that names the module itself (its file or folder): "grid", "comment" for
+ * gridsight/public/js/grid-comments.mjs. Words that only sit in its body or summary (start, stop, thread, poll, load …)
+ * made PortalForge US0313 (a llama.cpp server manager) "REUSE MISSING" GridSight's cell comments module and block with
+ * 12/12 tests passing (2026-12-08). The soft READY TOOLS hint still lists such matches.
+ */
+export declare function namesSubject(id: string, hits: readonly string[], title?: string, summary?: string): boolean;
 /** Files a running app or its tests rewrite: SQLite databases and their journals. */
 export declare const RUNTIME_DATA: RegExp;
 /**

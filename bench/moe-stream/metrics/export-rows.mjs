@@ -8,8 +8,8 @@ const lab = (iso) => new Date(iso).toLocaleString("en-GB", { timeZone: "Asia/Kol
 const rows = Object.values(j.hours).sort((a, b) => a.hour.localeCompare(b.hour)).map((h) => ({ hour: lab(h.hour), hour_utc: h.hour, requests: h.requests, prompt_tokens: h.prompt_tokens, gen_tokens: h.gen_tokens, busy_min: h.busy_min, gen_tps: h.gen_tps, prompt_tps: h.prompt_tps, hit_rate: h.hit_rate, stall_ms: h.stall_ms, slots: h.slots }));
 for (const r of rows) r.model = "flint (local)";
 // API models (the board moved to the NVIDIA API on 2026-11-26): token counts from the harness usage table, per hour
-const DB = `${process.env.HOME}/.stitap/profiles/flint/state.db`;
-const usage = JSON.parse(execFileSync("sqlite3", ["-json", DB, "select model, input_tokens, output_tokens, cached_tokens, created_at from usage where model != 'flint'"], { encoding: "utf8", maxBuffer: 256 << 20 }) || "[]");
+// flint profile = DineFlow board; swarm profile = the swarm apps build (2026-12-08: without it the chart stayed flat while the swarm ran)
+const usage = ["flint", "swarm"].flatMap((p) => JSON.parse(execFileSync("sqlite3", ["-json", `${process.env.HOME}/.stitap/profiles/${p}/state.db`, "select model, input_tokens, output_tokens, cached_tokens, created_at from usage where model != 'flint'"], { encoding: "utf8", maxBuffer: 256 << 20 }) || "[]"));
 const api = {};
 for (const u of usage) {
   const d = new Date(u.created_at); d.setMinutes(0, 0, 0); const k = `${d.toISOString()}|${u.model}`;
@@ -24,3 +24,5 @@ const list = execFileSync("node", [`${process.env.HOME}/Documents/GitHub/tool-ha
 const cards = list.split("\n").filter((l) => /^US04\d+ \[/.test(l)).map((l) => { const m = l.match(/^(\S+) \[(\w+)\](?: \(\w+\))?(?: @\S+)? p\d+ (.*?)(?: \(after .*\))?$/); if (!m) return null; return { key: m[1], status: m[2], title: m[3] }; }).filter(Boolean);
 writeFileSync(`${R}/dineflow-board.json`, JSON.stringify(cards));
 console.log(rows.length, "hours;", cards.length, "cards;", JSON.stringify(cards.reduce((a, c) => (a[c.status] = (a[c.status] ?? 0) + 1, a), {})));
+// Swarm build boards (per-project story counts on the dashboard)
+console.log(execFileSync("node", [`${process.env.HOME}/Documents/GitHub/tool-harness/bench/moe-stream/metrics/export-swarm.mjs`], { encoding: "utf8" }).trim());

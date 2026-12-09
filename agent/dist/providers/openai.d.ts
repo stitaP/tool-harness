@@ -1,5 +1,8 @@
 import type { Msg } from "../state/db.js";
 import { type ChatRequest, type ChatResponse, type Provider } from "./types.js";
+export declare const SLEEP_JUMP_MS = 30000;
+/** Abort every request in flight (exported for tests; the watch calls it when the wall clock jumps). */
+export declare function abortAfterSleep(): number;
 export interface OpenAIOptions {
     baseUrl: string;
     model: string;

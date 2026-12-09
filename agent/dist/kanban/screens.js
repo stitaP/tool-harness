@@ -166,6 +166,37 @@ export function serverRoutes(cwd) {
             }
             catch { /* not a regex */ }
         }
+        // a sub-router mounted at a prefix answers everything under it: router.mount('/api/img', handler), app.use(`/api/x`, r),
+        // router.mount(IMG_PREFIX, …) with const IMG_PREFIX = '/api/img' (PortalForge US0291, 2026-12-08: blocked for
+        // POST /api/img/capture, which its handler served under exactly such a mount)
+        const consts = new Map([...src.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*["'`](\/api[^"'`\s]*)["'`]/g)].map((d) => [d[1], d[2]]));
+        for (const m of src.matchAll(/\.(?:mount|use)\(\s*(?:["'`](\/api\/[^"'`\s]+)["'`]|([A-Za-z_$][\w$]*)\s*[,)])/g)) {
+            const s = (m[1] ?? consts.get(m[2] ?? "") ?? "").split("?")[0].replace(/\/+$/, "");
+            if (!s || /[:$]/.test(s) || s.split("/").filter(Boolean).length < 2)
+                continue; // "/api" alone would match every call
+            try {
+                res.push(new RegExp(`^${s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(/.*)?$`));
+            }
+            catch { /* odd literal */ }
+        }
+        // a prefix constant joined to a path: const AI_PREFIX = '/api/ai'; … AI_PREFIX + '/models/search' or `${AI_PREFIX}/models`
+        // (PortalForge US0311, 2026-12-08: blocked twice for a route its server registered exactly this way)
+        for (const d of src.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*["'`](\/api[^"'`\s]*)["'`]/g)) {
+            const [, name, prefix] = d;
+            const esc = name.replace(/\$/g, "\\$");
+            const joined = [
+                ...[...src.matchAll(new RegExp(`\\b${esc}\\s*\\+\\s*["'\`]([^"'\`\\s]*)["'\`]`, "g"))].map((m) => m[1]),
+                ...[...src.matchAll(new RegExp(`\`\\$\\{${esc}\\}([^\`\\s]*)\``, "g"))].map((m) => m[1]),
+            ];
+            for (const tail of ["", ...joined]) {
+                const s = (prefix.replace(/\/+$/, "") + tail).split("?")[0];
+                const body = s.replace(/\/+$/, "").split("/").map((seg) => /^:|\$\{/.test(seg) ? "[^/]+" : seg.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("/");
+                try {
+                    res.push(new RegExp(`^${body}/?$`));
+                }
+                catch { /* odd literal */ }
+            }
+        }
     }
     return res;
 }

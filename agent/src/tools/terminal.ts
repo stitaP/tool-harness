@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { dangerReason, isMutating } from "../safety/dangerous.js";
-import { resolvePath } from "../safety/paths.js";
+import { resolvePath, commandIntoWorktree } from "../safety/paths.js";
 import { type Tool, obj, str, int, bool, enm } from "./types.js";
 import { reapOrphans } from "./backends.js";
 
@@ -19,7 +19,7 @@ export const terminalTool: Tool = {
     workdir: str("Directory to run in (defaults to the session's current directory)"),
   }, ["command"]),
   async handler(a, ctx) {
-    const command = String(a.command ?? "").trim();
+    const command = commandIntoWorktree(ctx.cwd, String(a.command ?? "").trim());
     if (!command) return "error: empty command";
     const rt = ctx.rt;
     const cwd = a.workdir ? resolvePath(ctx.cwd, a.workdir) : ctx.cwd;

@@ -110,7 +110,7 @@ export class SkillStore {
             }
         };
         walk(s.dir);
-        return readFileSync(s.path, "utf8") + (others.length ? `\n\n[Supporting files — load with skill_view(name, file): ${others.join(", ")}]` : "");
+        return readFileSync(s.path, "utf8") + (others.length ? `\n\n[Supporting files — load with skill_view(name, file): ${others.join(", ")}; skill folder (copy them from here): ${s.dir}]` : "");
     }
     create(name, description, body, category = "learned", extra = {}, overwrite = false) {
         if (!NAME_RE.test(name))

@@ -392,6 +392,26 @@ export function missingExportsHint(cwd, paths, out) {
     return `MISSING EXPORTS — the test imports ${missing.length} name(s) that ${relative(cwd, modPath)} does not export: ${missing.join(", ")}. ` +
         `Node reports only the first one. Add and export ALL of them in ${relative(cwd, modPath)} (implement each to match how the test uses it), or remove them from the test only if the card does not need them; then run the check again.`;
 }
+/**
+ * A browser test whose Playwright wants a browser build that is not downloaded ("Executable doesn't exist at
+ * …/ms-playwright/chromium_headless_shell-1255/…"): the project installed its own, newer playwright, and downloads need the
+ * owner. The harness's playwright-core matches the browsers on this machine; say how to load it (GridSight US0241 spent
+ * two attempts looking for another browser, 2026-12-07).
+ */
+export function playwrightBrowserHint(out, harnessPkg = join(dirname(dirname(dirname(new URL(import.meta.url).pathname))), "package.json"), cache = join(process.env.HOME ?? "", "Library/Caches/ms-playwright")) {
+    const m = out.match(/Executable doesn't exist at \S*ms-playwright[\\/]([a-z_]+-\d+)/i);
+    if (!m)
+        return undefined;
+    let have = [];
+    try {
+        have = readdirSync(cache).filter((d) => /^(chromium|chromium_headless_shell|firefox|webkit)-\d+$/.test(d));
+    }
+    catch { /* no cache */ }
+    return `BROWSER NOT DOWNLOADED — the playwright this test loads wants ${m[1]}, which is not on this machine${have.length ? ` (installed: ${have.join(", ")})` : ""}. ` +
+        "Do NOT run `npx playwright install` or download anything, and do not look for another browser. Load the harness's playwright-core, which matches the installed browsers: " +
+        `\`import { createRequire } from "node:module"; const { chromium } = createRequire(${JSON.stringify(harnessPkg)})("playwright-core");\` ` +
+        "instead of require/import of the project's own 'playwright' or 'playwright-core'; then run the check again.";
+}
 /** What to tell a worker whose check was killed for running too long. */
 export function checkTimeoutHint(cmd, seconds) {
     const node = /\bnode\b[^;&|]*--test\b/.test(cmd);
@@ -431,6 +451,12 @@ export class KanbanBoard {
     projects;
     /** fetch used to ask container registries whether pinned images exist (tests replace it) */
     imageFetch;
+    /**
+     * Set while a swarm Manager (swarm.ts) runs this process's board: the Manager assigns cards (health, cool-down, load), so
+     * tick() must not run the board's own model allocation as well. GridSight 2026-12-08: with use_free_agents on, the two
+     * took US0245 from each other 483 times in 45 minutes (Manager → mistral, allocator → the idle agent) and it never started.
+     */
+    swarmManaged = false;
     constructor(rt) {
         this.rt = rt;
         this.boards = new Boards(rt, this);
@@ -519,7 +545,7 @@ export class KanbanBoard {
             depends_on: (p.depends_on ?? []).map((d) => this.get(d)?.id ?? d), review: !!p.review, comments: [], created_at: now, updated_at: now, attempts: 0,
             ...(parent ? { parent } : {}), ...(p.links?.length ? { links: p.links } : {}), ...(p.acceptance?.length ? { acceptance: p.acceptance } : {}),
             ...(p.test_cmd ? { test_cmd: p.test_cmd } : {}), ...(p.spec ? { spec: p.spec } : {}), ...(p.cwd ? { cwd: p.cwd } : {}), ...(folder ? { folder } : {}), ...(p.functional?.length ? { functional: p.functional } : {}),
-            ...(p.kind ? { kind: p.kind } : {}), ...(p.writes_tests ? { writes_tests: true } : {}), ...(p.review_flags?.length ? { review_flags: p.review_flags } : {}), ...(p.tools?.length ? { tools: p.tools } : {}), ...(p.assignee && p.assignee !== "local" ? { assignee: p.assignee } : {}), ...(p.section ? { section: p.section } : {}), ...(p.summary ? { summary: p.summary } : {}), ...(p.test_cases?.length ? { test_cases: p.test_cases } : {}), ...(p.files?.length ? { files: p.files } : {}), ...(p.exports && Object.keys(p.exports).length ? { exports: p.exports } : {}), ...(p.order !== undefined ? { order: p.order } : {}),
+            ...(p.kind ? { kind: p.kind } : {}), ...(p.writes_tests ? { writes_tests: true } : {}), ...(p.review_flags?.length ? { review_flags: p.review_flags } : {}), ...(p.tools?.length ? { tools: p.tools } : {}), ...(p.assignee && p.assignee !== "local" ? { assignee: p.assignee } : {}), ...(p.section ? { section: p.section } : {}), ...(p.summary ? { summary: p.summary } : {}), ...(p.test_cases?.length ? { test_cases: p.test_cases } : {}), ...(p.files?.length ? { files: p.files } : {}), ...(p.exports && Object.keys(p.exports).length ? { exports: p.exports } : {}), ...(p.order !== undefined ? { order: p.order } : {}), ...(p.test_timeout_s ? { test_timeout_s: p.test_timeout_s } : {}),
             history: [{ at: now, from: null, to: status, by: "user", reason: "created" }], commits: [] };
         this.save(c);
         this.rollup(c.parent);
@@ -832,6 +858,11 @@ export class KanbanBoard {
         const miss = missingCheckPaths(this.cwdOf(c), c.test_cmd).map((p) => p.replace(/^\.\//, "").replace(/\/$/, ""));
         if (!miss.length)
             return false;
+        // a card that names the missing test files itself (its files or its text) writes them: an open "tests" card elsewhere
+        // on the board blocked GridSight's UI cards, whose bodies say "write tests/ui/shell.test.mjs" (2026-12-07)
+        const own = (m) => (c.files ?? []).some((f) => f === m || f.startsWith(m + "/")) || `${c.body ?? ""}\n${(c.acceptance ?? []).join("\n")}`.includes(m);
+        if (miss.every(own))
+            return true;
         const others = this.list(undefined, c.board).filter((x) => x.id !== c.id && x.status !== "done" && x.type !== "epic");
         return !others.some((x) => x.kind === "tests" || (x.files ?? []).some((f) => miss.some((m) => f === m || f.startsWith(m + "/"))));
     }
@@ -996,7 +1027,7 @@ export class KanbanBoard {
             throw new Error(`${c.key ?? c.id} has no test_cmd`);
         const cwd = this.cwdOf(c);
         clearLeftovers(cwd);
-        const r = await run("/bin/sh", ["-c", nodeTestDirs(c.test_cmd, cwd)], cwd, (this.cfg.test_timeout_s ?? 600) * 1000, { PATH: checkPath(cwd) });
+        const r = await run("/bin/sh", ["-c", nodeTestDirs(c.test_cmd, cwd)], cwd, (c.test_timeout_s ?? this.cfg.test_timeout_s ?? 600) * 1000, { PATH: checkPath(cwd) });
         // node stops at the FIRST missing export ("does not provide an export named X"), so a model fixes one name per run, or
         // none: list every name the check's test files import from that module and the module lacks (DineFlow US0417 missed six
         // and spent hours on the first)
@@ -1008,7 +1039,7 @@ export class KanbanBoard {
         // the check never finished and was killed: say so, or the worker sees only the tests that passed and "exit 1" (US0403
         // on DineFlow: an SSE test kept a stream open, the check hung for 10 minutes each try, and two attempts saw only "✔ …")
         if (r.timedOut)
-            r.out += `\n\n${checkTimeoutHint(c.test_cmd, this.cfg.test_timeout_s ?? 600)}`;
+            r.out += `\n\n${checkTimeoutHint(c.test_cmd, c.test_timeout_s ?? this.cfg.test_timeout_s ?? 600)}`;
         // a failing npm-script check: show what npm really ran (a doubled argument or a placeholder script is then visible)
         if (r.code !== 0) {
             const ran = expandNpmCheck(cwd, c.test_cmd);
@@ -1017,6 +1048,11 @@ export class KanbanBoard {
         }
         if (r.code !== 0) {
             const hint = outsidePathHint(cwd, r.out);
+            if (hint)
+                r.out += `\n\n${hint}`;
+        }
+        if (r.code !== 0) {
+            const hint = playwrightBrowserHint(r.out);
             if (hint)
                 r.out += `\n\n${hint}`;
         }
@@ -1326,7 +1362,7 @@ export class KanbanBoard {
      */
     async reuseMissing(c, cwd) {
         const min = Number(this.cfg.reuse_min_score ?? 18);
-        const strong = (c.reuse ?? []).filter((r) => r.kind === "module" && /^example:|^module:[^/]+\//.test(r.id) && r.score >= min && domainHits(r.hits).length >= 3 && /^copy /.test(r.how ?? ""))
+        const strong = (c.reuse ?? []).filter((r) => r.kind === "module" && /^example:|^module:[^/]+\//.test(r.id) && r.score >= min && domainHits(r.hits).length >= 3 && namesSubject(r.id, r.hits, c.title, r.summary) && /^copy /.test(r.how ?? ""))
             .map((r) => ({ id: r.id, summary: r.summary.slice(0, 160), path: (r.how ?? "").replace(/^copy (or vendor )?/, "").replace(/ (into|\().*$/s, "").trim() }))
             .filter((r) => r.path.startsWith("/") && existsSync(r.path) && resolve(r.path).indexOf(resolve(cwd) + "/") !== 0).slice(0, 2);
         // sources a person or the design named on the card (a "REUSE FIRST" list of absolute paths): at least one must be used
@@ -1866,7 +1902,7 @@ export class KanbanBoard {
         for (const c of this.list("done").filter((x) => x.worktree))
             await this.mergeCardWorktree(c.id).catch((e) => log.warn(`kanban worktree merge ${c.key}: ${errMsg(e)}`));
         const bd = this.boards.active();
-        if (bd.agents?.length || bd.use_free_agents) {
+        if (!this.swarmManaged && (bd.agents?.length || bd.use_free_agents)) {
             try {
                 this.allocateModelsForBoard(bd.id);
             }
@@ -2189,7 +2225,14 @@ export class KanbanBoard {
             return;
         await stashRuntimeData(base, `before ${c.key ?? c.id} opens its worktree`);
         const dirty = (await run("git", ["status", "--porcelain", "--untracked-files=normal"], base)).out.split("\n").filter((l) => l && !l.includes(".stitap-worktrees") && !l.endsWith(".stitap-protected"));
-        if (dirty.length) {
+        // Changes made by other cards still running in the main checkout are their work in progress, not a person's edits:
+        // this card must not contain them, so it gets its own worktree anyway. Skipping here made every later card run in
+        // the main checkout too (PortalForge 2026-12-08: from 12:38 on, up to five agents edited and committed in one checkout).
+        const inMain = this.list("running").filter((o) => o.id !== c.id && o.type !== "epic" && !o.worktree && this.cwdOf({ ...o, worktree: undefined }) === base);
+        if (dirty.length && inMain.length) {
+            this.comment(c.id, `The main checkout has ${dirty.length} uncommitted change(s) from card(s) still running there (${inMain.map((o) => o.key ?? o.id).join(", ")}); this card works in its own worktree from the last commit and does not see them.`, "system");
+        }
+        else if (dirty.length) {
             this.comment(c.id, `Worktree skipped: the main checkout has ${dirty.length} uncommitted change(s) (${dirty.slice(0, 3).join(", ")}), which a worktree would not contain. Commit them to run cards in worktrees. This attempt runs in the main checkout.`, "system");
             return;
         }
@@ -2203,7 +2246,21 @@ export class KanbanBoard {
         }
     }
     /** Merge a done card's worktree branch into the branch it came from, then remove the worktree. Conflicts → review. */
+    /** cards whose worktree merge is in progress: tick() and the worker's finish both merged US0058 at once (2026-12-07) */
+    merging = new Set();
     async mergeCardWorktree(ref) {
+        const id = this.need(ref).id;
+        if (this.merging.has(id))
+            return;
+        this.merging.add(id);
+        try {
+            await this.mergeCardWorktreeNow(ref);
+        }
+        finally {
+            this.merging.delete(id);
+        }
+    }
+    async mergeCardWorktreeNow(ref) {
         const c = this.need(ref);
         const w = c.worktree;
         if (!w)
@@ -2230,7 +2287,8 @@ export class KanbanBoard {
                 await mergeWorktree(w, `${c.key ?? c.id}: merge ${w.branch}`);
             }
             await removeWorktree(w, { deleteBranch: true, force: !ch.ahead });
-            this.update(c.id, { worktree: undefined }, { by: "system" });
+            // done again even if a parallel merge attempt that lost the git lock had set it to review (GridSight US0058, 2026-12-07)
+            this.update(c.id, { worktree: undefined, ...(this.get(c.id)?.status === "review" ? { status: "done" } : {}) }, { by: "system" });
             this.comment(c.id, ch.ahead ? `Merged ${ch.ahead} commit(s) from ${w.branch} into ${w.base}; worktree removed.` : "Worktree removed (no commits to merge).", "system");
             const pages = this.afterMerge.get(c.id);
             if (pages) {
@@ -2240,6 +2298,12 @@ export class KanbanBoard {
             await this.syncCommits(c.id).catch(() => 0);
         }
         catch (e) {
+            // another git command (often a second merge of this same card) holds the lock: not the card's problem; it stays done
+            // with its worktree and the next tick merges it (GridSight US0058 went to review on this, 2026-12-07)
+            if (/index\.lock'?: File exists|Another git process seems to be running/.test(errMsg(e))) {
+                log.warn(`kanban worktree merge ${c.key}: git busy, retried next tick`);
+                return;
+            }
             // "local changes … would be overwritten" is the MAIN checkout being dirty, not a conflict the card can fix: sending it
             // back to merge main cost GridSight US00210 an attempt (2026-12-07)
             const conflict = /CONFLICT \(|Merge conflict in|Automatic merge failed/.test(errMsg(e)) && !/would be overwritten by merge/.test(errMsg(e));
@@ -2551,6 +2615,26 @@ const STRUCTURE_WORDS = new Set(["public", "plain", "modul", "serv", "server", "
 export function domainHits(hits) {
     const ws = [...new Set(hits.map((h) => h.toLowerCase()))].filter((h) => h.length >= 3 && !STRUCTURE_WORDS.has(h) && !STRUCTURE_WORDS.has(h.replace(/e?s?$/, "")));
     return ws.filter((w) => !ws.some((o) => o !== w && o.length < w.length && w.startsWith(o)));
+}
+/**
+ * A hard reuse demand needs a shared word that names the module itself (its file or folder): "grid", "comment" for
+ * gridsight/public/js/grid-comments.mjs. Words that only sit in its body or summary (start, stop, thread, poll, load …)
+ * made PortalForge US0313 (a llama.cpp server manager) "REUSE MISSING" GridSight's cell comments module and block with
+ * 12/12 tests passing (2026-12-08). The soft READY TOOLS hint still lists such matches.
+ */
+export function namesSubject(id, hits, title = "", summary = "") {
+    // the file's own name only: a project or folder name (process-experts, gridsight) is not what the module is about
+    const base = id.replace(/^(module|example):/, "").replace(/.*\//, "").replace(/\.\w+$/, "");
+    const name = capWords(base, { short: true }).filter((w) => w.length >= 3 && !STRUCTURE_WORDS.has(w));
+    const meets = (a, b) => a === b || (a.length >= 4 && b.startsWith(a)) || (b.length >= 4 && a.startsWith(b));
+    const dom = domainHits(hits);
+    const named = dom.filter((h) => name.some((n) => meets(h, n)));
+    // two words of its file name ("grid" + "comment"); or two words that both the module (file name or summary) and the card's
+    // title are about: "order", "updat" for notify.ts "Order updates on free channels" and the card "Order updates"
+    // (one is chance: "health" joined a Traccar check_server.py to a llama.cpp server card)
+    const core = title ? capWords(title, { short: true }) : [];
+    const about = [...name, ...capWords(summary)];
+    return named.length >= 2 || dom.filter((h) => about.some((n) => meets(h, n)) && core.some((t) => meets(h, t))).length >= 2;
 }
 /** Files a running app or its tests rewrite: SQLite databases and their journals. */
 export const RUNTIME_DATA = /\.(db|sqlite3?|db-wal|db-shm|db-journal|sqlite-wal|sqlite-shm|sqlite3-journal)$/;
