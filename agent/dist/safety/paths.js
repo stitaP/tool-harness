@@ -9,7 +9,35 @@ export function expandHome(p) {
 }
 export function resolvePath(cwd, p) {
     const e = expandHome(p.trim());
-    return isAbsolute(e) ? resolve(e) : resolve(cwd, e);
+    return isAbsolute(e) ? intoWorktree(cwd, resolve(e)) : resolve(cwd, e);
+}
+/**
+ * A card working in <root>/.stitap-worktrees/<KEY>: the main checkout's root and the worktree's root, else null.
+ * Agents copied the project's absolute path from the prompt and ran `cd <root> && npm install …`, writing into the main
+ * checkout instead of their worktree; that made main dirty, so the next card got no worktree (GridSight US0043/US0044,
+ * 2026-12-07).
+ */
+export function worktreeRoots(cwd) {
+    const m = resolve(cwd).match(/^(.*?)\/\.stitap-worktrees\/([^/]+)/);
+    return m ? { main: m[1], wt: `${m[1]}/.stitap-worktrees/${m[2]}` } : null;
+}
+/** An absolute path into the main checkout, seen from a worktree card: the same path in the worktree (main's .stitap/ stays). */
+export function intoWorktree(cwd, abs) {
+    const r = worktreeRoots(cwd);
+    if (!r || !(abs === r.main || abs.startsWith(r.main + "/")))
+        return abs;
+    const rest = abs.slice(r.main.length);
+    if (/^\/\.stitap(-worktrees)?(\/|$)/.test(rest))
+        return abs;
+    return r.wt + rest;
+}
+/** The same, for every occurrence of the main checkout's path inside a shell command. */
+export function commandIntoWorktree(cwd, command) {
+    const r = worktreeRoots(cwd);
+    if (!r || !command.includes(r.main))
+        return command;
+    const esc = r.main.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return command.replace(new RegExp(`${esc}(?!\\/\\.stitap(?:-worktrees)?(?:\\/|\\b))(?=[/\\s'"&;|)]|$)`, "g"), r.wt);
 }
 export function blockedReason(abs, blocked, write) {
     for (const b of blocked) {

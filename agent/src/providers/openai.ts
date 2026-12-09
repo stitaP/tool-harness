@@ -12,6 +12,24 @@ import {
   classifyHttpError, sseEvents, splitThinking, extractInlineToolCalls,
 } from "./types.js";
 
+/**
+ * Sleep watch. Node's timers count only time the computer is awake, so a request in flight when a Mac goes to sleep
+ * waits out its whole timeout after waking, on a connection the server dropped hours ago: four swarm agents sat idle
+ * for 10 min after a 6-hour sleep (PortalForge, 2026-12-09) while their cards showed "running". A wall-clock jump
+ * means the computer slept: abort every request in flight so it fails as a network error and is retried at once.
+ */
+const inFlight = new Set<() => void>();
+let wallAt = Date.now(), watch: ReturnType<typeof setInterval> | undefined;
+export const SLEEP_JUMP_MS = 30_000;
+/** Abort every request in flight (exported for tests; the watch calls it when the wall clock jumps). */
+export function abortAfterSleep(): number { const n = inFlight.size; for (const f of [...inFlight]) f(); return n; }
+function watchSleep(): void {
+  if (watch) return;
+  wallAt = Date.now();
+  watch = setInterval(() => { const now = Date.now(); const gap = now - wallAt; wallAt = now; if (gap > 5_000 + SLEEP_JUMP_MS && inFlight.size) abortAfterSleep(); }, 5_000);
+  watch.unref?.();
+}
+
 export interface OpenAIOptions {
   baseUrl: string;
   model: string;
@@ -180,7 +198,7 @@ export class OpenAIProvider implements Provider {
     else if (req.json) body.response_format = { type: "json_object" };
     if (stream && !this.noStreamOptions) body.stream_options = { include_usage: true };
 
-    const idle: { arm?: (ms: number) => void; clear?: () => void; timedOut?: () => boolean } = {};
+    const idle: { arm?: (ms: number) => void; clear?: () => void; timedOut?: () => boolean; slept?: () => boolean } = {};
     const reqStartAt = Date.now();
     // local TokenWing/llama-server: name the chat so --cache-disk restores its saved prompt state (never sent to remote APIs)
     const res = await this.post(body, req.signal, idle, req.conversation && isLocalHttp(this.o.baseUrl) ? { "X-Conversation-Id": req.conversation } : undefined);
@@ -188,6 +206,7 @@ export class OpenAIProvider implements Provider {
     const idleMs = isLocalHttp(this.o.baseUrl) ? (this.o.timeoutMs ?? 600_000) : Math.min(this.o.timeoutMs ?? 600_000, 240_000);
     idle.arm?.(this.o.timeoutMs ?? 600_000);   // the first piece may take long (queue, prefill); gaps after it may not
     if (!res.ok) {
+      idle.clear?.();
       const text = await res.text().catch(() => "");
       if (res.status === 400 && body.stream_options && /stream_options/i.test(text)) {
         this.noStreamOptions = true;
@@ -201,6 +220,7 @@ export class OpenAIProvider implements Provider {
     let out;
     try { out = stream ? await this.readStream(res, req, () => idle.arm?.(idleMs), reqStartAt) : await this.readJson(res, reqStartAt); }
     catch (e) {
+      if (idle.slept?.()) throw new ProviderError(`cannot reach model server at ${this.o.baseUrl}: the connection was lost while the computer slept`, "network");
       if (idle.timedOut?.()) throw new ProviderError(`model server stopped sending for ${Math.round(idleMs / 1000)} s in the middle of an answer`, "server");
       throw e;
     } finally { idle.clear?.(); }
@@ -212,28 +232,34 @@ export class OpenAIProvider implements Provider {
    * each piece re-arms it, so a long but steady answer is not cut off. With one fixed timeout over the whole stream, a
    * remote model writing a long file was cut at 600 s and retried from scratch three times (DineFlow US0414, 2026-11-26).
    */
-  private async post(body: any, signal?: AbortSignal, idle?: { arm?: (ms: number) => void; clear?: () => void; timedOut?: () => boolean }, extraHeaders?: Record<string, string>): Promise<Response> {
+  private async post(body: any, signal?: AbortSignal, idle?: { arm?: (ms: number) => void; clear?: () => void; timedOut?: () => boolean; slept?: () => boolean }, extraHeaders?: Record<string, string>): Promise<Response> {
     const url = this.o.baseUrl.replace(/\/+$/, "") + "/chat/completions";
     const headers: Record<string, string> = { "content-type": "application/json", ...this.o.headers, ...extraHeaders };
     if (this.o.apiKey) headers.authorization = `Bearer ${this.o.apiKey}`;
     const timeoutMs = this.o.timeoutMs ?? 600_000;
     const ctl = new AbortController();
-    let timer: ReturnType<typeof setTimeout> | undefined, timedOut = false;
+    let timer: ReturnType<typeof setTimeout> | undefined, timedOut = false, slept = false;
     // not unref'd: while a slow remote model is still thinking, this timer is what keeps a CLI process alive (with unref the
     // process exited mid-request: "unsettled top-level await", kanban goldfish 2026-11-27)
     const arm = (ms: number) => { clearTimeout(timer); timer = setTimeout(() => { timedOut = true; ctl.abort(); }, ms); };
     arm(timeoutMs);
-    if (idle) { idle.arm = arm; idle.clear = () => clearTimeout(timer); idle.timedOut = () => timedOut; }
+    const onSleep = () => { slept = true; ctl.abort(); };
+    inFlight.add(onSleep); watchSleep();
+    if (idle) { idle.arm = arm; idle.clear = () => { clearTimeout(timer); inFlight.delete(onSleep); }; idle.timedOut = () => timedOut; idle.slept = () => slept; }
     const timeout = { get aborted() { return timedOut; } };
     const sig = signal ? AbortSignal.any([signal, ctl.signal]) : ctl.signal;
     try {
       // Node's fetch (undici) aborts any response whose headers take longer than 300 s, regardless of
       // our own timeout. A local model on CPU can spend longer than that on prompt prefill, so plain-HTTP
       // model servers on this machine or the LAN go through node:http, bounded only by `timeoutMs`.
-      if (isLocalHttp(url)) return await postLocal(url, headers, JSON.stringify(body), sig);
-      return await fetch(url, { method: "POST", headers, body: JSON.stringify(body), signal: sig });
+      if (isLocalHttp(url)) { const r = await postLocal(url, headers, JSON.stringify(body), sig); if (!idle) inFlight.delete(onSleep); return r; }
+      const r = await fetch(url, { method: "POST", headers, body: JSON.stringify(body), signal: sig });
+      if (!idle) inFlight.delete(onSleep);
+      return r;
     } catch (e: any) {
       if (signal?.aborted) throw Object.assign(new Error("interrupted"), { name: "AbortError" });
+      inFlight.delete(onSleep); clearTimeout(timer);   // a failed request must not leave its timer holding the process open
+      if (slept) throw new ProviderError(`cannot reach model server at ${url}: the connection was lost while the computer slept`, "network");
       if (timeout.aborted) throw new ProviderError(`model server at ${url} did not answer within ${Math.round(timeoutMs / 1000)} s (raise model.request_timeout for slow local models)`, "server");
       throw new ProviderError(`cannot reach model server at ${url}: ${e?.cause?.code ?? e?.message ?? e}`, "network");
     }

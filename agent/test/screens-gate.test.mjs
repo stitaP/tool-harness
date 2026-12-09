@@ -149,3 +149,36 @@ test("failureLine: the error line after 'failing tests:', never a stack frame (t
   assert.equal(failureLine(a), "Error: demo server did not start on port 4620");
   assert.notEqual(failureSignature(`tests failed (exit 1): ${failureLine(a)}`), failureSignature(`tests failed (exit 1): ${failureLine(b)}`));
 });
+
+test("screen gate: routes built from a prefix constant count (PortalForge US0311, 2026-12-08)", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "screens-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, "src/ai"), { recursive: true });
+  writeFileSync(join(dir, "src/ai/routes.mjs"), "const AI_PREFIX = '/api/ai';\nif (method === 'GET' && pathname === AI_PREFIX + '/models/search') {}\nif (pathname === `${AI_PREFIX}/agents`) {}\n");
+  const r = serverRoutes(dir);
+  const ok = (p) => r.some((x) => x.test(p));
+  assert.ok(ok("/api/ai/models/search"));
+  assert.ok(ok("/api/ai/agents"));
+  assert.ok(ok("/api/ai"));
+  assert.ok(!ok("/api/ai/nothing"));
+});
+
+test("screen gate: a sub-router mounted at a prefix answers everything under it (PortalForge US0291, 2026-12-08)", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "screens-mount-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, "src"), { recursive: true });
+  writeFileSync(join(dir, "src/routes.mjs"), `
+    const IMG_PREFIX = '/api/img';
+    router.mount('/api/img', createImgRoutes(options));
+    router.mount(IMG_PREFIX, other);
+    app.use(\`/api/media\`, media);
+    router.mount('/api', everything);   // too broad: must not make every call look registered
+  `);
+  const routes = serverRoutes(dir);
+  const hit = (p) => routes.some((r) => r.test(p));
+  assert.ok(hit("/api/img/capture"));
+  assert.ok(hit("/api/img"));
+  assert.ok(hit("/api/media/123/thumb"));
+  assert.ok(!hit("/api/nothing/here"));
+  assert.ok(!hit("/api/imgx/capture"));
+});

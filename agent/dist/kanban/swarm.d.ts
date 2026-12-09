@@ -1,6 +1,7 @@
 import type { Runtime } from "../runtime/runtime.js";
 import type { Card } from "./board.js";
 import type { AgentDef } from "../config.js";
+import { CriticalPath } from "./critical-path.js";
 export type Kind = "ui" | "backend" | "ml" | "tests" | "docs" | "research" | "general";
 export declare function kindOf(c: Pick<Card, "title" | "summary">): Kind;
 export interface SwarmAgent {
@@ -64,6 +65,10 @@ export declare class SwarmManager {
     readonly log: string;
     readonly records: AgentRecords;
     private started;
+    /** agents working a race copy of a critical card (agent → card key): they take no other card meanwhile (critical-path.ts) */
+    readonly racing: Map<string, string>;
+    /** the critical-path watcher of this run (critical-path.ts); without it assign() has no critical cards */
+    critical?: CriticalPath;
     constructor(rt: Runtime, agents: SwarmAgent[], project: string);
     /**
      * An agent that has finished nothing on this project and failed at least `limit` cards is benched for the run, as long as
@@ -104,7 +109,8 @@ export interface SwarmRunOpts {
     probeS?: number;
     probeOnly?: boolean;
     signal?: AbortSignal;
-    log?: (line: string) => void;
+    log?: (line: string) => void; /** called once the run's Manager exists (buildApps: the parallel-apps registry wraps its assignment) */
+    onManager?: (mgr: SwarmManager) => void;
 }
 /** HTTP 429 / "rate limited": wait and retry, never a reason to bench. */
 /** How long an agent takes no new cards after a rate limit. */
@@ -147,7 +153,8 @@ export interface BuildAppsOpts extends SwarmRunOpts {
 /**
  * Build several apps one after another with the swarm: for each project folder with a design doc (design/*.md), draft the
  * board from it (resumes an unfinished draft), approve it, run the swarm on it, then record its videos. A folder whose
- * .stitap/swarm-done exists is skipped; a STOP-ALL file next to the folders stops before the next app.
+ * .stitap/swarm-done exists is skipped; a STOP-ALL file next to the folders stops before the next app. When the running
+ * app stalls with idle agents, the next app opens next to it (buildAppsHeld, parallel-apps.ts).
  */
 export declare function buildApps(rt: Runtime, dirs: string[], o?: BuildAppsOpts): Promise<{
     app: string;

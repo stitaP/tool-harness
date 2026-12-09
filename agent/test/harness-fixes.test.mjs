@@ -260,6 +260,18 @@ test("writesOwnTests: a check folder nobody provides makes the card write its te
   } finally { await t.close(); }
 });
 
+test("writesOwnTests: a card whose text names its missing test file writes it, even with an open tests card on the board (GridSight US0241)", async () => {
+  const t = await setup();
+  try {
+    const K = t.rt.kanban;
+    story(K, { title: "Run full test suite", cwd: t.work, kind: "tests" });
+    const c = story(K, { title: "App shell", cwd: t.work, test_cmd: "node --test tests/ui/shell.test.mjs", body: "Write tests/ui/shell.test.mjs: a real browser test of the shell." });
+    assert.equal(K.writesOwnTests(K.get(c.key)), true);
+    const d = story(K, { title: "Other", cwd: t.work, test_cmd: "node --test tests/ui/other.test.mjs" });
+    assert.equal(K.writesOwnTests(K.get(d.key)), false);   // names nothing: the open tests card may provide it
+  } finally { await t.close(); }
+});
+
 test("auto-commit: a card whose check passes but whose work is uncommitted gets committed under its key (its files only)", async () => {
   const t = await setup();
   try {

@@ -16,6 +16,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { homedir, hostname } from "node:os";
+import { CriticalPath } from "./critical-path.js";
 const KINDS = [
     ["tests", /\b(e2e|end[- ]to[- ]end|test suite|integration test|journey|regression|qa)\b/i],
     ["ml", /\b(regression|classifier|random forest|decision tree|machine learning|ml\b|model training|forecast|predict|clustering|neural|statistic)/i],
@@ -170,6 +171,10 @@ export class SwarmManager {
     log;
     records;
     started = new Map();
+    /** agents working a race copy of a critical card (agent → card key): they take no other card meanwhile (critical-path.ts) */
+    racing = new Map();
+    /** the critical-path watcher of this run (critical-path.ts); without it assign() has no critical cards */
+    critical;
     constructor(rt, agents, project) {
         this.rt = rt;
         this.agents = agents;
@@ -180,6 +185,7 @@ export class SwarmManager {
         this.log = join(dir, "swarm.jsonl");
         this.records = loadRecords(rt);
         // what each agent finished and failed on this project so far (earlier runs of the same build count too)
+        const since = Date.parse(String(rt.cfg.data.kanban?.swarm_history_since ?? "")) || 0;
         try {
             for (const l of readFileSync(this.log, "utf8").split("\n")) {
                 if (!l)
@@ -198,7 +204,9 @@ export class SwarmManager {
                     a.done = (a.done ?? 0) + 1;
                 // only failures recorded as the agent's own (cause: "agent"): before 2026-11-29 rate limits were logged with
                 // modelError false, and that history benched agents that had only been throttled (GridSight restart)
-                if (e.type === "failed" && e.cause === "agent")
+                // kanban.swarm_history_since: failures before it do not count toward benching (laguna was benched on 2026-12-07 for
+                // two November failures, one caused by harness bugs fixed that morning: GridSight US0021)
+                if (e.type === "failed" && e.cause === "agent" && !(since && Date.parse(e.at) < since))
                     a.failed = (a.failed ?? 0) + 1;
             }
         }
@@ -312,7 +320,10 @@ export class SwarmManager {
                 else if (c.status === "ready" && startable.has(c.id))
                     waiting[c.assignee] = (waiting[c.assignee] ?? 0) + 1;
             }
-        const room = (a) => a.max - (running[a.name] ?? 0) - (waiting[a.name] ?? 0);
+        // an agent working a race copy (critical-path.ts) has that much less room
+        const room = (a) => a.max - (running[a.name] ?? 0) - (waiting[a.name] ?? 0) - (this.racing.has(a.name) ? 1 : 0);
+        // critical cards (hubs most open cards wait on, while free agents idle) and how many cards each blocks
+        const hubs = new Map((this.critical?.critical() ?? []).filter((x) => x.card.status === "ready").map((x) => [x.card.id, x.blocks]));
         let n = 0;
         // a fixed order (priority, then card number) so the same board is always assigned the same way
         const num = (c) => Number((c.key ?? "").replace(/\D/g, "")) || 0;
@@ -321,6 +332,23 @@ export class SwarmManager {
             const cur = found && healthy.includes(found) ? found : found && !found.healthy ? found : found ? { ...found, healthy: false } : undefined;
             if (cur?.healthy && !startable.has(c.id))
                 continue; // not startable yet: decide when it is
+            // critical path: a hub card goes to the fastest healthy agent that can start it; strengths only break ties
+            // (PortalForge US0258, 2026-12-08: 46 stories waited 5 hours on a hub held by an overloaded agent)
+            const hub = startable.has(c.id) ? hubs.get(c.id) : undefined;
+            if (hub !== undefined && this.critical) {
+                const fast = this.critical.pick(c, hub, healthy.filter((a) => a === cur ? room(a) >= 0 : room(a) > 0));
+                if (fast && fast === cur)
+                    continue;
+                if (fast) {
+                    if (cur)
+                        waiting[cur.name] = (waiting[cur.name] ?? 1) - 1;
+                    K.update(c.id, { assignee: fast.name }, { by: "manager", reason: `swarm: critical card (blocks ${hub}) → fastest agent ${fast.name}${cur ? ` (was ${cur.name})` : ""}` });
+                    waiting[fast.name] = (waiting[fast.name] ?? 0) + 1;
+                    this.event("assign", { card: c.key, kind: kindOf(c), agent: fast.name, from: c.assignee ?? null, critical: true, blocks: hub });
+                    n++;
+                    continue;
+                }
+            }
             // keep it where it is when that agent is healthy, can start it soon, and no other agent is clearly less loaded (PrakritTattva:
             // one agent kept 8 of 9 cards because it had room, while the other finished one and waited); or when nobody else has room
             const loadOf = (a) => ((running[a.name] ?? 0) + (waiting[a.name] ?? 0)) / a.max;
@@ -357,9 +385,11 @@ export class SwarmManager {
         else if (modelError && !isRateLimit(c.result))
             a.fails++;
         // a throttled agent gets no new cards for a while; its waiting cards go to agents that answer
-        if (!ok && isRateLimit(c.result)) {
+        // so does an overloaded or unreachable provider (503 "Overloaded", a stalled stream, "cannot reach"): GridSight,
+        // 2026-12-07: NVIDIA answered Mistral with 503s for hours while six ready cards waited on Mistral and Minimax sat idle
+        if (!ok && modelError) {
             a.coolUntil = Date.now() + COOL_MS;
-            this.event("cool", { agent: a.name, until: new Date(Date.now() + COOL_MS).toISOString() });
+            this.event("cool", { agent: a.name, until: new Date(Date.now() + COOL_MS).toISOString(), cause: isRateLimit(c.result) ? "rate limit" : "provider error" });
         }
         if (ok)
             a.done = (a.done ?? 0) + 1;
@@ -419,7 +449,7 @@ export function isRateLimit(result) {
 /** A card result caused by the provider, not the agent: these never count against its record or bench it. A rate limit
  *  (HTTP 429) is one: two swarms on one NVIDIA account hit it within seconds (pixel4a-lab, 2026-11-29). */
 export function isModelError(result) {
-    return /model server|cannot reach|empty response|authentication|rate limit|too many requests|\b429\b/i.test(result ?? "");
+    return /model server|cannot reach|empty response|authentication|rate limit|too many requests|\b429\b|server error 50[234]\b|"type":"Overloaded"|model server stopped sending/i.test(result ?? "");
 }
 /** The folder whose git checkout the swarm prepares: the explicit one, else the active board's project, else a card's
  *  folder, else the current directory. */
@@ -433,6 +463,9 @@ export async function runSwarm(rt, o = {}) {
     const prevPin = rt.kanban.boards.pinnedId() ?? null;
     if (o.board)
         rt.kanban.boards.pin(o.board);
+    const wasManaged = rt.kanban.swarmManaged;
+    if (!o.probeOnly)
+        rt.kanban.swarmManaged = true; // the Manager assigns cards; the board's own allocator stands down
     try {
         // cards of this board left "running" by a stopped swarm go back in the queue (this board only)
         // a probe only asks the endpoints: it must not re-queue cards, stash files or merge anything (2026-12-05: --probe stashed 12 files)
@@ -465,6 +498,9 @@ export async function runSwarm(rt, o = {}) {
             out(`  ${c.key}: worktree merge retried → ${after?.status}`);
         }
         const mgr = new SwarmManager(rt, agents, project);
+        o.onManager?.(mgr); // parallel apps (parallel-apps.ts): one agent, one card across every board of the build
+        // critical path: hubs go to the fastest agent and are raced when stuck (critical-path.ts, PortalForge US0258 2026-12-08)
+        const crit = mgr.critical = new CriticalPath(rt, mgr, out);
         rt.cfg.data.kanban.workers = Math.min(30, o.max ?? agents.reduce((n, a) => n + a.max, 0));
         out(`swarm: ${agents.length} agents, at most ${rt.cfg.data.kanban.workers} cards at once; probing endpoints…`);
         await probeAgents(rt, agents, (o.probeS ?? 240) * 1000);
@@ -497,6 +533,7 @@ export async function runSwarm(rt, o = {}) {
         const onEv = (ev) => {
             if (ev.type !== "tool_start")
                 return;
+            crit.noteEvent(ev); // progress of critical cards; race copies' tool calls go to the timeline
             const c = K.list("running").find((x) => x.session_id === ev.sessionId);
             if (!c)
                 return;
@@ -544,6 +581,13 @@ export async function runSwarm(rt, o = {}) {
                     out(`swarm: second chance for blocked card(s): ${rescued.join(", ")}`);
                 mgr.assign();
                 const started = await K.tick();
+                // a critical card stuck without progress for kanban.swarm_race_minutes: race it on a fast free agent (or reassign)
+                try {
+                    await crit.tick();
+                }
+                catch (e) {
+                    out(`swarm: critical-path check failed: ${e.message.split("\n")[0]}`);
+                }
                 let finished = false;
                 for (const c of K.list()) {
                     const prev = seen.get(c.id);
@@ -557,6 +601,11 @@ export async function runSwarm(rt, o = {}) {
                     if (prev === "running" && c.status !== "running" && Date.now() - Number(c.env_wait_at ?? 0) < 120_000) {
                         out(`  ⏸ ${c.key} waits: the project's ready check fails (another card's change); not counted for ${c.assignee ?? "local"}`);
                     }
+                    // an attempt the critical path stopped (race won, reassigned) or whose winner it already credited: not counted again
+                    else if (prev === "running" && c.status !== "running" && crit.consume(c.id)) {
+                        finished = true;
+                        out(`  ⇄ ${c.key} (${c.assignee ?? "local"}) → ${c.status} (critical path)`);
+                    }
                     else if (prev === "running" && c.status !== "running") {
                         finished = true;
                         const modelErr = isModelError(c.result);
@@ -569,11 +618,35 @@ export async function runSwarm(rt, o = {}) {
                         writeSwarmWiki(rt, project, mgr);
                     }
                     catch { /* next round */ } // the wiki stays current during the run
+                // a finished major app gets its how-to videos next (kanban.tutorials: false turns this off); the swarm keeps going.
+                // Also when the board is stuck with only blocked cards (and cards waiting on them) left: the app is built apart
+                // from those, so its videos are made instead of waiting for a person (GridSight 2026-12-08 stopped at 136/142
+                // with no videos). Returns true when cards were added; addTutorialCards adds them once per board.
+                const addVideos = async (why) => {
+                    if (rt.cfg.data.kanban?.tutorials === false || o.probeOnly)
+                        return false;
+                    try {
+                        const { addTutorialCards, appNameOf } = await import("./tutorials.js");
+                        const keys = addTutorialCards(K, project, appNameOf(project), rt.cfg.data.kanban?.tutorial_opts ?? {});
+                        if (!keys.length)
+                            return false;
+                        out(`swarm: ${why}; added how-to video card(s) ${keys.join(", ")} (app-tutorial-video skill)`);
+                        mgr.event("tutorials", { cards: keys, why });
+                        mgr.assign();
+                        return true;
+                    }
+                    catch (e) {
+                        out(`swarm: could not add how-to video cards: ${e.message.split("\n")[0]}`);
+                        return false;
+                    }
+                };
                 if (!K.list().filter((c) => c.type !== "epic" && ["ready", "running"].includes(c.status)).length) {
+                    if (await addVideos("board finished"))
+                        continue;
                     reason = "board finished";
                     break;
                 }
-                if (!started && !K.list("running").length && !K.ready().length) {
+                if (!started && !K.list("running").length && !K.ready().length && !crit.busy()) {
                     // cards that only wait out a rate-limit back-off are not "nothing to do": sleep until the first may run again
                     // (pixel4a-lab, 2026-11-29: the run ended at once while three ready cards sat in a 10-minute back-off)
                     const next = K.nextRetry();
@@ -582,6 +655,8 @@ export async function runSwarm(rt, o = {}) {
                         await sleepOrAbort(Math.max(5_000, next - Date.now() + 1_000), o.signal);
                         continue;
                     }
+                    if (await addVideos("only blocked cards left"))
+                        continue;
                     reason = "nothing can start (blocked or waiting on dependencies)";
                     break;
                 }
@@ -594,6 +669,7 @@ export async function runSwarm(rt, o = {}) {
                 await K.drain?.();
         }
         finally {
+            await crit.stop().catch(() => undefined);
             rt.off("event", onEv);
             release();
         }
@@ -613,6 +689,7 @@ export async function runSwarm(rt, o = {}) {
     finally {
         if (o.board)
             rt.kanban.boards.pin(prevPin);
+        rt.kanban.swarmManaged = wasManaged;
     }
 }
 /** The harness repo's media/swarm folder (live view page and video recorder). */
@@ -693,7 +770,8 @@ export function ensureRepo(dir, log = console.log, o = {}) {
 /**
  * Build several apps one after another with the swarm: for each project folder with a design doc (design/*.md), draft the
  * board from it (resumes an unfinished draft), approve it, run the swarm on it, then record its videos. A folder whose
- * .stitap/swarm-done exists is skipped; a STOP-ALL file next to the folders stops before the next app.
+ * .stitap/swarm-done exists is skipped; a STOP-ALL file next to the folders stops before the next app. When the running
+ * app stalls with idle agents, the next app opens next to it (buildAppsHeld, parallel-apps.ts).
  */
 export async function buildApps(rt, dirs, o = {}) {
     const release = holdTicker(rt);
@@ -704,54 +782,97 @@ export async function buildApps(rt, dirs, o = {}) {
         release();
     }
 }
+/**
+ * The apps in order, each with its own design, approval, git check, swarm loop, videos, wiki and STOP file. While the build
+ * is stalled (free agents with nothing they may start for kanban.swarm_idle_minutes, default 10) the next app opens next to
+ * the running ones, up to kanban.swarm_parallel_apps (default 2): parallel-apps.ts, PortalForge US0258, 2026-12-08.
+ */
 async function buildAppsHeld(rt, dirs, o) {
     const { designToBoard } = await import("./design.js");
-    const out = o.log ?? ((l) => console.log(l));
-    const results = [];
-    for (const d of dirs.map((x) => resolve(x))) {
-        const slug = basename(d);
-        const stop = o.stopFile ?? join(dirname(d), "STOP-ALL");
-        if (existsSync(stop)) {
-            out(`STOP-ALL: stopping before ${slug}`);
-            break;
-        }
-        const marker = join(d, ".stitap", "swarm-done");
-        if (existsSync(marker)) {
-            out(`${slug}: already built, skipped`);
-            continue;
-        }
-        const docDir = join(d, "design");
-        const doc = existsSync(docDir) ? readdirSync(docDir).filter((f) => /\.md$/i.test(f)).sort()[0] : undefined;
-        if (!doc) {
-            out(`${slug}: no design/*.md, skipped`);
-            continue;
-        }
-        const title = (await import("node:fs")).readFileSync(join(docDir, doc), "utf8").match(/^#\s+(.+)$/m)?.[1] ?? slug;
-        const app = title.split(":")[0].trim();
-        out(`── ${app} (${d})`);
-        // the app's board: the newest board of this project folder that has cards (a design names it after the folder, or
-        // "<folder> (2)" when that name is taken), else a new design
-        const mine = rt.kanban.boards.list({ archived: false }).filter((b) => b.name === slug || b.name.startsWith(`${slug} (`))
-            .filter((b) => rt.kanban.list(undefined, b.id).some((c) => c.type !== "epic"));
-        let board = mine.at(-1)?.name;
-        if (!board) {
-            const r = await designToBoard(rt, { source: join(docDir, doc), project: d, board: slug, maxSearches: o.searches ?? 6, onProgress: (p) => out(`  [${p.stage}] ${p.message}`) });
-            out(`  draft board "${r.board.name}": ${r.stories} stories in ${r.epics} epics`);
-            board = r.board.name;
-        }
-        ensureRepo(d, out, { stash: !!rt.kanban.cfg?.worktrees });
-        const a = rt.kanban.boards.approve(board, { use: false });
-        rt.kanban.boards.pin(board);
-        out(`  approved ${a.approved.length} card(s); this swarm works board "${a.board.name}"`);
-        const r = await runSwarm(rt, { ...o, project: d });
-        if (o.videos !== false)
-            await recordSwarmVideos(d, app, o.videoDir ?? join(swarmMediaDir(), "out"), out);
-        if (r.reason === "board finished")
-            writeFileSync(marker, new Date().toISOString());
-        results.push({ app, done: r.done, open: r.open, reason: r.reason });
-        out(`${app}: ${r.done} done, ${r.open} open (${r.reason})`);
+    const P = await import("./parallel-apps.js");
+    const base = o.log ?? ((l) => console.log(l));
+    const fleet = P.AppFleet.fromConfig(rt);
+    // the board's own allocator stands down until the last loop ends (each runSwarm restores what it found: true)
+    const wasManaged = rt.kanban.swarmManaged;
+    rt.kanban.swarmManaged = true;
+    // the profile's own KanbanBoard goes to an app that starts alone; an app opened next to another gets its own (kanbanView),
+    // so the loops never move each other's pin, worker set or worktrees
+    let ownInUse = false;
+    const jobs = dirs.map((x) => resolve(x)).map((d, rank) => ({
+        slug: basename(d),
+        stopRequested: () => existsSync(o.stopFile ?? join(dirname(d), "STOP-ALL")),
+        run: async () => {
+            const own = !ownInUse;
+            if (own)
+                ownInUse = true;
+            // with two apps at once every line says which app it is about
+            const out = (l) => base(fleet.apps.size > 1 ? `[${basename(d)}] ${l}` : l);
+            try {
+                return await buildOneApp(own ? rt : P.kanbanView(rt), d, rank, o, out, designToBoard, fleet);
+            }
+            finally {
+                if (own)
+                    ownInUse = false;
+            }
+        },
+    }));
+    try {
+        return (await P.runAppQueue(jobs, fleet, { signal: o.signal, log: base })).filter((r) => !!r);
     }
-    return results;
+    finally {
+        rt.kanban.swarmManaged = wasManaged;
+    }
+}
+async function buildOneApp(rt, d, rank, o, out, designToBoard, fleet) {
+    const slug = basename(d);
+    const marker = join(d, ".stitap", "swarm-done");
+    if (existsSync(marker)) {
+        out(`${slug}: already built, skipped`);
+        return null;
+    }
+    const docDir = join(d, "design");
+    const doc = existsSync(docDir) ? readdirSync(docDir).filter((f) => /\.md$/i.test(f)).sort()[0] : undefined;
+    if (!doc) {
+        out(`${slug}: no design/*.md, skipped`);
+        return null;
+    }
+    const title = readFileSync(join(docDir, doc), "utf8").match(/^#\s+(.+)$/m)?.[1] ?? slug;
+    const app = title.split(":")[0].trim();
+    out(`── ${app} (${d})`);
+    // the app's board: the newest board of this project folder that has cards (a design names it after the folder, or
+    // "<folder> (2)" when that name is taken), else a new design
+    const mine = rt.kanban.boards.list({ archived: false }).filter((b) => b.name === slug || b.name.startsWith(`${slug} (`))
+        .filter((b) => rt.kanban.list(undefined, b.id).some((c) => c.type !== "epic"));
+    let board = mine.at(-1)?.name;
+    // a board of this app that exists but read as empty is a busy database (a restart right after other harness processes
+    // stopped), not a missing plan: read again before drafting, or a 79-card board gets re-planned (PortalForge, 2026-12-09)
+    for (let i = 0; !board && i < 5 && rt.kanban.boards.list({ archived: false }).some((b) => b.name === slug); i++) {
+        await new Promise((r) => setTimeout(r, 2000));
+        board = rt.kanban.boards.list({ archived: false }).filter((b) => (b.name === slug || b.name.startsWith(`${slug} (`)) && rt.kanban.list(undefined, b.id).some((c) => c.type !== "epic")).at(-1)?.name;
+    }
+    if (!board) {
+        const r = await designToBoard(rt, { source: join(docDir, doc), project: d, board: slug, maxSearches: o.searches ?? 6, signal: o.signal, onProgress: (p) => out(`  [${p.stage}] ${p.message}`) });
+        out(`  draft board "${r.board.name}": ${r.stories} stories in ${r.epics} epics`);
+        board = r.board.name;
+    }
+    ensureRepo(d, out, { stash: !!rt.kanban.cfg?.worktrees });
+    const a = rt.kanban.boards.approve(board, { use: false });
+    rt.kanban.boards.pin(board);
+    out(`  approved ${a.approved.length} card(s); this swarm works board "${a.board.name}"`);
+    const loop = fleet.join(slug, rt.kanban.boards.activeId(), rank, rt.kanban);
+    let r;
+    try {
+        r = await runSwarm(rt, { ...o, log: out, project: d, onManager: (m) => { fleet.attach(loop, m); o.onManager?.(m); } });
+    }
+    finally {
+        fleet.leave(loop);
+    }
+    if (o.videos !== false)
+        await recordSwarmVideos(d, app, o.videoDir ?? join(swarmMediaDir(), "out"), out);
+    if (r.reason === "board finished")
+        writeFileSync(marker, new Date().toISOString());
+    out(`${app}: ${r.done} done, ${r.open} open (${r.reason})`);
+    return { app, done: r.done, open: r.open, reason: r.reason };
 }
 /**
  * Record a swarm run in the capability wiki, next to the module pages, so later runs and later apps learn from it:
