@@ -1,0 +1,12 @@
+{ "id": "/", "name": "stitaP Control", "short_name": "stitaP", "description": "Run and control the stitaP agent on your Mac: chat, kanban, projects, terminal, scripts.",
+  "start_url": "/", "scope": "/", "display": "standalone", "orientation": "any",
+  "background_color": "#0d1314", "theme_color": "#11181a",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }],
+  "shortcuts": [
+    { "name": "Agent chat", "url": "/agent/", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Kanban board", "url": "/agent/?kb=board", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Terminal", "url": "/?tab=term", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] }] }
