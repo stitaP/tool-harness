@@ -651,8 +651,11 @@ export async function runTurn(rt, o) {
                 const run = async (c, i) => {
                     if (i !== cutOff)
                         return execOne(c);
+                    // a short cut-off call means the thinking ate the limit, not that the arguments were big: splitting cannot help
+                    const thought = c.arguments.length < 2000 && (resp.reasoning ?? "").length > 4 * c.arguments.length + 2000;
                     const msg = `error: your reply reached the output token limit while writing this ${c.name} call (${c.arguments.length} characters), so it was cut off and NOT executed. ` +
-                        (c.name === "write_file" ? "Split the file: write_file the first part (about 150 lines), then add the rest with further write_file calls using append=true." : "Send smaller arguments, splitting the work over several calls.");
+                        (thought ? `Your thinking (${(resp.reasoning ?? "").length} characters) used up the limit before the call was written. Think briefly, then make the call at once; plan in small steps and write files in parts of about 150 lines.`
+                            : c.name === "write_file" ? "Split the file: write_file the first part (about 150 lines), then add the rest with further write_file calls using append=true." : "Send smaller arguments, splitting the work over several calls.");
                     emit({ type: "tool_end", id: c.id, name: c.name, ok: false, result: msg, ms: 0 });
                     return msg;
                 };

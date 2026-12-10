@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#11181a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>stitaP Control</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/vendor/xterm.css">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<!-- login -->
+<main id="login" class="login" hidden>
+  <form id="loginForm" class="login-box">
+    <h1>stitaP Control</h1>
+    <p class="muted">Control the agent on your Mac.</p>
+    <label>Password<input id="pw" type="password" autocomplete="current-password" required></label>
+    <button class="btn primary" type="submit">Log in</button>
+    <p id="loginErr" class="err" role="alert"></p>
+  </form>
+</main>
+
+<div id="app" class="app" hidden>
+  <header class="top">
+    <div class="hdr-text"><strong>stitaP Control</strong><span id="hdrState" class="hdr-state" role="status" aria-live="polite">Checking…</span></div>
+    <button id="menuBtn" class="icon-btn" aria-label="Settings">⋯</button>
+  </header>
+
+  <!-- STATUS -->
+  <section id="tab-status" class="tab">
+    <div class="panel stack">
+      <div class="stack-head">
+        <div><span class="label">stitaP</span><div id="stackState" class="state">…</div></div>
+        <div class="checks">
+          <div><span id="modelDot" class="dot"></span>Model <span id="modelCtx" class="muted mono"></span></div>
+          <div><span id="harnessDot" class="dot"></span>Agent server</div>
+        </div>
+      </div>
+      <div id="gpuWarn" class="warn" hidden>The GPU memory limit is <b id="gpuNow"></b> MB. The 30B model needs 13312.
+        <button class="btn small" data-run-script="gpu-limit">Fix it (asks sudo password)</button></div>
+      <label class="field">Launcher<select id="launcher"></select></label>
+      <div class="btn-row">
+        <button class="btn primary" data-stack="start">Start</button>
+        <button class="btn" data-stack="restart" data-confirm="Restart everything?">Restart</button>
+        <button class="btn danger" data-stack="stop" data-confirm="Stop stitaP and the model?">Shut down</button>
+      </div>
+      <div class="btn-row">
+        <a class="btn primary" href="/agent/">Open the agent (chat, kanban, projects, settings)</a>
+      </div>
+      <div class="btn-row">
+        <button class="btn small" data-stack="restart-server" data-confirm="Restart only the agent server?">Restart agent server only</button>
+        <button class="btn small" data-open-term="stitap">Launcher output</button>
+      </div>
+      <div class="toggles">
+        <label class="switch"><input type="checkbox" id="autoRestart"><span>Auto-restart if it stops by itself</span></label>
+        <label class="switch"><input type="checkbox" id="keepAwake"><span>Keep the Mac awake</span></label>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Kanban</h2>
+      <div id="kanbanOff" class="muted">The agent server is not running.</div>
+      <div id="kanbanOn" hidden>
+        <div class="nums">
+          <div><b id="kDone">0</b><span>done</span></div>
+          <div><b id="kRun" class="c-run">0</b><span>working</span></div>
+          <div><b id="kBlocked" class="c-block">0</b><span>blocked</span></div>
+          <div><b id="kReady">0</b><span>ready</span></div>
+        </div>
+        <div class="bar" id="kBar"></div>
+        <p class="muted small" id="kSummary"></p>
+        <div class="btn-row">
+          <button class="btn small" data-kanban="dispatch">Run workers</button>
+          <button class="btn small" data-kanban="stop" data-confirm="Stop all workers?">Stop workers</button>
+          <button class="btn small" data-kanban="resume">Resume</button>
+        </div>
+        <div id="kWorking"></div>
+        <details><summary>Recent card changes</summary><ul id="kRecent" class="list"></ul></details>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>This Mac</h2>
+      <div class="mem" id="memBar"></div>
+      <div class="legend" id="memLegend"></div>
+      <dl class="kv" id="machine"></dl>
+    </div>
+
+    <div class="panel">
+      <h2>After a power cut</h2>
+      <ul id="power" class="checklist"></ul>
+      <p id="powerFix" class="muted small" hidden>Fix the red items on the Mac: <code>sudo bash ~/Documents/AgenticAI/stitap-control/power-setup.sh</code>, then turn on automatic login in System Settings › Users &amp; Groups.</p>
+    </div>
+
+    <div class="panel">
+      <h2>Events</h2>
+      <ul id="events" class="list"></ul>
+    </div>
+  </section>
+
+  <!-- TERMINAL -->
+  <section id="tab-term" class="tab term-tab" hidden>
+    <div class="term-bar">
+      <select id="termPick" aria-label="Terminal session"></select>
+      <button class="btn small" id="newShell">+ Shell</button>
+      <button class="btn small primary" id="newClaude">+ Claude</button>
+      <button class="icon-btn" id="termMore" aria-label="More">⋯</button>
+    </div>
+    <div id="termMenu" class="sheet-inline" hidden>
+      <label class="field">Folder for new sessions<select id="termDir"></select></label>
+      <label class="field">…or type a folder<input id="termDirText" placeholder="/Users/prasu/…" autocapitalize="off" spellcheck="false"></label>
+      <div class="btn-row">
+        <button class="btn small" id="fontDown">A−</button><button class="btn small" id="fontUp">A+</button>
+        <button class="btn small danger" id="killTerm" data-confirm="End this session? Programs in it stop.">End session</button>
+      </div>
+      <p class="muted small">Sessions keep running when the phone disconnects. Swipe the terminal to scroll back.</p>
+    </div>
+    <div id="term" class="term"></div>
+    <div class="keys" id="keys">
+      <button data-k="esc">Esc</button><button data-k="tab">Tab</button><button data-k="stab">⇧Tab</button><button data-mod="ctrl" id="ctrlKey">Ctrl</button>
+      <button data-k="up">↑</button><button data-k="down">↓</button><button data-k="left">←</button><button data-k="right">→</button>
+      <button data-k="^c">^C</button><button data-k="^d">^D</button><button data-k="enter">⏎</button>
+      <button data-k="pgup">PgUp</button><button data-k="pgdn">PgDn</button><button data-t="/">/</button><button data-t="-">-</button><button data-t="|">|</button><button data-t="~">~</button>
+    </div>
+    <form id="cmdForm" class="cmdline">
+      <input id="cmd" placeholder="Type a command or a message for Claude" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send">
+      <button class="btn primary" type="submit">Send</button>
+    </form>
+  </section>
+
+  <!-- SCRIPTS -->
+  <section id="tab-scripts" class="tab" hidden>
+    <div class="panel">
+      <div class="row-head"><h2>Scripts</h2><button class="btn small" id="addScript">+ Add script</button></div>
+      <form id="scriptForm" class="script-form" hidden>
+        <input type="hidden" id="sId">
+        <label class="field">Name<input id="sName" required placeholder="Build the harness"></label>
+        <label class="field">Command<textarea id="sCmd" rows="3" required placeholder="npm run build" autocapitalize="off" spellcheck="false"></textarea></label>
+        <label class="field">Folder<input id="sCwd" placeholder="/Users/prasu/Documents/AgenticAI" autocapitalize="off" spellcheck="false"></label>
+        <fieldset class="seg"><legend>Run as</legend>
+          <label><input type="radio" name="sMode" value="job" checked> Background job (shows output)</label>
+          <label><input type="radio" name="sMode" value="terminal"> Terminal (for commands that ask questions)</label>
+        </fieldset>
+        <div class="btn-row"><button class="btn primary" type="submit">Save</button><button class="btn" type="button" id="cancelScript">Cancel</button></div>
+      </form>
+      <ul id="scripts" class="scripts"></ul>
+    </div>
+    <div class="panel">
+      <h2>Recent runs</h2>
+      <ul id="runs" class="list"></ul>
+    </div>
+  </section>
+
+  <!-- run log viewer -->
+  <div id="logView" class="overlay" hidden>
+    <div class="overlay-head"><strong id="logTitle"></strong><span id="logState" class="pill"></span>
+      <button class="btn small danger" id="logStop" hidden>Stop</button><button class="icon-btn" id="logClose" aria-label="Close">✕</button></div>
+    <pre id="logText" class="log"></pre>
+  </div>
+
+  <!-- settings -->
+  <div id="menu" class="overlay" hidden>
+    <div class="overlay-head"><strong>Settings</strong><button class="icon-btn" id="menuClose" aria-label="Close">✕</button></div>
+    <div class="overlay-body">
+      <form id="pwForm" class="panel">
+        <h2>Change password</h2>
+        <label class="field">Current<input type="password" id="pwCur" autocomplete="current-password" required></label>
+        <label class="field">New (8+ characters)<input type="password" id="pwNew" autocomplete="new-password" minlength="8" required></label>
+        <button class="btn primary" type="submit">Change</button>
+        <p id="pwMsg" class="small"></p>
+      </form>
+      <button class="btn" id="logout">Log out on this phone</button>
+    </div>
+  </div>
+
+  <nav class="tabs">
+    <button data-tab="status" class="on"><span class="ti">◉</span>Status</button>
+    <button data-go="/agent/"><span class="ti">💬</span>Agent</button>
+    <button data-go="/agent/?kb=board"><span class="ti">▦</span>Kanban</button>
+    <button data-tab="term"><span class="ti">›_</span>Terminal</button>
+    <button data-tab="scripts"><span class="ti">▶</span>Scripts</button>
+  </nav>
+  <div id="toast" class="toast" hidden></div>
+</div>
+<script src="/vendor/xterm.js"></script>
+<script src="/vendor/addon-fit.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

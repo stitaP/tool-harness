@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { dangerReason, isMutating } from "../safety/dangerous.js";
 import { resolvePath, commandIntoWorktree } from "../safety/paths.js";
 import { obj, str, int, bool, enm } from "./types.js";
@@ -22,7 +23,7 @@ export const terminalTool = {
             return "error: empty command";
         const rt = ctx.rt;
         const cwd = a.workdir ? resolvePath(ctx.cwd, a.workdir) : ctx.cwd;
-        const wide = wideKill(command, cwd);
+        const wide = wideKill(command, cwd) ?? protectedKill(command);
         if (wide)
             return wide;
         const why = dangerReason(command);
@@ -135,6 +136,57 @@ export function wideKill(command, cwd) {
         return `BLOCKED: \`${part.trim()}\` would stop every process on this machine whose command matches "${pattern}", including other projects' servers. Stop only your own: use the process id you started (process_manage action=kill, or kill <pid>), or put this project's absolute path in the pattern, e.g. pkill -f "${home}/${pattern.replace(/^\.?\//, "")}".`;
     }
     return null;
+}
+/**
+ * `kill <pid>` of a process the agent does not own. A portalforge worker ran `pgrep -a node`, then `kill -9` on every pid it
+ * listed, the swarm build that ran it among them (2026-12-09 02:15Z): five cards were left "running" with no worker for
+ * hours, and another project's swarm died too. Refused: this harness process and its parents, any other harness process,
+ * and the Claude app. Returns null when the command is fine (no literal pids, or only the agent's own servers).
+ */
+export function protectedKill(command, info = psInfo) {
+    const pids = new Set();
+    for (const part of command.split(/&&|\|\||;|\n|\|/)) {
+        const m = part.match(/(?:^|\s)kill\s+((?:-\S+\s+)*)([\d\s]+)/);
+        if (!m)
+            continue;
+        for (const t of m[2].trim().split(/\s+/)) {
+            const n = Number(t);
+            if (Number.isInteger(n) && n > 1)
+                pids.add(n);
+        }
+    }
+    // pgrep … | xargs kill: every matching process on the machine, like pkill
+    if (/\bpgrep\b[^|]*\|\s*xargs\s+(?:-\S+\s+)*kill\b/.test(command))
+        return "BLOCKED: `pgrep … | xargs kill` stops every matching process on this machine, the harness that runs you included. Stop only the process ids you started yourself (process_manage action=kill, or kill <pid> of your own server; lsof -ti:<your port> | xargs kill is fine).";
+    if (!pids.size)
+        return null;
+    const mine = new Set();
+    try {
+        let p = process.pid;
+        for (let i = 0; i < 20 && p > 1; i++) {
+            mine.add(p);
+            const r = info([p])[0];
+            if (!r)
+                break;
+            p = r.ppid;
+        }
+    }
+    catch { /* ps unavailable */ }
+    let rows = [];
+    try {
+        rows = info([...pids]);
+    }
+    catch {
+        return null;
+    }
+    const bad = rows.filter((r) => mine.has(r.pid) || /harness\.mjs|stitap|Claude\.app|claude-code|caffeinate/.test(r.cmd));
+    if (!bad.length)
+        return null;
+    return `BLOCKED: ${bad.map((r) => `${r.pid} (${r.cmd.slice(0, 80)})`).join(", ")} ${bad.length > 1 ? "are" : "is"} not yours: ${bad.some((r) => mine.has(r.pid)) ? "it runs you, and killing it stops this card and every other agent's" : "it is another agent's harness or the user's app"}. Kill only processes you started (process_manage action=kill, or the pid of your own server, found with lsof -ti:<your port>). Do not kill processes found with pgrep/ps.`;
+}
+function psInfo(pids) {
+    const out = execFileSync("ps", ["-o", "pid=,ppid=,command=", "-p", pids.join(",")], { encoding: "utf8", timeout: 3000 }).trim();
+    return out ? out.split("\n").map((l) => { const m = l.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/); return m ? { pid: +m[1], ppid: +m[2], cmd: m[3] } : null; }).filter((x) => !!x) : [];
 }
 /** Commands that run a test suite (also inside `cd … && …` and pipes). */
 export const TEST_RUN = /\b(node\s+--test|npm\s+(run\s+)?test|npx\s+(vitest|jest|playwright\s+test)|pytest|vitest|jest|mocha|go\s+test|cargo\s+test)\b/;

@@ -164,9 +164,16 @@ export class OpenAIProvider {
      */
     async chat(req) {
         const r = await this.chatOnce(req);
-        const cap = req.maxTokens;
+        const cap = req.maxTokens ?? this.o.maxOutputTokens;
         if (cap && r.finishReason === "length" && !r.content.trim() && !r.toolCalls.length && (r.reasoning ?? "").trim() && !req.signal?.aborted) {
             return this.chatOnce({ ...req, maxTokens: cap + Math.max(2048, cap) });
+        }
+        // … and the same when the thinking used up the limit just as a tool call began: the call was cut after a few dozen
+        // characters, not because its arguments were big (nemotron-3-ultra, pixel4a-lab US0234 2026-12-09: eight replies in a
+        // row of ~8,000 thinking tokens and a 129-character write_file; "split the file" could never help)
+        const last = r.toolCalls.at(-1);
+        if (cap && r.finishReason === "length" && last && last.arguments.length < 2000 && (r.reasoning ?? "").length > 4 * last.arguments.length + 2000 && !req.signal?.aborted) {
+            return this.chatOnce({ ...req, maxTokens: cap + Math.max(4096, cap) });
         }
         return r;
     }
