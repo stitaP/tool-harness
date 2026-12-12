@@ -24,8 +24,8 @@ import { bold, cyan, gray, green, magenta, red, toolLine } from "./ui.js";
 export function parseArgs(argv) {
     const flags = {};
     const cmd = [];
-    const valueFlags = { "--agents": "agents", "--probe-s": "probe-s", "--interval": "interval", "--minutes": "minutes", "--only": "only", "--card": "card", "--epic": "epic", "--scope": "scope", "--max": "max", "--searches": "searches", "--stories": "stories", "-p": "profile", "--profile": "profile", "--cwd": "cwd", "-m": "model", "--model": "model", "--resume": "resume", "-r": "resume", "--port": "port", "--host": "host", "-q": "query", "--query": "query", "--format": "format", "--deliver": "deliver", "--out": "out", "--facts": "facts", "--rounds": "rounds", "--attempts": "attempts", "--facts-checked": "factsChecked", "--redo": "redo", "--topics": "topics", "--research-context": "researchContext", "--budget-mb": "budgetMb", "--brief": "brief", "--projects": "projects", "--concurrency": "concurrency", "--days": "days", "--name": "name", "--skills": "skills", "--goal": "goal", "--base-url": "base-url", "--provider": "provider", "--context-window": "context-window", "--project": "project", "--tests": "tests", "--key": "key", "--test": "test", "--type": "type", "--parent": "parent", "--reply": "reply", "--to": "to", "--board": "board", "--file": "file", "--path": "path", "--desc": "desc", "--folder": "folder", "--in": "in", "--title": "title", "--status": "status", "--assignee": "assignee", "--external": "external" };
-    const BOOL = new Set(["--dry-run", "--probe", "--force", "--resolve", "--include-done", "--apply", "--writes-tests", "--commit", "--check-links", "--primary", "--with-boards", "--no-prior-art", "--no-research", "--no-video", "--no-phone", "--fresh", "--lean", "--replan", "--regap", "--enrich", "--yes", "--yolo", "--json", "-v", "--verbose", "-f", "--follow", "--errors", "--now", "--gateway", "--no-open", "-h", "--help", "--version"]);
+    const valueFlags = { "--agents": "agents", "--data": "data", "--doc": "doc", "--run": "run", "--trainer": "trainer", "--rie-server": "rie-server", "--judges": "judges", "--guide": "guide", "--lessons": "lessons", "--baseline": "baseline", "--base": "base", "--endpoint": "endpoint", "--note": "note", "--old-doc": "old-doc", "--target-on": "target-on", "--from-lessons": "from-lessons", "--valid-grounded": "valid-grounded", "--probe-s": "probe-s", "--interval": "interval", "--minutes": "minutes", "--only": "only", "--card": "card", "--epic": "epic", "--scope": "scope", "--max": "max", "--searches": "searches", "--stories": "stories", "-p": "profile", "--profile": "profile", "--cwd": "cwd", "-m": "model", "--model": "model", "--resume": "resume", "-r": "resume", "--port": "port", "--host": "host", "-q": "query", "--query": "query", "--format": "format", "--deliver": "deliver", "--out": "out", "--facts": "facts", "--rounds": "rounds", "--attempts": "attempts", "--facts-checked": "factsChecked", "--redo": "redo", "--topics": "topics", "--research-context": "researchContext", "--budget-mb": "budgetMb", "--brief": "brief", "--projects": "projects", "--concurrency": "concurrency", "--days": "days", "--name": "name", "--skills": "skills", "--goal": "goal", "--base-url": "base-url", "--provider": "provider", "--context-window": "context-window", "--project": "project", "--tests": "tests", "--key": "key", "--test": "test", "--type": "type", "--parent": "parent", "--reply": "reply", "--to": "to", "--board": "board", "--file": "file", "--path": "path", "--desc": "desc", "--folder": "folder", "--in": "in", "--title": "title", "--status": "status", "--assignee": "assignee", "--external": "external" };
+    const BOOL = new Set(["--vocab", "--dry-run", "--probe", "--force", "--resolve", "--include-done", "--apply", "--writes-tests", "--commit", "--check-links", "--primary", "--with-boards", "--no-prior-art", "--no-research", "--no-video", "--no-phone", "--fresh", "--lean", "--replan", "--regap", "--enrich", "--yes", "--yolo", "--json", "-v", "--verbose", "-f", "--follow", "--errors", "--now", "--gateway", "--no-open", "-h", "--help", "--version"]);
     let queryFromRest = false;
     for (let i = 0; i < argv.length; i++) {
         const a = argv[i];
@@ -45,7 +45,9 @@ export function parseArgs(argv) {
             flags[k] = v;
             continue;
         }
-        if (a === "--enrich")
+        if (a === "--vocab")
+            flags.vocab = true;
+        else if (a === "--enrich")
             flags.enrich = true;
         else if (a === "--yes")
             flags.yes = true;
@@ -151,6 +153,10 @@ ${bold("Automation")}
   harness batch <prompts.jsonl> --out traj.jsonl [--concurrency 4]
 
 ${bold("Data")}
+  harness finetune run --data <dataset dir> --doc <manual.md> --model <base.gguf> [--target=0.8] [--rounds=8]   train → serve → evaluate with swarm judges → add data for failed facts → repeat until the held-out pass rate reaches the target; harness finetune dashboard --run <dir> (live page) | status
+  harness dataset update <new manual.md> --base <old dataset dir> --out <new dir>   rebuild only what changed in the manual (re-checks old pairs, writes pairs for new text, keeps held-out questions)
+  harness dataset snapshot <manual.md> --out <dataset dir>   record the sections a dataset was made from (needed once for datasets made before updates existed)
+  harness dataset qa <manual.md> --out <dir> [--agents a,b,c] [--passes=2]   several swarm agents write closed-book Q&A from a manual, a different agent fact-checks each pair; writes sft_train.jsonl, sft_valid.jsonl, report.md (resumes from <dir>/cache)
   harness sessions [list | show <id> | export <id> --format md|json|sharegpt | rm <id>]
   harness skills [list | show <name>]     harness memory     harness insights [--days 7]
   harness logs [-f] [--errors]
@@ -1010,6 +1016,111 @@ export async function main(argv) {
             console.log(`${r.ok ? "site passes the checker" : "site has problems"}: ${r.pages.filter((p) => p.ok).length}/${r.pages.length} pages ok, ${r.calls} model calls, ${r.seconds} s${r.commit ? `, committed ${r.commit}` : ""}${r.researched?.length ? `\nresearched: ${r.researched.map((x) => `${x.topic} (${x.facts} fact${x.facts === 1 ? "" : "s"})`).join(", ")}` : ""}${r.warnings.length ? `\n${r.warnings.map((w) => `warning: ${w}`).join("\n")}` : ""}\nreport: ${r.reportPath}`);
             if (!r.ok)
                 process.exitCode = 1;
+            return;
+        }
+        case "finetune": {
+            // finetune run --data <dataset dir> --doc <manual.md> --model <base.gguf> [--run <dir>] [--target=0.8] [--rounds=8] [--epochs=3 --rank=16 --lr=2e-4 --layers=12 --maxlen=768] [--agents a,b] [--judges a,b] [--port=8082]
+            // finetune dashboard --run <dir> [--port=7450]      finetune status --run <dir>
+            const sub = rest[0] ?? "status";
+            const home = process.env.HOME ?? "";
+            const runDir = resolve(String(f.run ?? (f.data ? join(String(f.data), "finetune") : "finetune-run")));
+            const { readState, runFinetune } = await import("../finetune/loop.js");
+            if (sub === "dashboard") {
+                const { startFinetuneDashboard } = await import("../finetune/dashboard.js");
+                const d = await startFinetuneDashboard(runDir, Number(f.port) || 7450);
+                console.log(`fine-tuning dashboard: ${d.url}  (reading ${runDir})`);
+                if (!f.noOpen)
+                    openBrowser(d.url);
+                await new Promise(() => { });
+            }
+            else if (sub === "status") {
+                const s = readState(runDir);
+                if (!s) {
+                    console.log("no run in " + runDir);
+                    return;
+                }
+                console.log(`${s.status} · ${s.phase} · round ${s.round} · ${s.message}`);
+                for (const r of s.rounds) {
+                    const e = r.eval?.stats;
+                    console.log(`  ${r.n === 0 ? "before" : "r" + r.n}  pairs ${r.trainPairs}  epochs ${r.hyper.epochs}  held-out ${e ? Math.round(e.valid.passRate * 100) + "%" : "-"}  train-q ${e ? Math.round(e.probe.passRate * 100) + "%" : "-"}  ${r.phase}`);
+                }
+            }
+            else if (sub === "bench") {
+                // finetune bench --endpoint http://127.0.0.1:8081/v1/chat/completions --data <dataset dir> [--run <dir>] [--runs=3]
+                const { runBench, saveSpeed } = await import("../finetune/bench.js");
+                const r = await runBench({ endpoint: String(f.endpoint ?? "http://127.0.0.1:8081/v1/chat/completions"), model: String(f.model ?? "Qwen3-4B-Q8_0"), dataDir: resolve(String(f.data ?? ".")), runs: f.runs ? Number(f.runs) : 3, only: f.only ? String(f.only).split(",") : undefined, note: f.note ? String(f.note) : undefined });
+                if (f.run)
+                    saveSpeed(runDir, r);
+                console.log(JSON.stringify(r.summary));
+            }
+            else if (sub === "run") {
+                if (!f.data || !f.doc || !f.model)
+                    throw new Error("usage: harness finetune run --data <dataset dir> --doc <manual.md> --model <base.gguf> [--run <dir>] [--target=0.8] [--rounds=8]");
+                const data = resolve(String(f.data));
+                const cfg = new ConfigStore(resolveHome(f.profile));
+                const num = (k, d) => (f[k] !== undefined ? Number(f[k]) : d);
+                // settings of the best round of an earlier run are the starting point, unless given on the command line
+                let seed = {};
+                if (f["from-lessons"]) {
+                    try {
+                        seed = JSON.parse(readFileSync(resolve(String(f["from-lessons"])), "utf8")).recommendations?.hyper ?? {};
+                    }
+                    catch { /* ignore */ }
+                }
+                const rank = num("rank", seed.rank ?? 16);
+                const names = (k) => (f[k] ? String(f[k]).split(",").map((s) => s.trim()).filter(Boolean) : undefined);
+                const guide = String(f.guide ?? resolve(String(f.doc)).split("/").pop().replace(/\.md$/i, ""));
+                await runFinetune(cfg, {
+                    runDir, model: resolve(String(f.model)), doc: resolve(String(f.doc)), guide,
+                    train: join(data, "sft_train.jsonl"), valid: join(data, "sft_valid.jsonl"), verified: join(data, "qa_verified.jsonl"),
+                    target: num("target", 0.8), maxRounds: num("rounds", 8),
+                    hyper: { rank, alpha: num("alpha", seed.alpha ?? rank * 2), lr: num("lr", seed.lr ?? 2e-4), epochs: num("epochs", seed.epochs ?? 3), batch: num("batch", seed.batch ?? 4), layers: num("layers", seed.layers ?? 12), maxLen: num("maxlen", seed.maxLen ?? 768) },
+                    port: num("port", 8082), threads: f.threads ? Number(f.threads) : undefined,
+                    trainer: String(f.trainer ?? join(home, "Documents/GitHub/Rust_Trainer/target/release/rust_trainer")),
+                    rieServer: String(f["rie-server"] ?? join(home, "Documents/GitHub/Rust_Interference_engine/target/release/rie-server")),
+                    agents: names("agents"), judges: names("judges"), fromPage: num("from", 5),
+                    evalValid: num("eval-valid", 80), evalProbe: num("eval-probe", 30), evalMaxTokens: num("eval-tokens", 600), maxTrain: num("max-train", 0), augmentPerTopic: num("augment", 4),
+                    baselineEndpoint: f.baseline === "none" ? undefined : String(f.baseline ?? "http://127.0.0.1:8081/v1/chat/completions"),
+                    validGrounded: existsSync(join(data, "sft_valid_grounded.jsonl")) ? join(data, "sft_valid_grounded.jsonl") : undefined, evalOpen: num("eval-open", 40),
+                    changedUnits: existsSync(join(data, "changed_units.json")) ? join(data, "changed_units.json") : undefined,
+                    targetOn: f["target-on"] ?? (existsSync(join(data, "sft_valid_grounded.jsonl")) ? "both" : "closed"),
+                    lessonsFrom: f["from-lessons"] ? resolve(String(f["from-lessons"])) : undefined,
+                });
+            }
+            else
+                throw new Error("usage: harness finetune run|dashboard|status|bench ...");
+            return;
+        }
+        case "dataset": {
+            // dataset qa <manual.md> --out <dir> [--agents a,b,c] [--passes=2] [--parallel=2] [--from=5] [--to=168] [--units=N] [--guide="..."]
+            //             [--vocab] [--grounded=0.5] [--abstain=0.12] [--ground-chars=900] [--lessons <lessons.json>] [--dry-run]
+            // dataset update <new manual.md> --base <previous dataset dir> --out <new dir> [--old-doc <old manual.md>] [same options]
+            // dataset snapshot <manual.md> --out <dataset dir>      (record the sections of the manual a dataset was made from; no model calls)
+            const sub = rest[0];
+            if (!["qa", "update", "snapshot"].includes(sub ?? "") || !rest[1])
+                throw new Error("usage: harness dataset qa|update|snapshot <manual.md> --out <dir> [--base <dir>] [--vocab] [--grounded=0.5] ...");
+            const cfg = new ConfigStore(resolveHome(f.profile));
+            const doc = resolve(rest[1]);
+            const name = String(f.guide ?? doc.split("/").pop().replace(/\.md$/i, ""));
+            const agents = f.agents ? String(f.agents).split(",").map((s) => s.trim()).filter(Boolean) : undefined;
+            const num = (k) => (f[k] !== undefined ? Number(f[k]) : undefined);
+            const common = { guideName: name, docName: name, agents, parallelPerAgent: num("parallel"), from: num("from"), noSystemRatio: num("no-system"), lessons: f.lessons ? resolve(String(f.lessons)) : undefined, dryRun: !!f.dryRun, vocab: !!f.vocab, grounded: num("grounded"), abstain: num("abstain"), groundChars: num("ground-chars") };
+            if (sub === "snapshot") {
+                const { snapshotDataset } = await import("../dataset/update.js");
+                console.log(JSON.stringify(snapshotDataset(doc, resolve(String(f.out ?? "dataset-out")), name, num("from"))));
+            }
+            else if (sub === "update") {
+                if (!f.base)
+                    throw new Error("usage: harness dataset update <new manual.md> --base <previous dataset dir> --out <new dir> [--old-doc <old manual.md>]");
+                const { runQaUpdate } = await import("../dataset/update.js");
+                const r = await runQaUpdate(cfg, { ...common, newDoc: doc, baseDir: resolve(String(f.base)), outDir: resolve(String(f.out ?? "dataset-updated")), oldDoc: f["old-doc"] ? resolve(String(f["old-doc"])) : undefined, passesNew: num("passes") });
+                console.log(JSON.stringify(r));
+            }
+            else {
+                const { runQaDataset } = await import("../dataset/qa.js");
+                const r = await runQaDataset(cfg, { ...common, doc, outDir: resolve(String(f.out ?? "dataset-out")), passes: num("passes"), to: num("to"), units: num("units") });
+                console.log(JSON.stringify(r));
+            }
             return;
         }
         case "batch": {

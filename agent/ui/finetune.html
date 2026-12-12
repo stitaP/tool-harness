@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>stitaP Fine-tuning</title>
+<style>
+:root{--bg:#060709;--surface:#0e1015;--raised:#151922;--line:#222633;--line2:#2f3547;--ink:#f4f5f7;--mute:#949bad;--faint:#626a7d;
+--accent:#ea580c;--ok:#22c55e;--warn:#eab308;--bad:#ef4444;--blue:#3b82f6;--purple:#a855f7;
+--f:"Inter",ui-sans-serif,-apple-system,"Helvetica Neue",Arial,sans-serif;--m:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f);-webkit-font-smoothing:antialiased}
+.wrap{max-width:1500px;margin:0 auto;padding:18px 24px 40px;display:flex;flex-direction:column;gap:16px}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.mark{font:700 19px var(--f);letter-spacing:-.02em;display:flex;align-items:center;gap:8px}.mark i{width:9px;height:9px;border-radius:50%;background:var(--accent)}
+.badge{font:600 12px var(--f);padding:4px 10px;border-radius:99px;border:1px solid var(--line2);text-transform:uppercase;letter-spacing:.04em}
+.running{color:var(--ok);border-color:var(--ok)}.done{color:var(--blue);border-color:var(--blue)}.error{color:var(--bad);border-color:var(--bad)}.stopped,.idle{color:var(--warn);border-color:var(--warn)}
+.sp{flex:1}.mute{color:var(--mute)}.faint{color:var(--faint)}.m{font-family:var(--m)}
+.msg{font-size:13px;color:var(--mute);max-width:70ch;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.grid{display:grid;gap:14px}.k4{grid-template-columns:repeat(4,1fr)}.two{grid-template-columns:1.2fr 1fr}
+@media(max-width:1000px){.k4{grid-template-columns:1fr 1fr}.two{grid-template-columns:1fr}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;min-width:0}
+.card h3{margin:0 0 10px;font:600 12px var(--f);color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+.kpi .v{font:700 34px var(--f);letter-spacing:-.02em}.kpi .s{font-size:12px;color:var(--mute);margin-top:2px}
+.bar{height:8px;border-radius:99px;background:var(--raised);overflow:hidden;position:relative;margin-top:10px}.bar>b{display:block;height:100%;background:var(--accent)}
+.bar>u{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ok)}
+table{width:100%;border-collapse:collapse;font-size:13px}th{text-align:left;color:var(--faint);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.05em;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}tr.sel td{background:var(--raised)}tr.click{cursor:pointer}
+.pill{display:inline-block;padding:1px 8px;border-radius:99px;font:600 11px var(--f);background:var(--raised)}
+.ok{color:var(--ok)}.bd{color:var(--bad)}.wn{color:var(--warn)}
+svg text{fill:var(--mute);font:11px var(--f)}svg .ax{stroke:var(--line2)}svg .gr{stroke:var(--line)}
+.fac{display:grid;grid-template-columns:200px 1fr 56px;gap:8px;align-items:center;font-size:12px;margin:4px 0}.fac .t{height:14px;background:var(--raised);border-radius:4px;overflow:hidden}.fac .t b{display:block;height:100%}
+details{border-top:1px solid var(--line);padding:8px 0}summary{cursor:pointer;font-size:13px}pre{white-space:pre-wrap;font:12px/1.5 var(--m);background:var(--bg);border:1px solid var(--line);padding:8px 10px;border-radius:8px;margin:6px 0}
+ul{margin:6px 0;padding-left:18px;font-size:13px;line-height:1.55}.ev{font:12px var(--m);color:var(--mute);max-height:220px;overflow:auto}.ev div{padding:2px 0;border-bottom:1px solid var(--line)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="mark"><i></i>Fine-tuning</div><span id="guide" class="mute"></span>
+  <span id="status" class="badge idle">idle</span><span id="phase" class="mute"></span>
+  <div class="sp"></div><span id="msg" class="msg"></span><span id="upd" class="faint" style="font-size:12px"></span>
+</header>
+
+<div class="grid k4">
+  <div class="card kpi"><h3>Held-out questions passed</h3><div class="v" id="k1">–</div><div class="s" id="k1s"></div><div class="bar"><b id="k1b" style="width:0"></b><u id="k1t"></u></div></div>
+  <div class="card kpi"><h3>Training questions passed</h3><div class="v" id="k2">–</div><div class="s" id="k2s">can the model repeat what it was taught?</div></div>
+  <div class="card kpi"><h3>Mean judged score</h3><div class="v" id="k3">–</div><div class="s" id="k3s"></div></div>
+  <div class="card kpi"><h3>Dataset</h3><div class="v" id="k4">–</div><div class="s" id="k4s"></div></div>
+</div>
+
+<div class="card" id="progcard"><h3>Current step</h3>
+  <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><div id="progtxt" style="min-width:300px"></div><div style="flex:1;min-width:240px"><div class="bar" style="margin:0"><b id="prog" style="width:0"></b></div></div><div id="eta" class="mute m"></div></div>
+</div>
+
+<div class="grid two">
+  <div class="card"><h3>Pass rate by round (target line is green)</h3><svg id="c1" viewBox="0 0 640 250" width="100%"></svg></div>
+  <div class="card"><h3>Training loss <span id="lossround" class="faint"></span></h3><svg id="c2" viewBox="0 0 520 250" width="100%"></svg></div>
+</div>
+
+<div class="card"><h3>Rounds <span class="faint">(click a row to inspect it)</span></h3>
+<table><thead><tr><th>Round</th><th>Pairs</th><th>Epochs</th><th>Rank</th><th>LR</th><th>Held-out</th><th>Training Qs</th><th>Mean</th><th>Loops</th><th>Phase</th><th>What was decided</th></tr></thead><tbody id="rounds"></tbody></table></div>
+
+<div class="grid two">
+  <div class="card"><h3>What separates passes from failures <span id="facround" class="faint"></span></h3><div id="factors"></div></div>
+  <div class="card"><h3>Lessons for the next dataset</h3><div id="lessons"></div></div>
+</div>
+
+<div class="card"><h3>Answers that failed <span id="failround" class="faint"></span></h3><div id="fails"></div></div>
+<div class="card"><h3>Event log</h3><div class="ev" id="events"></div></div>
+</div>
+<script>
+const $=id=>document.getElementById(id), pct=x=>Math.round(x*100)+'%', esc=s=>String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+let sel=null, S=null, evalCache={};
+const ago=t=>{const s=Math.max(0,(Date.now()-new Date(t))/1000);return s<90?Math.round(s)+'s ago':s<5400?Math.round(s/60)+' min ago':(s/3600).toFixed(1)+' h ago'};
+const dur=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?h+' h '+m+' min':m?m+' min':s+' s'};
+function lineChart(svg,series,opts){const W=opts.w,H=opts.h,L=44,R=14,T=14,B=28;const xs=series.flatMap(s=>s.pts.map(p=>p[0]));const x0=opts.x0??Math.min(...xs,0),x1=Math.max(...xs,x0+1);
+ const y0=opts.y0,y1=opts.y1;const X=x=>L+(x-x0)/(x1-x0||1)*(W-L-R),Y=y=>T+(1-(y-y0)/(y1-y0||1))*(H-T-B);let h='';
+ for(let i=0;i<=4;i++){const v=y0+(y1-y0)*i/4;h+=`<line class="gr" x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${opts.fmt(v)}</text>`}
+ (opts.xt||[]).forEach(t=>h+=`<text x="${X(t[0])}" y="${H-8}" text-anchor="middle">${t[1]}</text>`);
+ if(opts.target!=null)h+=`<line x1="${L}" x2="${W-R}" y1="${Y(opts.target)}" y2="${Y(opts.target)}" stroke="var(--ok)" stroke-dasharray="5 4"/><text x="${W-R}" y="${Y(opts.target)-5}" text-anchor="end" style="fill:var(--ok)">target ${opts.fmt(opts.target)}</text>`;
+ series.forEach(s=>{if(!s.pts.length)return;const d=s.pts.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join(' ');h+=`<path d="${d}" fill="none" stroke="${s.c}" stroke-width="2"/>`;if(s.dots)s.pts.forEach(p=>h+=`<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="3.5" fill="${s.c}"/>`)});
+ let lx=L;series.forEach(s=>{h+=`<rect x="${lx}" y="${H-3}" width="0" height="0"/>`});svg.innerHTML=h;
+ svg.insertAdjacentHTML('beforeend',series.map((s,i)=>`<text x="${L+i*150}" y="10" style="fill:${s.c}">● ${s.n}</text>`).join(''))}
+async function load(){
+ try{S=await (await fetch('/api/state')).json()}catch(e){return}
+ if(!S||!S.rounds){$('msg').textContent='waiting for a run…';return}
+ const st=$('status');st.textContent=S.status;st.className='badge '+S.status;$('phase').textContent=S.phase;$('msg').textContent=S.message;$('msg').title=S.message;$('upd').textContent='updated '+ago(S.updated);
+ $('guide').textContent=(S.opts&&S.opts.guide)||'';
+ const rs=S.rounds.filter(r=>r.n>0), cur=rs[rs.length-1], base=S.baseline&&S.baseline.stats, withEval=rs.filter(r=>r.eval&&r.eval.stats);
+ if(sel==null||!S.rounds.find(r=>r.n===sel))sel=(withEval.length?withEval[withEval.length-1].n:(cur?cur.n:null));
+ const last=withEval[withEval.length-1], ls=last&&last.eval.stats;
+ const v=ls?ls.valid.passRate:(base?base.valid.passRate:null);
+ $('k1').textContent=v==null?'–':pct(v);$('k1').className='v '+(v!=null&&v>=S.target?'ok':'');$('k1s').textContent=(ls?'round '+last.n:(base?'before new training':''))+' · target '+pct(S.target)+(S.best?' · best '+pct(S.best.validPass)+' (round '+S.best.round+')':'');
+ $('k1b').style.width=(v||0)*100+'%';$('k1t').style.left=S.target*100+'%';
+ $('k2').textContent=ls?pct(ls.probe.passRate):(base?pct(base.probe.passRate):'–');
+ $('k2s').textContent='can the model repeat what it was taught?'+(ls&&ls.open?' · with the guide excerpt in the prompt: '+pct(ls.open.passRate):'')+(ls&&ls.changed?' · changed sections: '+pct(ls.changed.passRate):'');
+ $('k3').textContent=ls?ls.meanScore:(base?base.meanScore:'–');$('k3s').textContent=(ls?ls.valid.n+ls.probe.n:(base?base.n:0))+' questions, no source text, judged by the swarm';
+ $('k4').textContent=S.dataset.train||'–';$('k4s').textContent='training pairs · '+S.dataset.valid+' held-out · +'+S.dataset.extra+' added by fixes';
+ // progress
+ let ptxt='',pp=0,eta='';
+ if(cur&&cur.phase==='train'){const t=cur.train;pp=t.total?t.step/t.total:0;ptxt=`<b>Round ${cur.n} training</b> · step ${t.step}/${t.total} · epoch ${t.epoch+1}/${cur.hyper.epochs} · loss ${t.loss??'–'}`;if(t.secPerStep)eta='about '+dur((t.total-t.step)*t.secPerStep)+' left'}
+ else if(S.phase==='eval'||S.phase==='baseline'){const r=S.phase==='baseline'?S.rounds.find(r=>r.n===0):cur;if(r&&r.eval){pp=r.eval.total?r.eval.done/r.eval.total:0;ptxt=`<b>${S.phase==='baseline'?'Baseline':'Round '+r.n} evaluation</b> · ${r.eval.done}/${r.eval.total} questions asked`}}
+ else ptxt='<b>'+esc(S.phase)+'</b> · '+esc(S.message);
+ $('progtxt').innerHTML=ptxt;$('prog').style.width=pp*100+'%';$('eta').textContent=eta;
+ // chart 1
+ const pts1=withEval.map(r=>[r.n,r.eval.stats.valid.passRate*100]),pts2=withEval.map(r=>[r.n,r.eval.stats.probe.passRate*100]);
+ if(base){pts1.unshift([0,base.valid.passRate*100]);pts2.unshift([0,base.probe.passRate*100])}
+ lineChart($('c1'),[{n:'held-out (the score that counts)',c:'#ea580c',pts:pts1,dots:1},{n:'training questions',c:'#3b82f6',pts:pts2,dots:1}],{w:640,h:250,y0:0,y1:100,x0:0,fmt:v=>Math.round(v)+'%',target:S.target*100,xt:[...new Set(pts1.map(p=>p[0]))].map(x=>[x,x===0?'before':'r'+x])});
+ const sr=S.rounds.find(r=>r.n===sel&&r.n>0)||cur;$('lossround').textContent=sr?'· round '+sr.n:'';
+ if(sr){const c=sr.train.curve;const ys=c.map(p=>p[1]);lineChart($('c2'),[{n:'loss',c:'#a855f7',pts:c}],{w:520,h:250,y0:0,y1:Math.max(1,Math.ceil(Math.max(...ys,1)*2)/2),x0:0,fmt:v=>v.toFixed(1)})}
+ // table
+ $('rounds').innerHTML=S.rounds.map(r=>{const e=r.eval&&r.eval.stats;const ac=r.analysis?r.analysis.actions.map(esc).join('; ')+(r.analysis.added?' · +'+r.analysis.added+' new pairs':''):'';
+  return `<tr class="click ${r.n===sel?'sel':''}" data-n="${r.n}"><td>${r.n===0?'before':'r'+r.n}</td><td>${r.n?r.trainPairs:'–'}</td><td>${r.n?r.hyper.epochs:'–'}</td><td>${r.n?r.hyper.rank:'–'}</td><td>${r.n?r.hyper.lr:'–'}</td><td>${e?'<b class="'+(e.valid.passRate>=S.target?'ok':'')+'">'+pct(e.valid.passRate)+'</b>':'–'}</td><td>${e?pct(e.probe.passRate):'–'}</td><td>${e?e.meanScore:'–'}</td><td>${e?e.loops:'–'}</td><td>${r.phase}</td><td class="mute">${ac}</td></tr>`}).join('');
+ document.querySelectorAll('#rounds tr').forEach(tr=>tr.onclick=()=>{sel=Number(tr.dataset.n);load();showRound()});
+ // lessons
+ try{const L=await (await fetch('/api/lessons')).json();if(L&&L.factors){const f=L.factors;$('facround').textContent='· latest round';
+  $('factors').innerHTML=f.map(x=>`<div style="margin-bottom:10px"><div class="faint" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px">${esc(x.factor)}${x.finding?' <span class="wn">● differs</span>':''}</div>${x.buckets.map(b=>`<div class="fac"><span>${esc(b.name)} <span class="faint">n=${b.n}</span></span><span class="t"><b style="width:${b.passRate*100}%;background:${b.passRate>=S.target?'var(--ok)':b.passRate>=.5?'var(--warn)':'var(--bad)'}"></b></span><span class="m">${pct(b.passRate)}</span></div>`).join('')}</div>`).join('');
+  $('lessons').innerHTML='<div class="faint" style="font-size:11px;text-transform:uppercase;margin-bottom:4px">Findings</div><ul>'+(L.findings.length?L.findings.map(x=>'<li>'+esc(x)+'</li>').join(''):'<li class="mute">no factor stands out yet</li>')+'</ul><div class="faint" style="font-size:11px;text-transform:uppercase;margin:10px 0 4px">Do this next time</div><ul>'+(L.recommendations.notes.length?L.recommendations.notes.map(x=>'<li>'+esc(x)+'</li>').join(''):'<li class="mute">not enough evidence yet</li>')+'</ul>'}}catch(e){}
+ // events
+ try{const ev=await (await fetch('/api/events?n=40')).json();$('events').innerHTML=ev.reverse().map(e=>`<div>${esc(e.t.slice(11,19))} · ${esc(e.type)} ${esc(e.message||e.phase||'')}${e.round?' round '+e.round:''}${e.added!=null?' +'+e.added:''}</div>`).join('')}catch(e){}
+}
+async function showRound(){
+ if(sel==null)return;const n=sel;$('failround').textContent='· '+(n===0?'before new training':'round '+n);
+ let d=evalCache[n];if(!d||S.phase==='eval'){try{d=await (await fetch('/api/eval/'+n)).json();evalCache[n]=d}catch(e){d=null}}
+ if(!d||!d.items){$('fails').innerHTML='<div class="mute">no evaluation for this round yet</div>';return}
+ const bad=d.items.filter(i=>i.score<(S.passScore||70)).sort((a,b)=>a.score-b.score);
+ $('fails').innerHTML=`<div class="mute" style="font-size:13px;margin-bottom:6px">${bad.length} of ${d.items.length} below ${(S.passScore||70)}</div>`+bad.slice(0,60).map(i=>`<details><summary><span class="pill ${i.score<40?'bd':'wn'}">${Math.round(i.score)}</span> <span class="pill">${i.kind==="open"?"with excerpt":i.kind}</span> ${esc(i.question)} <span class="faint">· ${esc(i.type)} · p${i.page}${i.loop?' · LOOP':''}</span></summary><div class="mute" style="font-size:12px">Judge: ${esc(i.reason||'')}</div><div class="faint" style="font-size:11px;margin-top:6px">REFERENCE</div><pre>${esc(i.reference)}</pre><div class="faint" style="font-size:11px">MODEL ANSWER</div><pre>${esc(i.answer)}</pre></details>`).join('')}
+async function tick(){await load();await showRound()}
+tick();setInterval(tick,4000);
+</script>
+</body>
+</html>
