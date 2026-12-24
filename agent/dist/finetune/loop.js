@@ -10,7 +10,7 @@
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { buildAgents, runTasks, splitPages, makeUnits, augmentPrompt, verifyPrompt, parsePairs, parseJson, badPair, dedupe, similar, classifySkill, toSft } from "../dataset/qa.js";
+import { buildAgents, runTasks, splitPages, makeUnits, augmentPrompt, verifyPrompt, parsePairs, parseJson, readResults, badPair, dedupe, similar, classifySkill, toSft } from "../dataset/qa.js";
 import { buildGrounded } from "../dataset/grounded.js";
 import { keyFacts, recallOf, looping, summarize, decideNext, buildLessons, lessonsMarkdown, PASS_SCORE } from "./analyze.js";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -54,13 +54,13 @@ function run(cmd, args, onLine, store, key) {
             store.save();
         } res(c ?? -1); })) };
 }
-async function httpJson(url, body, ms = 900_000) {
+export async function httpJson(url, body, ms = 900_000) {
     const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(ms) });
     if (!r.ok)
         throw new Error(`HTTP ${r.status}: ${(await r.text()).slice(0, 200)}`);
     return r.json();
 }
-const stripThink = (t) => t.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+export const stripThink = (t) => t.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
 function buildEvalSet(o, valid, trainRows, byQ, changed, open) {
     const unitOf = (r) => r.unit ?? byQ.get(r.messages.find((m) => m.role === "user").content)?.unit ?? "";
     const pick = (xs, n, salt) => (n > 0 && xs.length > n ? [...xs].sort((a, b) => hashN(salt + a.id) - hashN(salt + b.id)).slice(0, n) : xs);
@@ -91,16 +91,14 @@ function judgePrompt(batch) {
     const user = batch.map((b, i) => `#${i}\nQUESTION: ${b.question}\nREFERENCE: ${b.reference.slice(0, 2200)}\nMODEL ANSWER: ${b.answer.slice(0, 2200) || "(empty)"}`).join("\n\n---\n\n");
     return { system, user };
 }
-async function judge(agents, items, log) {
+export async function judge(agents, items, log) {
     const tasks = [];
     for (let i = 0; i < items.length; i += 5) {
         const batch = items.slice(i, i + 5);
         tasks.push({ key: `judge_${i}`, kind: "verify", allowed: agents.map((_, j) => agents[(i / 5 + j) % agents.length].name), run: async (a) => {
                 const p = judgePrompt(batch);
                 const r = await a.prov.chat({ messages: [{ role: "system", content: p.system }, { role: "user", content: p.user }], temperature: 0, maxTokens: a.maxOut });
-                const res = parseJson(r.content ?? "")?.results ?? [];
-                if (!res.length)
-                    throw new Error("no grades parsed");
+                const res = readResults(r.content ?? "", batch.length, `judge_${batch[0].id}`);
                 for (const g of res) {
                     const it = batch[Number(g.i)];
                     if (it && Number.isFinite(Number(g.score))) {

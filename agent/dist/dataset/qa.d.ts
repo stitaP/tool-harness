@@ -59,6 +59,14 @@ export declare function verifyPrompt(unit: Unit, pairs: Pair[]): {
 };
 export declare function stripThink(t: string): string;
 export declare function parseJson(text: string): any;
+/** The reply was readable but not good enough; the task goes to the next agent and this one is not blamed for a failure. */
+export declare class AskNext extends Error {
+}
+/**
+ * Read a {"results":[{"i":0,...}]} reply for n items. An incomplete reply, and a checker that turns down every single item,
+ * are not taken at face value: the next agent is asked first. After two such tries the answer is accepted as it is.
+ */
+export declare function readResults(text: string, n: number, key: string, rejected?: (x: any) => boolean): any[];
 export declare function parsePairs(text: string): Pair[];
 export declare function badPair(p: Pair): string | null;
 export declare function similar(a: string, b: string): number;

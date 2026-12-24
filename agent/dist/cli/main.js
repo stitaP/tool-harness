@@ -1087,8 +1087,24 @@ export async function main(argv) {
                     lessonsFrom: f["from-lessons"] ? resolve(String(f["from-lessons"])) : undefined,
                 });
             }
+            else if (sub === "varied-gen" || sub === "varied-score") {
+                // finetune varied-gen --data <dataset dir> --run <dir> [--per=2] [--agents a,b]
+                // finetune varied-score --run <dir> --endpoint <chat url> [--model Qwen3-4B-Q8_0] [--label moe] [--judges a,b] [--eval-tokens=600]
+                const { genVaried, scoreVaried } = await import("../finetune/varied.js");
+                const cfg = new ConfigStore(resolveHome(f.profile));
+                const names = (k) => (f[k] ? String(f[k]).split(",").map((s) => s.trim()).filter(Boolean) : undefined);
+                const log = (s) => console.log(s);
+                if (sub === "varied-gen") {
+                    const n = await genVaried(cfg, { dataDir: resolve(String(f.data ?? ".")), runDir, perQuestion: f.per ? Number(f.per) : 2, agents: names("agents"), log });
+                    console.log(`wrote ${n} varied questions to ${runDir}/varied_evalset.json`);
+                }
+                else {
+                    const r = await scoreVaried(cfg, { runDir, endpoint: String(f.endpoint), model: String(f.model ?? "Qwen3-4B-Q8_0"), maxTokens: f["eval-tokens"] ? Number(f["eval-tokens"]) : 600, judges: names("judges") ?? names("agents"), label: f.label ? String(f.label) : undefined, log });
+                    console.log(JSON.stringify({ stats: r.stats, weakest: r.chapters.slice(0, 5) }));
+                }
+            }
             else
-                throw new Error("usage: harness finetune run|dashboard|status|bench ...");
+                throw new Error("usage: harness finetune run|dashboard|status|bench|varied-gen|varied-score ...");
             return;
         }
         case "dataset": {
@@ -1097,6 +1113,69 @@ export async function main(argv) {
             // dataset update <new manual.md> --base <previous dataset dir> --out <new dir> [--old-doc <old manual.md>] [same options]
             // dataset snapshot <manual.md> --out <dataset dir>      (record the sections of the manual a dataset was made from; no model calls)
             const sub = rest[0];
+            if (sub === "ascs-proc") {
+                // dataset ascs-proc --registry <registry.json> --docs a.md,b.md --out <dir> [--agents a,b]
+                const { buildAscsProc } = await import("../dataset/ascsproc.js");
+                const cfg = new ConfigStore(resolveHome(f.profile));
+                const names = f.agents ? String(f.agents).split(",").map((s) => s.trim()).filter(Boolean) : undefined;
+                const r = await buildAscsProc(cfg, { registry: resolve(String(f.registry)), docs: String(f.docs).split(",").map((s) => resolve(s.trim())), outDir: resolve(String(f.out)), agents: names, log: (s) => console.log(s) });
+                console.log(JSON.stringify(r));
+                return;
+            }
+            if (sub === "ascs-topic") {
+                // dataset ascs-topic --registry r.json --apis a,b --ranges "file:from-to;file:from-to" --docs a.md,b.md --keyword hierarch --out dir [--agents a,b]
+                const { buildAscsTopic } = await import("../dataset/ascstopic.js");
+                const cfg = new ConfigStore(resolveHome(f.profile));
+                const names = f.agents ? String(f.agents).split(",").map((s) => s.trim()).filter(Boolean) : undefined;
+                const r = await buildAscsTopic(cfg, { registry: resolve(String(f.registry)), apis: String(f.apis).split(",").map((s) => s.trim()).filter(Boolean), ranges: f.ranges ? String(f.ranges).split(";").map((s) => s.trim()).filter(Boolean) : [], docs: f.docs ? String(f.docs).split(",").map((s) => resolve(s.trim())) : [], keyword: String(f.keyword), outDir: resolve(String(f.out)), agents: names, log: (s) => console.log(s) });
+                console.log(JSON.stringify(r));
+                return;
+            }
+            if (sub === "ascs-qa") {
+                // dataset ascs-qa --registry <registry.json> --out <dir> [--sequences=320] [--pairs=160] [--agents a,b]
+                const { buildAscsQA } = await import("../dataset/ascsqa.js");
+                const cfg = new ConfigStore(resolveHome(f.profile));
+                const names = f.agents ? String(f.agents).split(",").map((s) => s.trim()).filter(Boolean) : undefined;
+                const r = await buildAscsQA(cfg, { registry: resolve(String(f.registry)), outDir: resolve(String(f.out)), sequences: f.sequences ? Number(f.sequences) : 320, pairs: f.pairs ? Number(f.pairs) : 160, agents: names, log: (s) => console.log(s) });
+                console.log(JSON.stringify(r));
+                return;
+            }
+            if (sub === "params-qa") {
+                // dataset params-qa --registry <registry.json> --out <dir> [--scenarios=300] [--guide "Administrators User Guide"] [--agents a,b]
+                const { buildParamQA } = await import("../dataset/paramsqa.js");
+                const cfg = new ConfigStore(resolveHome(f.profile));
+                const names = f.agents ? String(f.agents).split(",").map((s) => s.trim()).filter(Boolean) : undefined;
+                const r = await buildParamQA(cfg, { registry: resolve(String(f.registry)), outDir: resolve(String(f.out)), guide: String(f.guide ?? "Administrators User Guide"), scenarios: f.scenarios ? Number(f.scenarios) : 300, agents: names, log: (s) => console.log(s) });
+                console.log(JSON.stringify(r));
+                return;
+            }
+            if (sub === "params") {
+                // dataset params <guide.md> --out <dir> [--start "^Configuration Parameters \\(A"] [--extra a.md,b.md] [--chunk=110] [--agents a,b]
+                const { buildRegistry } = await import("../dataset/params.js");
+                const cfg = new ConfigStore(resolveHome(f.profile));
+                const names = f.agents ? String(f.agents).split(",").map((s) => s.trim()).filter(Boolean) : undefined;
+                const r = await buildRegistry(cfg, { doc: resolve(String(rest[1])), extraDocs: f.extra ? String(f.extra).split(",").map((s) => resolve(s.trim())) : [], outDir: resolve(String(f.out)), startPattern: String(f.start ?? "^\\s*\\d*\\s*Configuration Parameters \\(A"), chunk: f.chunk ? Number(f.chunk) : 110, agents: names, log: (s) => console.log(s) });
+                console.log(JSON.stringify(r));
+                return;
+            }
+            if (sub === "build-related") {
+                // dataset build-related <manual.md> --out <dir> [--guide "Name"] [--angles=4] [--eval-per-unit=2] [--qwen-cap=12000] [--small-cap=6000] [--agents a,b]
+                const { buildRelated } = await import("../dataset/facts.js");
+                const cfg = new ConfigStore(resolveHome(f.profile));
+                const names = f.agents ? String(f.agents).split(",").map((s) => s.trim()).filter(Boolean) : undefined;
+                const r = await buildRelated(cfg, { doc: resolve(String(rest[1])), outDir: resolve(String(f.out)), guide: String(f.guide ?? "Manual"), angles: f.angles ? Number(f.angles) : 4, evalPerUnit: f["eval-per-unit"] ? Number(f["eval-per-unit"]) : 2, qwenCap: f["qwen-cap"] ? Number(f["qwen-cap"]) : 12000, smallCap: f["small-cap"] ? Number(f["small-cap"]) : 6000, from: f.from ? Number(f.from) : 5, agents: names, log: (s) => console.log(s) });
+                console.log(JSON.stringify(r));
+                return;
+            }
+            if (sub === "enrich") {
+                // dataset enrich --data <dataset dir> --out <new dir> [--wordings=2] [--atomic-min=300] [--atomic=3] [--agents a,b]
+                const { enrich } = await import("../dataset/enrich.js");
+                const cfg = new ConfigStore(resolveHome(f.profile));
+                const names = f.agents ? String(f.agents).split(",").map((s) => s.trim()).filter(Boolean) : undefined;
+                const r = await enrich(cfg, { dataDir: resolve(String(f.data)), outDir: resolve(String(f.out)), wordings: f.wordings ? Number(f.wordings) : 2, atomicMinChars: f["atomic-min"] ? Number(f["atomic-min"]) : 300, atomicPer: f.atomic ? Number(f.atomic) : 3, agents: names, log: (s) => console.log(s) });
+                console.log(`enriched dataset: ${r.train} training rows (+${r.wordings} wordings, +${r.atomic} single-fact) in ${resolve(String(f.out))}`);
+                return;
+            }
             if (!["qa", "update", "snapshot"].includes(sub ?? "") || !rest[1])
                 throw new Error("usage: harness dataset qa|update|snapshot <manual.md> --out <dir> [--base <dir>] [--vocab] [--grounded=0.5] ...");
             const cfg = new ConfigStore(resolveHome(f.profile));
