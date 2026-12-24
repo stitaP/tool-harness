@@ -158,8 +158,34 @@ export function parseJson(text: string): any {
     const re = /\{[^{}]*"question"[\s\S]*?"topic"\s*:\s*"[^"]*"\s*\}/g;
     for (const m of t.slice(a).matchAll(re)) { try { objs.push(JSON.parse(m[0])); } catch { /* skip */ } }
     if (objs.length) return objs;
+    // any other cut-off or partly broken list: keep every complete object, under the key the list had
+    for (let i = a + 1, depth = 0, start = -1, str = false; i < t.length; i++) {
+      const ch = t[i]!;
+      if (str) { if (ch === "\\") i++; else if (ch === '"') str = false; continue; }
+      if (ch === '"') str = true;
+      else if (ch === "{") { if (depth++ === 0) start = i; }
+      else if (ch === "}" && depth > 0 && --depth === 0) { try { objs.push(JSON.parse(t.slice(start, i + 1))); } catch { /* skip */ } }
+    }
+    if (objs.length) { const key = c >= 0 && c < a ? /"([A-Za-z_]\w*)"\s*:\s*$/.exec(t.slice(0, a))?.[1] : undefined; return key ? { [key]: objs } : objs; }
   }
   return null;
+}
+
+/** The reply was readable but not good enough; the task goes to the next agent and this one is not blamed for a failure. */
+export class AskNext extends Error {}
+const asked = new Map<string, number>();
+/**
+ * Read a {"results":[{"i":0,...}]} reply for n items. An incomplete reply, and a checker that turns down every single item,
+ * are not taken at face value: the next agent is asked first. After two such tries the answer is accepted as it is.
+ */
+export function readResults(text: string, n: number, key: string, rejected?: (x: any) => boolean): any[] {
+  const j = parseJson(text), all: any[] = Array.isArray(j?.results) ? j.results : Array.isArray(j) ? j : [];
+  if (!all.length) throw new Error("no results parsed");
+  const got = new Map<number, any>(); for (const x of all) { const i = Number(x?.i); if (Number.isInteger(i) && i >= 0 && i < n && !got.has(i)) got.set(i, x); }
+  const res = [...got.values()], tries = asked.get(key) ?? 0;
+  const why = got.size < Math.ceil(n * 0.9) ? `only ${got.size} of ${n} items answered` : rejected && n >= 4 && res.every(rejected) ? `every one of ${n} items turned down` : "";
+  if (why && tries < 2) { asked.set(key, tries + 1); throw new AskNext(`${why}, asking another agent`); }
+  asked.delete(key); if (!res.length) throw new Error("no results parsed"); return res;
 }
 
 export function parsePairs(text: string): Pair[] {
@@ -405,9 +431,7 @@ export async function runQaDataset(cfg: ConfigStore, o: QaOpts): Promise<{ units
       verTasks.push({ key, kind: "verify", allowed: order, run: async (a) => {
         const p = verifyPrompt(u, pairs);
         const r = await a.prov.chat({ messages: [{ role: "system", content: p.system }, { role: "user", content: p.user }], temperature: 0.1, maxTokens: a.maxOut });
-        const j = parseJson(r.content ?? "");
-        const results: any[] = Array.isArray(j?.results) ? j.results : Array.isArray(j) ? j : [];
-        if (!results.length) throw new Error(`no verdicts parsed (finish=${r.finishReason})`);
+        const results = readResults(r.content ?? "", pairs.length, key, (x) => x.verdict === "reject");
         save(key, u, { unit: u.id, genAgent: g.agent, checkedBy: a.name, results });
       } });
     });
@@ -464,25 +488,25 @@ export async function runTasks(agents: Agent[], tasks: Task[], per: number, log:
   const byName = new Map(agents.map((a) => [a.name, a]));
   const pending = [...tasks];
   const attempts = new Map<string, number>();
-  let done = 0; const total = tasks.length;
+  let done = 0, running = 0; const total = tasks.length; // a running task may still come back for another agent, so nobody leaves before it ends
   const owner = (t: Task) => t.allowed.find((n) => !byName.get(n)!.benched);
   const worker = async (a: Agent) => {
     for (;;) {
       if (a.benched) return;
       const i = pending.findIndex((t) => owner(t) === a.name);
-      if (i < 0) { if (!pending.length || pending.every((t) => !owner(t))) return; await sleep(500); continue; }
+      if (i < 0) { if (!running && pending.every((t) => !owner(t))) return; await sleep(50); continue; }
       const [t] = pending.splice(i, 1);
-      const t0 = Date.now();
+      const t0 = Date.now(); running++;
       try {
         await t.run(a); a.calls++; a.ms += Date.now() - t0; a.fails = 0; done++;
         if (done % 5 === 0 || done === total) log(`  ${t.kind} ${done}/${total}  (${a.name}, ${Math.round((Date.now() - t0) / 1000)} s)`);
       } catch (e: any) {
-        a.fails++; const n = (attempts.get(t.key) ?? 0) + 1; attempts.set(t.key, n);
+        if (!(e instanceof AskNext)) a.fails++; const n = (attempts.get(t.key) ?? 0) + 1; attempts.set(t.key, n);
         log(`  ✗ ${t.key} on ${a.name}: ${String(e?.message ?? e).split("\n")[0].slice(0, 140)}`);
-        if (n < 3 * t.allowed.length) pending.push(t);
+        if (n < 3 * t.allowed.length) pending.push({ ...t, allowed: [...t.allowed.filter((x) => x !== a.name), a.name] }); // the next agent gets its turn first
         if (a.fails >= BENCH_AFTER) { a.benched = true; log(`  ${a.name} benched after ${a.fails} failures in a row; its tasks go to the others`); return; }
-        await sleep(2000);
-      }
+        if (!(e instanceof AskNext)) await sleep(2000);
+      } finally { running--; }
     }
   };
   await Promise.all(agents.flatMap((a) => Array.from({ length: per }, () => worker(a))));

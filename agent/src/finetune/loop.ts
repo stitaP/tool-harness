@@ -11,7 +11,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { ConfigStore } from "../config.js";
-import { buildAgents, runTasks, splitPages, makeUnits, augmentPrompt, verifyPrompt, parsePairs, parseJson, badPair, dedupe, similar, classifySkill, toSft, type Agent, type Task, type Unit, type VerifiedPair, type Pair } from "../dataset/qa.js";
+import { buildAgents, runTasks, splitPages, makeUnits, augmentPrompt, verifyPrompt, parsePairs, parseJson, readResults, badPair, dedupe, similar, classifySkill, toSft, type Agent, type Task, type Unit, type VerifiedPair, type Pair } from "../dataset/qa.js";
 import { buildGrounded } from "../dataset/grounded.js";
 import { keyFacts, recallOf, looping, summarize, decideNext, buildLessons, lessonsMarkdown, PASS_SCORE, type EvalItem, type Hyper, type RoundStats, type Lessons } from "./analyze.js";
 
@@ -72,13 +72,13 @@ function run(cmd: string, args: string[], onLine: (l: string) => void, store?: S
   return { child, done: new Promise((res) => child.on("close", (c) => { if (store && key) { delete store.state.pids[key]; store.save(); } res(c ?? -1); })) };
 }
 
-async function httpJson(url: string, body: unknown, ms = 900_000): Promise<any> {
+export async function httpJson(url: string, body: unknown, ms = 900_000): Promise<any> {
   const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(ms) });
   if (!r.ok) throw new Error(`HTTP ${r.status}: ${(await r.text()).slice(0, 200)}`);
   return r.json();
 }
 
-const stripThink = (t: string) => t.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+export const stripThink = (t: string) => t.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
 
 // ───────────────────────── evaluation ─────────────────────────
 
@@ -118,15 +118,14 @@ function judgePrompt(batch: EvalItem[]): { system: string; user: string } {
   return { system, user };
 }
 
-async function judge(agents: Agent[], items: EvalItem[], log: (s: string) => void): Promise<void> {
+export async function judge(agents: Agent[], items: EvalItem[], log: (s: string) => void): Promise<void> {
   const tasks: Task[] = [];
   for (let i = 0; i < items.length; i += 5) {
     const batch = items.slice(i, i + 5);
     tasks.push({ key: `judge_${i}`, kind: "verify", allowed: agents.map((_, j) => agents[(i / 5 + j) % agents.length].name), run: async (a) => {
       const p = judgePrompt(batch);
       const r = await a.prov.chat({ messages: [{ role: "system", content: p.system }, { role: "user", content: p.user }], temperature: 0, maxTokens: a.maxOut });
-      const res: any[] = parseJson(r.content ?? "")?.results ?? [];
-      if (!res.length) throw new Error("no grades parsed");
+      const res = readResults(r.content ?? "", batch.length, `judge_${batch[0]!.id}`);
       for (const g of res) { const it = batch[Number(g.i)]; if (it && Number.isFinite(Number(g.score))) { it.score = Math.max(0, Math.min(100, Number(g.score))); it.judged = true; it.reason = String(g.reason ?? "").slice(0, 200); } }
     } });
   }

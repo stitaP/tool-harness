@@ -1,5 +1,6 @@
 import type { ConfigStore } from "../config.js";
-import { type Hyper, type RoundStats } from "./analyze.js";
+import { type Agent } from "../dataset/qa.js";
+import { type EvalItem, type Hyper, type RoundStats } from "./analyze.js";
 export interface FtOpts {
     runDir: string;
     model: string;
@@ -92,6 +93,9 @@ export interface FtState {
     error?: string;
     pids: Record<string, number>;
 }
+export declare function httpJson(url: string, body: unknown, ms?: number): Promise<any>;
+export declare const stripThink: (t: string) => string;
+export declare function judge(agents: Agent[], items: EvalItem[], log: (s: string) => void): Promise<void>;
 export declare function runFinetune(cfg: ConfigStore, o: FtOpts): Promise<FtState>;
 export declare function readState(dir: string): FtState | null;
 export declare function listRounds(dir: string): number[];

@@ -17,7 +17,7 @@ import { join } from "node:path";
 import type { ConfigStore } from "../config.js";
 import {
   splitPages, makeUnits, unitHash, readUnits, writeUnits, buildManifest, writeDataset, splitKeepingValid, acceptPair, buildAgents, runTasks,
-  genPrompt, verifyPrompt, parsePairs, parseJson, dedupe, similar, classifySkill, targetPairs, ANGLES, VOCAB_ANGLE,
+  genPrompt, verifyPrompt, parsePairs, parseJson, readResults, dedupe, similar, classifySkill, targetPairs, ANGLES, VOCAB_ANGLE,
   type Unit, type Pair, type VerifiedPair, type Task,
 } from "./qa.js";
 import { resolve } from "node:path";
@@ -129,8 +129,7 @@ export async function runQaUpdate(cfg: ConfigStore, o: UpdateOpts): Promise<Reco
       tasks.push({ key, kind: "verify", allowed: rank(ui + c), run: async (a) => {
         const p = verifyPrompt(rv.now, chunk);
         const r = await a.prov.chat({ messages: [{ role: "system", content: p.system }, { role: "user", content: p.user }], temperature: 0.1, maxTokens: a.maxOut });
-        const j = parseJson(r.content ?? ""); const results: any[] = Array.isArray(j?.results) ? j.results : [];
-        if (!results.length) throw new Error("no verdicts parsed");
+        const results = readResults(r.content ?? "", chunk.length, key, (x) => x.verdict === "reject");
         cput(key, rv.now, { checkedBy: a.name, results });
       } });
     }
@@ -171,8 +170,7 @@ export async function runQaUpdate(cfg: ConfigStore, o: UpdateOpts): Promise<Reco
     vtasks.push({ key: c.key, kind: "verify", allowed: (others.length ? others : names).map((_, j, arr) => arr[(i + j) % arr.length]), run: async (a) => {
       const p = verifyPrompt(c.u, c.pairs);
       const r = await a.prov.chat({ messages: [{ role: "system", content: p.system }, { role: "user", content: p.user }], temperature: 0.1, maxTokens: a.maxOut });
-      const j = parseJson(r.content ?? ""); const results: any[] = Array.isArray(j?.results) ? j.results : [];
-      if (!results.length) throw new Error("no verdicts parsed");
+      const results = readResults(r.content ?? "", c.pairs.length, c.key, (x) => x.verdict === "reject");
       cput(c.key, c.u, { genAgent: c.agent, checkedBy: a.name, results });
     } });
   });
