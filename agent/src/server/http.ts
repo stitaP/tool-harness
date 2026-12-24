@@ -262,6 +262,15 @@ export async function startServer(rt: Runtime, opts: { host?: string; port?: num
         res.end(html);
         return;
       }
+      // guide workspaces: dashboard and settings for the pre-training side (split a guide by fact coverage, reorganize, create datasets)
+      if (req.method === "GET" && ["/guides", "/guides/", "/guides/settings"].includes(p)) {
+        const file = join(uiDir(), p === "/guides/settings" ? "guide-settings.html" : "guides.html");
+        if (!existsSync(file)) { res.writeHead(404).end("guides view not found"); return; }
+        const html = readFileSync(file, "utf8").replace("<script>", `<script>window.__GUIDES_TOKEN=${JSON.stringify(token)};`);
+        res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "DENY", "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'" });
+        res.end(html);
+        return;
+      }
       if (p === "/favicon.ico") { res.writeHead(204).end(); return; }
       if (p === "/api/health") return json(res, 200, { ok: true, version: VERSION });
       // token hand-off to the stitaP web app on an allow-listed origin
@@ -692,6 +701,42 @@ export async function startServer(rt: Runtime, opts: { host?: string; port?: num
         return;
       }
       if (p === "/api/rag/search" && req.method === "GET") return json(res, 200, { hits: rt.rag.search(url.searchParams.get("q") ?? "", 8) });
+      if (p.startsWith("/api/guides")) {
+        const G = await import("../guides/workspace.js"); const GD = await import("../guides/draft.js");
+        const ws = (dir: unknown) => { const d = String(dir ?? ""); if (!G.listWorkspaces(rt.home).some((w) => w.dir === d)) throw new Error("not a registered guide workspace: " + d); return d; };
+        const q = (k: string) => url.searchParams.get(k);
+        try {
+          if (p === "/api/guides" && req.method === "GET") return json(res, 200, { workspaces: G.listWorkspaces(rt.home) });
+          if (p === "/api/guides" && req.method === "POST") {
+            const b = await body(req); const st = G.addWorkspace(rt.home, String(b.dir ?? ""), b.source ? String(b.source) : undefined, b.name ? String(b.name) : undefined);
+            // a new guide gets an AI draft of its settings straight away, for the user to review (draft: false skips it)
+            const draft = b.draft === false || !st.source ? null : GD.startDraft(rt.cfg, String(b.dir), st, Array.isArray(b.agents) ? b.agents.map(String) : undefined);
+            return json(res, 200, { settings: st, draft });
+          }
+          if (p === "/api/guides/draft" && req.method === "POST") { const b = await body(req); const d = ws(b.dir); return json(res, 200, { draft: GD.startDraft(rt.cfg, d, G.load(d), Array.isArray(b.agents) ? b.agents.map(String) : undefined) }); }
+          if (p === "/api/guides/draft/recheck" && req.method === "POST") { const b = await body(req); const d = ws(b.dir); return json(res, 200, { draft: GD.recheck(d, G.load(d)) }); }
+          if (p === "/api/guides/draft" && req.method === "GET") { const d = ws(q("dir")); return json(res, 200, { draft: GD.readDraft(d), agents: Object.keys(rt.cfg.data.agents ?? {}) }); }
+          if (p === "/api/guides/settings" && req.method === "GET") { const d = ws(q("dir")); return json(res, 200, { dir: d, settings: G.load(d), defaults: G.defaults() }); }
+          if (p === "/api/guides/settings" && req.method === "POST") { const b = await body(req); const d = ws(b.dir); return json(res, 200, { settings: G.save(d, b.settings) }); }
+          if (p === "/api/guides/propose" && req.method === "POST") {
+            const b = await body(req); const d = ws(b.dir); const s = G.load(d); const pr = G.propose(s);
+            if (b.apply) G.save(d, { ...s, sections: pr.sections.map(({ facts, estFacts, words, why, registryGaps, ...x }) => x) });
+            return json(res, 200, { ...pr, applied: !!b.apply });
+          }
+          if (p === "/api/guides/reorganize" && req.method === "POST") { const b = await body(req); const d = ws(b.dir); return json(res, 200, G.reorganize(d, G.load(d))); }
+          if (p === "/api/guides/overview" && req.method === "GET") {
+            const d = ws(q("dir")); const s = G.load(d);
+            const sections: any[] = [];
+            for (const sec of s.sections) sections.push({ ...sec, coverage: await G.coverage(s, sec), scores: sec.rounds.map((r) => G.readScores(r.name, r.scores)) });
+            const ch = G.chapters(s);
+            return json(res, 200, { dir: d, settings: s, sections, leftOut: ch.filter((c) => c.leftOut).map((c) => ({ title: c.title, why: c.leftOut, words: c.words })), unassigned: ch.filter((c) => !c.leftOut && !s.sections.some((x) => x.chapters.includes(c.title))).map((c) => ({ title: c.title, kind: c.kind, words: c.words, facts: c.facts })), chapters: ch.length });
+          }
+          if (p === "/api/guides/discover" && req.method === "POST") { const b = await body(req); ws(b.dir); return json(res, 200, { rounds: G.discoverRounds(String(b.root ?? "")) }); }
+          if (p === "/api/guides/datasets" && req.method === "POST") { const b = await body(req); const d = ws(b.dir); return json(res, 200, { jobs: G.createDatasets(d, G.load(d), { sections: Array.isArray(b.sections) ? b.sections : undefined, dryRun: !!b.dry_run }) }); }
+          if (p === "/api/guides/jobs" && req.method === "GET") return json(res, 200, { jobs: G.listJobs().map((j) => ({ ...j, tail: G.tailLog(j.log, 8) })) });
+          return json(res, 404, { error: "unknown guides route" });
+        } catch (e: any) { return json(res, 400, { error: String(e?.message ?? e) }); }
+      }
       if (p === "/api/boards/all" && req.method === "GET") return json(res, 200, (await import("./boards-dashboard.js")).allBoards(rt.home));
       if (p === "/api/kanban") return json(res, 200, rt.kanban.list());
       if (p === "/api/swarm/events" && req.method === "GET") {
