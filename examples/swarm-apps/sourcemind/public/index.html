@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0F766E" />
+  <title>SourceMind — Grounded Research Notebook</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="/icons/icon.svg" alt="SourceMind logo" />
+      <span>SourceMind</span>
+    </div>
+
+    <div class="topbar-center">
+      <select id="notebook-select" aria-label="Select notebook"></select>
+      <button id="new-notebook-btn" class="small">+ Notebook</button>
+    </div>
+
+    <div class="topbar-actions">
+      <button id="eval-studio-btn" class="small">Evaluations (0)</button>
+      <button id="feedback-log-btn" class="small">Reviews (0)</button>
+      <button id="share-btn" class="small">Share</button>
+      <span id="user-badge" class="small" style="color:var(--ink-muted)"></span>
+      <button id="auth-btn" class="small">Sign In</button>
+    </div>
+  </header>
+
+  <div id="status-banner" class="banner hidden">
+    <span id="status-banner-text"></span>
+    <button id="status-banner-action" class="small hidden"></button>
+  </div>
+
+  <nav class="mobile-tabs" aria-label="Workspace panels">
+    <button data-tab="sources" class="active">Sources</button>
+    <button data-tab="chat">Chat</button>
+    <button data-tab="studio">Studio</button>
+  </nav>
+
+  <main class="workspace">
+    <!-- Left: Sources & Passage Inspector -->
+    <section id="sources-panel" class="panel mobile-active">
+      <div class="panel-header">
+        <h2>Sources</h2>
+        <button id="add-source-btn" class="primary small">+ Add Source</button>
+      </div>
+      <div class="panel-body">
+        <div id="sources-list"></div>
+        <div id="passage-inspector" class="inspector hidden">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px">
+            <strong id="inspector-title" style="font-size:12.5px">Passage Inspector</strong>
+            <div style="display:flex;gap:4px">
+              <button id="inspector-feedback-btn" class="small">Note Review</button>
+              <button id="close-inspector-btn" class="ghost small">Close</button>
+            </div>
+          </div>
+          <div id="inspector-text" class="inspector-text"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Center: Grounded Chat -->
+    <section id="chat-panel" class="panel">
+      <div class="panel-header">
+        <h2>Grounded Chat</h2>
+        <button id="clear-chat-btn" class="ghost small">Clear</button>
+      </div>
+      <div id="chat-body" class="panel-body">
+        <div id="chat-messages" class="chat-messages"></div>
+      </div>
+      <form id="chat-form" class="chat-compose">
+        <input id="chat-input" type="text" placeholder="Ask a question grounded in your included sources..." autocomplete="off" />
+        <button type="submit" class="primary">Ask</button>
+      </form>
+    </section>
+
+    <!-- Right: Studio (Notes, Mind Map, Audio Overview) -->
+    <section id="studio-panel" class="panel">
+      <div class="panel-header">
+        <h2>Studio</h2>
+        <span id="studio-status" style="font-size:12px;color:var(--ink-muted)"></span>
+      </div>
+      <div class="panel-body">
+        <div class="audio-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+            <div>
+              <strong style="font-size:13px">Audio Overview</strong>
+              <div style="font-size:11.5px;color:var(--ink-muted)">Two-host conversation with chapter marks</div>
+            </div>
+            <button id="gen-audio-btn" class="primary small">Generate</button>
+          </div>
+          <div id="audio-container"></div>
+        </div>
+
+        <div class="studio-grid">
+          <button class="small" data-note-kind="summary">Summary</button>
+          <button class="small" data-note-kind="study_guide">Study Guide</button>
+          <button class="small" data-note-kind="faq">FAQ</button>
+          <button class="small" data-note-kind="briefing">Briefing</button>
+          <button class="small" data-note-kind="timeline">Timeline</button>
+          <button class="small" data-note-kind="glossary">Glossary</button>
+          <button class="small" data-note-kind="mind_map">Mind Map</button>
+        </div>
+
+        <div id="mindmap-wrap" class="mindmap-wrap hidden">
+          <div class="mindmap-toolbar">
+            <span><strong>Mind Map</strong> (click node to expand/inspect)</span>
+            <button id="mindmap-reset-btn" class="ghost small">Reset view</button>
+          </div>
+          <canvas id="mindmap-canvas"></canvas>
+        </div>
+
+        <div id="notes-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Auth Modal -->
+  <div id="auth-modal" class="modal-backdrop hidden">
+    <div class="modal">
+      <h3>Welcome to SourceMind</h3>
+      <p style="margin:0 0 12px;color:var(--ink-muted);font-size:13px">
+        Sign in to keep your research notebooks, or start immediately as a local researcher.
+      </p>
+      <div class="tab-row">
+        <button type="button" id="auth-tab-login" class="active small">Sign In</button>
+        <button type="button" id="auth-tab-signup" class="small">Create Account</button>
+      </div>
+      <form id="auth-form">
+        <div id="auth-name-field" class="field hidden">
+          <label for="auth-name">Display Name</label>
+          <input id="auth-name" type="text" placeholder="Dr. Ada Lovelace" />
+        </div>
+        <div class="field">
+          <label for="auth-email">Email</label>
+          <input id="auth-email" type="email" required placeholder="you@example.com" />
+        </div>
+        <div class="field">
+          <label for="auth-password">Password</label>
+          <input id="auth-password" type="password" required minlength="6" placeholder="At least 6 characters" />
+        </div>
+        <div id="auth-error" style="color:var(--danger);font-size:12px;margin-bottom:8px"></div>
+        <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+          <button type="button" id="guest-btn">Continue as Guest</button>
+          <button type="submit" class="primary" id="auth-submit-btn">Sign In</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add Source Modal -->
+  <div id="source-modal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <h3 style="margin:0">Add Source</h3>
+        <button type="button" id="close-source-modal" class="ghost small">Close</button>
+      </div>
+      <div class="tab-row">
+        <button type="button" class="src-tab active small" data-kind="text">Paste Text</button>
+        <button type="button" class="src-tab small" data-kind="web">Web Page</button>
+        <button type="button" class="src-tab small" data-kind="file">PDF / DOCX / PPTX</button>
+        <button type="button" class="src-tab small" data-kind="audio">Audio + Transcript</button>
+      </div>
+      <form id="source-form">
+        <div class="field">
+          <label for="src-title">Title (optional)</label>
+          <input id="src-title" type="text" placeholder="Auto-detected if left blank" />
+        </div>
+        <div id="src-text-fields" class="field">
+          <label for="src-content">Text Content</label>
+          <textarea id="src-content" rows="6" placeholder="Paste article, notes, or markdown..."></textarea>
+        </div>
+        <div id="src-web-fields" class="field hidden">
+          <label for="src-url">Web Page URL</label>
+          <input id="src-url" type="url" placeholder="https://example.org/research-article" />
+        </div>
+        <div id="src-file-fields" class="field hidden">
+          <label for="src-file">Document File (.pdf, .docx, .pptx, .txt)</label>
+          <input id="src-file" type="file" accept=".pdf,.docx,.pptx,.txt,.md,.html" />
+        </div>
+        <div id="src-audio-fields" class="hidden">
+          <div class="field">
+            <label for="src-audio-file">Transcript File (.vtt, .srt, .txt, .json) — or paste below</label>
+            <input id="src-audio-file" type="file" accept=".vtt,.srt,.txt,.json" />
+          </div>
+          <div class="field">
+            <label for="src-transcript">Transcript Text</label>
+            <textarea id="src-transcript" rows="5" placeholder="Paste WebVTT, SRT, JSON segments, or plain transcript..."></textarea>
+          </div>
+        </div>
+        <div id="source-error" style="color:var(--danger);font-size:12px;margin-bottom:8px"></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px">
+          <button type="submit" class="primary" id="source-submit-btn">Add & Index</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Share Modal -->
+  <div id="share-modal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <h3 style="margin:0">Share Read-Only Notebook</h3>
+        <button type="button" id="close-share-modal" class="ghost small">Close</button>
+      </div>
+      <p style="font-size:13px;color:var(--ink-muted)">
+        Anyone with this link can read sources, inspect citations, view notes &amp; mind maps, and play the audio overview.
+      </p>
+      <div class="field">
+        <input id="share-url-input" type="text" readonly />
+      </div>
+      <div style="display:flex;justify-content:space-between;gap:8px">
+        <button type="button" id="toggle-share-btn">Enable Share Link</button>
+        <button type="button" id="copy-share-btn" class="primary">Copy Link</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Review Feedback & Training Export Modal -->
+  <div id="feedback-modal" class="modal-backdrop hidden">
+    <div class="modal" style="max-width:680px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <h3 style="margin:0">Training Review Feedback</h3>
+        <button type="button" id="close-feedback-modal" class="ghost small">Close</button>
+      </div>
+      <form id="page-feedback-form" style="border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:12px;background:var(--surface-alt)">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <div class="field" style="margin:0">
+            <label for="fb-page-ref">Guide / Page / Section</label>
+            <input id="fb-page-ref" type="text" placeholder="e.g. Modeler User Guide.md | Page 101" />
+          </div>
+          <div class="field" style="margin:0">
+            <label for="fb-expert">MoE Expert Partition</label>
+            <select id="fb-expert">
+              <option value="general">general (auto / multi-guide)</option>
+              <option value="dev_xql">dev_xql (Developers: XQL queries)</option>
+              <option value="dev_ascs">dev_ascs (Developers: ASCS APIs)</option>
+              <option value="modeler_hierarchies">modeler_hierarchies (Modeler: Hierarchies & DB members)</option>
+              <option value="modeler_measures_rules">modeler_measures_rules (Modeler: Measures, Rules, Functions)</option>
+              <option value="admin_config">admin_config (Admin: Configuration Parameters)</option>
+              <option value="admin_ops">admin_ops (Admin: Ops, Cache, Security, Setup)</option>
+            </select>
+          </div>
+        </div>
+        <div class="field" style="margin-top:8px">
+          <label for="fb-question">Question / Scenario</label>
+          <input id="fb-question" type="text" placeholder="Question or task the model should answer from this page..." />
+        </div>
+        <div class="field">
+          <label for="fb-notebooklm">Google NotebookLM Reference Answer (optional side-by-side crosscheck)</label>
+          <textarea id="fb-notebooklm" rows="2" placeholder="Paste Google NotebookLM's answer for the same question to compare side-by-side..."></textarea>
+        </div>
+        <div class="field">
+          <label for="fb-ideal">Corrected / Ideal Answer for Training</label>
+          <textarea id="fb-ideal" rows="3" placeholder="Exact answer, steps, XQL/ASCS XML, or parameters to train on (defaults to NotebookLM answer if left blank)..."></textarea>
+        </div>
+        <div class="field">
+          <label for="fb-note">Review Note (what was wrong or missing)</label>
+          <input id="fb-note" type="text" placeholder="e.g. Missed Standard Hierarchy step 1-9 or skipped <env:Body>" />
+        </div>
+        <input id="fb-message-id" type="hidden" />
+        <input id="fb-source-id" type="hidden" />
+        <input id="fb-rating" type="hidden" value="-1" />
+        <div style="display:flex;justify-content:flex-end;gap:8px">
+          <button type="submit" class="primary small">Save Feedback for Training</button>
+        </div>
+      </form>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <strong id="fb-summary-line" style="font-size:12.5px">Saved Reviews</strong>
+        <button type="button" id="export-fb-btn" class="small">Export &amp; Download SFT JSONL</button>
+      </div>
+      <div id="feedback-list" style="max-height:240px;overflow-y:auto;display:flex;flex-direction:column;gap:8px"></div>
+    </div>
+  </div>
+
+  <!-- LLM Evaluation & Dataset Studio Modal -->
+  <div id="eval-modal" class="modal-backdrop hidden">
+    <div class="modal" role="dialog" aria-modal="true" style="max-width:960px;width:95vw">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap">
+        <h3 style="margin:0">Evaluation &amp; Dataset Studio</h3>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" id="eval-export-sft-btn" class="small primary">Export Fixes → SFT JSONL</button>
+          <button type="button" id="eval-export-dpo-btn" class="small">Export Fixes → DPO JSONL</button>
+          <button type="button" id="eval-export-all-btn" class="small">Export All → SFT</button>
+          <button type="button" id="close-eval-modal" class="ghost small">Close</button>
+        </div>
+      </div>
+
+      <div id="eval-stats-bar" style="padding:10px 12px;border:1px solid var(--border);border-radius:8px;margin-bottom:10px;background:var(--surface-alt);font-size:12.5px">
+        Loading evaluation summary...
+      </div>
+
+      <div style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:8px;margin-bottom:10px">
+        <input id="eval-search" type="text" placeholder="Filter by question, page, guide, answer..." />
+        <select id="eval-filter-type">
+          <option value="">All Question Types</option>
+          <option value="overview">Overview</option>
+          <option value="easy_procedure">Easy Procedure</option>
+          <option value="complicated_procedure">Complicated Procedure</option>
+          <option value="screenshot_diagnosis">Screenshot Diagnosis</option>
+          <option value="cross_topic">Cross-Topic Synthesis</option>
+        </select>
+        <select id="eval-filter-verdict">
+          <option value="">All Verdicts</option>
+          <option value="fail">Fail</option>
+          <option value="partial">Partial</option>
+          <option value="pass">Pass</option>
+        </select>
+        <select id="eval-filter-skill">
+          <option value="">All Experts</option>
+          <option value="modeler_hierarchies">modeler_hierarchies</option>
+          <option value="modeler_measures_rules">modeler_measures_rules</option>
+          <option value="dev_xql">dev_xql</option>
+          <option value="dev_ascs">dev_ascs</option>
+          <option value="admin_config">admin_config</option>
+          <option value="admin_ops">admin_ops</option>
+          <option value="general">general</option>
+        </select>
+      </div>
+
+      <div id="eval-list" style="max-height:56vh;overflow-y:auto;display:flex;flex-direction:column;gap:10px"></div>
+    </div>
+  </div>
+
+  <script type="module" src="/js/app.mjs"></script>
+</body>
+</html>

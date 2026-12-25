@@ -1,0 +1,172 @@
+/* GridSight Button Component - CSS Styles */
+/* Original design - no copy from Material, Fluent, or Bootstrap */
+
+:root {
+  --button-border-radius: var(--border-radius-sm, 4px);
+  --button-font-family: var(--font-family, system-ui, -apple-system, sans-serif);
+  --button-font-weight: var(--font-weight-medium, 500);
+  --button-transition: all 0.15s ease-in-out;
+}
+
+.gs-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2, 8px);
+  padding: var(--space-2, 8px) var(--space-4, 16px);
+  border: 1px solid transparent;
+  border-radius: var(--button-border-radius);
+  font-family: var(--button-font-family);
+  font-weight: var(--button-font-weight);
+  font-size: var(--font-size-sm, 14px);
+  line-height: 1.5;
+  text-decoration: none;
+  cursor: pointer;
+  transition: var(--button-transition);
+  background-color: var(--color-surface, #ffffff);
+  color: var(--color-fg, #1a1a1a);
+}
+
+.gs-button:hover:not(:disabled) {
+  background-color: var(--color-surface-hover, #f5f5f5);
+  border-color: var(--color-border, #e0e0e0);
+}
+
+.gs-button:active:not(:disabled) {
+  background-color: var(--color-surface-active, #e8e8e8);
+}
+
+.gs-button:focus-visible {
+  outline: 2px solid var(--color-primary, #007bff);
+  outline-offset: 2px;
+}
+
+.gs-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.gs-button--primary {
+  background-color: var(--color-primary, #007bff);
+  color: var(--color-on-primary, #ffffff);
+  border-color: var(--color-primary, #007bff);
+}
+
+.gs-button--primary:hover:not(:disabled) {
+  background-color: var(--color-primary-hover, #0056b3);
+  border-color: var(--color-primary-hover, #0056b3);
+}
+
+.gs-button--primary:active:not(:disabled) {
+  background-color: var(--color-primary-active, #004085);
+  border-color: var(--color-primary-active, #004085);
+}
+
+.gs-button--secondary {
+  background-color: var(--color-secondary, #6c757d);
+  color: var(--color-on-secondary, #ffffff);
+  border-color: var(--color-secondary, #6c757d);
+}
+
+.gs-button--secondary:hover:not(:disabled) {
+  background-color: var(--color-secondary-hover, #5a6268);
+  border-color: var(--color-secondary-hover, #5a6268);
+}
+
+.gs-button--secondary:active:not(:disabled) {
+  background-color: var(--color-secondary-active, #4e555b);
+  border-color: var(--color-secondary-active, #4e555b);
+}
+
+.gs-button--tertiary {
+  background-color: transparent;
+  color: var(--color-primary, #007bff);
+  border-color: var(--color-primary, #007bff);
+}
+
+.gs-button--tertiary:hover:not(:disabled) {
+  background-color: var(--color-primary-light, #e6f0ff);
+}
+
+.gs-button--tertiary:active:not(:disabled) {
+  background-color: var(--color-primary-lightest, #cce0ff);
+}
+
+.gs-button--danger {
+  background-color: var(--color-danger, #dc3545);
+  color: var(--color-on-danger, #ffffff);
+  border-color: var(--color-danger, #dc3545);
+}
+
+.gs-button--danger:hover:not(:disabled) {
+  background-color: var(--color-danger-hover, #c82333);
+  border-color: var(--color-danger-hover, #c82333);
+}
+
+.gs-button--danger:active:not(:disabled) {
+  background-color: var(--color-danger-active, #bd2130);
+  border-color: var(--color-danger-active, #bd2130);
+}
+
+.gs-button--success {
+  background-color: var(--color-success, #05665d);
+  color: var(--color-on-success, #ffffff);
+  border-color: var(--color-success, #05665d);
+}
+
+.gs-button--success:hover:not(:disabled) {
+  background-color: var(--color-success-hover, #05665d);
+  border-color: var(--color-success-hover, #05665d);
+}
+
+.gs-button--success:active:not(:disabled) {
+  background-color: var(--color-success-active, #05665d);
+  border-color: var(--color-success-active, #05665d);
+}
+
+.gs-button--link {
+  background-color: transparent;
+  color: var(--color-primary, #007bff);
+  border-color: transparent;
+  text-decoration: underline;
+}
+
+.gs-button--link:hover:not(:disabled) {
+  background-color: transparent;
+  color: var(--color-primary-hover, #0056b3);
+  text-decoration: underline;
+}
+
+.gs-button--link:active:not(:disabled) {
+  color: var(--color-primary-active, #004085);
+}
+
+.gs-button--small {
+  padding: var(--space-1, 4px) var(--space-2, 8px);
+  font-size: var(--font-size-xs, 12px);
+}
+
+.gs-button--medium {
+  padding: var(--space-2, 8px) var(--space-4, 16px);
+  font-size: var(--font-size-sm, 14px);
+}
+
+.gs-button--large {
+  padding: var(--space-3, 12px) var(--space-5, 20px);
+  font-size: var(--font-size-md, 16px);
+}
+
+.gs-button--toggled {
+  background-color: var(--color-primary, #007bff);
+  color: var(--color-on-primary, #ffffff);
+  border-color: var(--color-primary, #007bff);
+}
+
+.gs-button-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 1em;
+  height: 1em;
+}

@@ -1,0 +1,152 @@
+/* GridSight Design Tokens - Original Design System */
+/* No copy from Material, Fluent, or Bootstrap */
+
+:root {
+  /* Color Palette - Semantic Names */
+  --color-bg: #ffffff;
+  --color-bg-secondary: #f8fafc;
+  --color-bg-tertiary: #f1f5f9;
+  --color-bg-inverse: #0f172a;
+  --color-bg-hover: #f8fafc;
+  --color-bg-disabled: #f1f5f9;
+  --color-fg: #0f172a;
+  --color-fg-secondary: #475569;
+  --color-fg-tertiary: #64748b;
+  --color-fg-inverse: #ffffff;
+  --color-fg-muted: #64748b;
+  --color-border: #e2e8f0;
+  --color-border-strong: #cbd5e1;
+  --color-shadow: rgba(15, 23, 42, 0.1);
+  --color-shadow-strong: rgba(15, 23, 42, 0.2);
+  --color-primary: #2563eb;
+  --color-primary-hover: #1d4ed8;
+  --color-primary-active: #1e40af;
+  --color-primary-light: #dbeafe;
+  --color-primary-lightest: #eff6ff;
+  --color-on-primary: #ffffff;
+  --color-secondary: #64748b;
+  --color-secondary-hover: #475569;
+  --color-secondary-active: #334155;
+  --color-on-secondary: #ffffff;
+  --color-error: #dc2626;
+  --color-error-hover: #b91c1c;
+  --color-error-active: #991b1b;
+  --color-on-error: #ffffff;
+  --color-success: #05665d;
+  --color-success-hover: #047857;
+  --color-success-active: #065f46;
+  --color-on-success: #ffffff;
+  --color-warning: #b45f04;
+  --color-warning-hover: #924303;
+  --color-warning-active: #783401;
+  --color-on-warning: #ffffff;
+
+  /* Typography Scale */
+  --font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  --font-family-mono: 'SF Mono', 'Fira Code', 'Fira Mono', Menlo, Consolas, monospace;
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.875rem;
+  --font-size-base: 1rem;
+  --font-size-lg: 1.125rem;
+  --font-size-xl: 1.25rem;
+  --font-size-2xl: 1.5rem;
+  --font-size-3xl: 1.875rem;
+  --font-size-4xl: 2.25rem;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --line-height-tight: 1.25;
+  --line-height-normal: 1.5;
+  --line-height-relaxed: 1.75;
+
+  /* Spacing Scale (4px base) */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-7: 1.75rem;
+  --space-8: 2rem;
+  --space-9: 2.25rem;
+  --space-10: 2.5rem;
+  --space-11: 2.75rem;
+  --space-12: 3rem;
+
+  /* Border Radius */
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-full: 9999px;
+
+  /* Shadows */
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.1), 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 4px 6px rgba(15, 23, 42, 0.1), 0 2px 4px rgba(15, 23, 42, 0.06);
+  --shadow-lg: 0 10px 15px rgba(15, 23, 42, 0.1), 0 4px 6px rgba(15, 23, 42, 0.06);
+  --shadow-xl: 0 20px 25px rgba(15, 23, 42, 0.1), 0 8px 10px rgba(15, 23, 42, 0.06);
+  --shadow-2xl: 0 25px 50px rgba(15, 23, 42, 0.1);
+
+  /* Opacity */
+  --opacity-disabled: 0.5;
+  --opacity-hover: 0.8;
+  --opacity-focus: 1;
+
+  /* Transitions */
+  --transition-fast: 0.1s ease-in-out;
+  --transition-normal: 0.15s ease-in-out;
+  --transition-slow: 0.3s ease-in-out;
+
+  /* Interaction */
+  --focus-ring: 0 0 0 3px rgba(37, 99, 235, 0.4);
+
+  /* Component sizes */
+  --control-height-xs: 24px;
+  --control-height-sm: 32px;
+  --control-height-md: 40px;
+  --control-height-lg: 48px;
+  --button-height-sm: 32px;
+  --button-height-md: 40px;
+  --button-height-lg: 48px;
+
+  /* Z-Index */
+  --z-dropdown: 10;
+  --z-sticky: 100;
+  --z-fixed: 1000;
+  --z-modal: 1000;
+  --z-popover: 1000;
+  --z-tooltip: 1000;
+}
+
+/* Dark Mode Tokens */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #0f172a;
+    --color-bg-hover: #1e293b;
+    --color-bg-disabled: #1e293b;
+    --color-fg: #f8fafc;
+    --color-fg-muted: #94a3b8;
+    --color-border: #334155;
+    --color-primary: #60a5fa;
+    --color-primary-hover: #3b82f6;
+    --color-primary-active: #2563eb;
+    --color-primary-light: #1e40af;
+    --color-primary-lightest: #1e3a8a;
+    --color-on-primary: #0f172a;
+    --color-secondary: #94a3b8;
+    --color-secondary-hover: #64748b;
+    --color-secondary-active: #475569;
+    --color-on-secondary: #0f172a;
+    --color-error: #f87171;
+    --color-error-hover: #ef4444;
+    --color-error-active: #dc2626;
+    --color-on-error: #0f172a;
+    --color-success: #4ade80;
+    --color-success-hover: #22c55e;
+    --color-success-active: #16a34a;
+    --color-on-success: #0f172a;
+  }
+}

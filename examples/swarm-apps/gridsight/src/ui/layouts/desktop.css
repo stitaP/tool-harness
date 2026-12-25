@@ -1,0 +1,278 @@
+/* GridSight desktop layout (US00812)
+ * Multi-pane layout for desktop (>= 1024px): sidebar, toolbar, formula bar, grid, status bar.
+ * Uses the design tokens from src/ui/tokens.css (US0038).
+ */
+
+:root {
+  /* Desktop layout metrics */
+  --gs-desktop-breakpoint: 1024px;
+  --gs-sidebar-width: 240px;
+  --gs-toolbar-height: 48px;
+  --gs-formula-bar-height: 40px;
+  --gs-status-bar-height: 32px;
+}
+
+/* Desktop layout activates at 1024px */
+@media (min-width: 1024px) {
+  .gs-desktop-layout {
+    display: grid;
+    grid-template-rows: auto auto 1fr auto;
+    grid-template-columns: var(--gs-sidebar-width) 1fr;
+    grid-template-areas:
+      "sidebar toolbar"
+      "sidebar formula"
+      "sidebar grid"
+      "sidebar status";
+    width: 100%;
+    height: 100%;
+    min-height: 100vh;
+    background: var(--color-bg, #ffffff);
+    color: var(--color-fg, #0f172a);
+    font-family: var(--font-family, system-ui, sans-serif);
+  }
+
+  /* Sidebar */
+  .gs-sidebar {
+    grid-area: sidebar;
+    display: flex;
+    flex-direction: column;
+    min-width: var(--gs-sidebar-width);
+    max-width: var(--gs-sidebar-width);
+    background: var(--color-bg, #ffffff);
+    border-right: 1px solid var(--color-border, #e2e8f0);
+    overflow-y: auto;
+    z-index: var(--z-sticky, 100);
+  }
+
+  .gs-sidebar-header {
+    padding: var(--space-4, 1rem);
+    border-bottom: 1px solid var(--color-border, #e2e8f0);
+  }
+
+  .gs-sidebar-nav {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1, 0.25rem);
+    padding: var(--space-3, 0.75rem);
+  }
+
+  .gs-sidebar-nav button {
+    width: 100%;
+    text-align: left;
+    padding: var(--space-2, 0.5rem);
+    border: 1px solid var(--color-border, #e2e8f0);
+    border-radius: var(--radius-md, 6px);
+    background: var(--color-bg, #ffffff);
+    color: var(--color-fg, #0f172a);
+    font-size: var(--font-size-base, 1rem);
+  }
+
+  /* Main Toolbar */
+  .gs-toolbar {
+    grid-area: toolbar;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3, 0.75rem);
+    padding: var(--space-2, 0.5rem);
+    min-height: var(--gs-toolbar-height);
+    background: var(--color-bg, #ffffff);
+    border-bottom: 1px solid var(--color-border, #e2e8f0);
+    z-index: var(--z-sticky, 100);
+  }
+
+  .gs-toolbar-group {
+    display: flex;
+    gap: var(--space-1, 0.25rem);
+  }
+
+  .gs-toolbar-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 32px;
+    min-height: 32px;
+    padding: 0 var(--space-1, 0.25rem);
+    border: 1px solid var(--color-border, #e2e8f0);
+    border-radius: var(--radius-xs, 2px);
+    background: var(--color-bg, #ffffff);
+    color: var(--color-fg, #0f172a);
+    font-size: var(--font-size-base, 1rem);
+    cursor: pointer;
+  }
+
+  .gs-toolbar-button:hover {
+    background: var(--color-bg-hover, #f8fafc);
+  }
+
+  .gs-toolbar-separator {
+    width: 1px;
+    height: 24px;
+    background: var(--color-border, #e2e8f0);
+    margin: 0 var(--space-2, 0.5rem);
+  }
+
+  /* Formula Bar */
+  .gs-formula-bar {
+    grid-area: formula;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2, 0.5rem);
+    padding: var(--space-1, 0.25rem) var(--space-3, 0.75rem);
+    min-height: var(--gs-formula-bar-height);
+    background: var(--color-bg, #ffffff);
+    border-bottom: 1px solid var(--color-border, #e2e8f0);
+  }
+
+  .gs-formula-bar .gs-cell-ref {
+    font-family: monospace;
+    font-size: var(--font-size-sm, 0.875rem);
+    color: var(--color-fg-muted, #64748b);
+    padding: var(--space-1, 0.25rem) var(--space-2, 0.5rem);
+    background: var(--color-bg-hover, #f8fafc);
+    border-radius: var(--radius-xs, 2px);
+  }
+
+  .gs-formula-bar input {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: var(--space-1, 0.25rem);
+    font-size: var(--font-size-base, 1rem);
+    font-family: inherit;
+    border: 1px solid var(--color-border, #e2e8f0);
+    border-radius: var(--radius-xs, 2px);
+    background: var(--color-bg, #ffffff);
+    color: var(--color-fg, #0f172a);
+  }
+
+  .gs-formula-bar input:focus {
+    outline: 2px solid var(--color-primary, #2563eb);
+    outline-offset: 1px;
+  }
+
+  /* Main Grid Area */
+  .gs-grid {
+    grid-area: grid;
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: auto;
+    background: var(--color-bg, #ffffff);
+  }
+
+  .gs-grid-table {
+    border-collapse: collapse;
+    width: 100%;
+    height: 100%;
+  }
+
+  .gs-grid-table th,
+  .gs-grid-table td {
+    border: 1px solid var(--color-border, #e2e8f0);
+    padding: var(--space-2, 0.5rem);
+    text-align: left;
+    min-width: 60px;
+    min-height: 32px;
+  }
+
+  .gs-grid-table th {
+    background: var(--color-bg-hover, #f8fafc);
+    font-weight: 600;
+    z-index: 1;
+  }
+
+  .gs-grid-table td {
+    background: var(--color-bg, #ffffff);
+  }
+
+  .gs-grid-table td.selected {
+    background: var(--color-primary-light, #dbeafe);
+    color: var(--color-primary-active, #1e40af);
+  }
+
+  /* Status Bar */
+  .gs-status-bar {
+    grid-area: status;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3, 0.75rem);
+    padding: 0 var(--space-3, 0.75rem);
+    min-height: var(--gs-status-bar-height);
+    background: var(--color-bg, #ffffff);
+    border-top: 1px solid var(--color-border, #e2e8f0);
+    font-size: var(--font-size-sm, 0.875rem);
+    color: var(--color-fg-muted, #64748b);
+  }
+
+  /* Context Menu */
+  .gs-context-menu {
+    position: absolute;
+    z-index: var(--z-modal, 1000);
+    min-width: 160px;
+    background: var(--color-bg, #ffffff);
+    border: 1px solid var(--color-border, #e2e8f0);
+    border-radius: var(--radius-md, 6px);
+    box-shadow: var(--shadow-lg, 0 10px 15px rgba(15, 23, 42, 0.1));
+    padding: var(--space-1, 0.25rem);
+  }
+
+  .gs-context-menu[hidden] {
+    display: none;
+  }
+
+  .gs-context-menu-item {
+    display: block;
+    width: 100%;
+    padding: var(--space-2, 0.5rem);
+    text-align: left;
+    font-size: var(--font-size-base, 1rem);
+    border: none;
+    background: transparent;
+    color: var(--color-fg, #0f172a);
+    cursor: pointer;
+  }
+
+  .gs-context-menu-item:hover {
+    background: var(--color-bg-hover, #f8fafc);
+  }
+
+  .gs-context-menu-separator {
+    height: 1px;
+    margin: var(--space-2, 0.5rem) 0;
+    background: var(--color-border, #e2e8f0);
+  }
+
+  /* Focus trap for modals and menus */
+  .gs-focus-trap {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-modal, 1000);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .gs-focus-trap:focus-within {
+    outline: 2px solid var(--color-primary, #2563eb);
+  }
+
+  /* Keyboard shortcuts hint overlay */
+  .gs-shortcut-hint {
+    position: fixed;
+    bottom: var(--space-6, 1.5rem);
+    right: var(--space-6, 1.5rem);
+    background: rgba(0, 0, 0, 0.8);
+    color: var(--color-on-primary, #ffffff);
+    padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
+    border-radius: var(--radius-md, 6px);
+    font-size: var(--font-size-xs, 0.75rem);
+    z-index: var(--z-tooltip, 1000);
+  }
+}
+
+/* Phone layout hidden at desktop breakpoint */
+@media (min-width: 1024px) {
+  .gs-phone-layout {
+    display: none;
+  }
+}

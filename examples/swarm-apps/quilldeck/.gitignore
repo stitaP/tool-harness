@@ -1,0 +1,6 @@
+.stitap/
+.stitap-worktrees/
+*.log
+node_modules/
+data/*.db
+.DS_Store

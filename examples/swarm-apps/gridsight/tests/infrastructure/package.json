@@ -1,0 +1,6 @@
+{
+  "name": "gridsight-test-infrastructure",
+  "private": true,
+  "type": "module",
+  "main": "entry.mjs"
+}

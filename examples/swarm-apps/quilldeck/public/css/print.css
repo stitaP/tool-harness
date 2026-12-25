@@ -1,0 +1,173 @@
+/* QuillDeck print styles
+ * Adapted from GridSight print.ts patterns (US0029)
+ * Provides @page rules for print-ready documents
+ */
+
+/* Default page size and margins - can be overridden by PageLayout */
+@page {
+  size: A4;
+  margin: 1in 1in 1in 1in;
+}
+
+/* Letter page size variant */
+@page letter {
+  size: Letter;
+  margin: 1in 1in 1in 1in;
+}
+
+/* Landscape orientation */
+@page landscape {
+  size: A4 landscape;
+  margin: 1in 1in 1in 1in;
+}
+
+/* Print-specific styles */
+@media print {
+  /* Hide interactive elements */
+  .no-print {
+    display: none !important;
+  }
+
+  /* Ensure proper page breaks */
+  .page-break-before {
+    page-break-before: always;
+  }
+
+  .page-break-after {
+    page-break-after: always;
+  }
+
+  .page-break-inside {
+    page-break-inside: avoid;
+  }
+
+  /* Avoid breaking inside headings */
+  h1, h2, h3 {
+    page-break-after: avoid;
+  }
+
+  /* Avoid breaking inside tables */
+  table {
+    page-break-inside: avoid;
+  }
+
+  /* Ensure tables don't break across pages */
+  tr {
+    page-break-inside: avoid;
+  }
+
+  /* Header and footer positioning */
+  .print-header,
+  .print-footer {
+    position: running(header);
+  }
+
+  /* Print header content */
+  @page {
+    @top-center {
+      content: element(header);
+    }
+  }
+
+  /* Print footer content */
+  @page {
+    @bottom-center {
+      content: element(footer);
+    }
+  }
+
+  /* Page numbers in footer */
+  @page {
+    @bottom-right {
+      content: counter(page);
+    }
+  }
+
+  /* Ensure proper margins for content */
+  body {
+    margin: 0;
+    padding: 0;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 12pt;
+    line-height: 1.4;
+    color: #000;
+    background: #fff;
+  }
+
+  /* Main content area */
+  .print-content {
+    padding: 1in;
+    box-sizing: border-box;
+  }
+
+  /* TOC styling */
+  .toc {
+    margin-bottom: 1em;
+  }
+
+  .toc ol {
+    list-style-type: none;
+    padding-left: 0;
+  }
+
+  .toc li {
+    margin: 0.2em 0;
+    padding-left: 1em;
+    text-indent: -1em;
+  }
+
+  .toc-level-1 {
+  }
+
+  .toc-level-2 {
+    margin-left: 0.5em;
+  }
+
+  .toc-level-3 {
+    margin-left: 1em;
+  }
+
+  .toc a {
+    text-decoration: none;
+    color: #000;
+  }
+
+  .toc a:hover {
+    text-decoration: underline;
+  }
+
+  .toc-page {
+    float: right;
+    font-size: 0.9em;
+    color: #666;
+  }
+}
+
+/* Page layout classes for dynamic styling */
+.page-size-A4 {
+  size: A4;
+}
+
+.page-size-Letter {
+  size: Letter;
+}
+
+.margins-05in {
+  margin: 0.5in;
+}
+
+.margins-075in {
+  margin: 0.75in;
+}
+
+.margins-1in {
+  margin: 1in;
+}
+
+.margins-125in {
+  margin: 1.25in;
+}
+
+.margins-15in {
+  margin: 1.5in;
+}

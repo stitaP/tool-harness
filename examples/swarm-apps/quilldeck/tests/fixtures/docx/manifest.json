@@ -1,0 +1,86 @@
+{
+  "generator": "scripts/make-docx-fixtures.mjs",
+  "fixtures": [
+    {
+      "name": "headings.docx",
+      "bytes": 4252,
+      "sha256": "4f6062d38faeab92f9f3e3829b8516ffb7662a25fb426942fbc65cc4d2658474",
+      "covers": [
+        "heading"
+      ]
+    },
+    {
+      "name": "lists.docx",
+      "bytes": 4392,
+      "sha256": "9dbac13f1fa87830e241d7d7e948e9d0ec4fab22ab4d5ab3a0c2962f9cf20e7f",
+      "covers": [
+        "listItem"
+      ]
+    },
+    {
+      "name": "table-image.docx",
+      "bytes": 5555,
+      "sha256": "c9f46ef1ba6d6387033e7093d417cb66c5b4971d992d1a624e256335f86d4541",
+      "covers": [
+        "table",
+        "image"
+      ]
+    },
+    {
+      "name": "page-breaks.docx",
+      "bytes": 4021,
+      "sha256": "a539e14969728a8f01e5522728b70c77e71b5da116dbd4b45954bd34fa888bfe",
+      "covers": [
+        "pageBreak"
+      ]
+    },
+    {
+      "name": "styles.docx",
+      "bytes": 4388,
+      "sha256": "03671d832d2652c0a88978d3d923455cbba9a6eeec090052202631fb1273a568",
+      "covers": [
+        "paragraph",
+        "heading"
+      ]
+    },
+    {
+      "name": "track-changes.docx",
+      "bytes": 4199,
+      "sha256": "f0686bc5029e95570de91d92dbc175b5631a7d4b832efed062a32e31b4ba9c6b",
+      "covers": [
+        "paragraph",
+        "run"
+      ]
+    },
+    {
+      "name": "comments.docx",
+      "bytes": 4378,
+      "sha256": "7216888da243af84e4092959c0ace49da87876b8177192aef9331f6eaca5e8d4",
+      "covers": [
+        "paragraph",
+        "comment"
+      ]
+    },
+    {
+      "name": "combined.docx",
+      "bytes": 6193,
+      "sha256": "c80c3aeab45412f902e6fa1dcc49b5b440d793cd4ccf4620572e74b1eef77ca8",
+      "covers": [
+        "heading",
+        "paragraph",
+        "listItem",
+        "table",
+        "image",
+        "pageBreak"
+      ]
+    },
+    {
+      "name": "empty.docx",
+      "bytes": 3839,
+      "sha256": "eaf9cf7d53bc0fb9c8fca8a42ae07c49711f75fc1d990dbb36f6007c0aeb42d2",
+      "covers": [
+        "document"
+      ]
+    }
+  ]
+}

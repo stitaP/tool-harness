@@ -1,0 +1,75 @@
+/* US0393: direct formatting toolbar (font, size, colour, alignment, spacing). */
+
+.editor-format-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-top: 1px solid var(--editor-border, #d9dde5);
+  border-bottom: 1px solid var(--editor-border, #d9dde5);
+}
+
+.editor-format-toolbar .editor-tool {
+  font: inherit;
+  color: inherit;
+  background: #fff;
+  border: 1px solid var(--editor-border, #d9dde5);
+  border-radius: 4px;
+  padding: 3px 6px;
+  min-height: 28px;
+}
+
+.editor-format-toolbar .editor-format-font-family {
+  min-width: 120px;
+}
+
+.editor-format-toolbar .editor-format-font-size {
+  width: 64px;
+}
+
+.editor-format-toolbar .editor-format-color {
+  width: 40px;
+  padding: 2px;
+}
+
+.editor-format-alignment {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.editor-format-alignment .editor-format-align {
+  min-width: 32px;
+}
+
+.editor-format-alignment .editor-format-align.is-active {
+  background: var(--editor-accent, #2e3a59);
+  color: #fff;
+  border-color: var(--editor-accent, #2e3a59);
+}
+
+.editor-format-toolbar [data-indeterminate='true'] {
+  opacity: 0.6;
+  font-style: italic;
+}
+
+.editor-direct-format {
+  /* The span only carries inline formatting; no visual change of its own. */
+  display: inline;
+}
+
+@media (max-width: 640px) {
+  .editor-format-toolbar {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .editor-format-toolbar .editor-tool {
+    flex: 1 1 auto;
+    min-width: 44px;
+  }
+
+  .editor-format-toolbar .editor-format-font-family {
+    flex-basis: 100%;
+  }
+}

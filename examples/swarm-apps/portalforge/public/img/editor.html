@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#2563eb">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/icons/icon-192.png">
+  <link rel="stylesheet" href="/shared/styles.css">
+  <link rel="stylesheet" href="/img/canvas-editor.css">
+  <title>Img Editor — PortalForge</title>
+  <script type="module" src="/shared/suite-menu.mjs"></script>
+  <script type="module" src="/img/editor.mjs"></script>
+</head>
+<body>
+  <suite-menu data-tool="img"></suite-menu>
+  <main class="tool-shell" id="main-content">
+    <header class="tool-header">
+      <div class="tool-header-left">
+        <a href="/img/index.html" class="back-link" aria-label="Back to Img">← <span>Img</span></a>
+        <h1>Image Editor</h1>
+      </div>
+      <div class="tool-header-right" id="editor-toolbar">
+        <div id="capture-panel-container"></div>
+        <div id="web-capture-panel-container"></div>
+        <button type="button" class="btn primary" id="save-btn" disabled>Save</button>
+      </div>
+    </header>
+    <div class="canvas-editor-layout">
+      <aside class="canvas-toolbars" aria-label="Annotation tools">
+        <button type="button" id="select-tool" class="canvas-tool" data-tool="select" aria-pressed="true" title="Select, move and resize">Select</button>
+        <button type="button" id="box-tool" class="canvas-tool" data-tool="box" aria-pressed="false" title="Draw a box">Box</button>
+      </aside>
+      <section class="canvas-stage" aria-label="Canvas">
+        <canvas id="editor-canvas" width="1280" height="720" aria-label="Annotation canvas"></canvas>
+        <p class="canvas-hint" id="canvas-hint">Capture a page to see it here, then draw a box on it.</p>
+      </section>
+      <aside class="canvas-side-panels" aria-label="Layers and style">
+        <section class="canvas-panel" aria-labelledby="layers-heading">
+          <h2 id="layers-heading">Layers</h2>
+          <ul id="layers-list" class="layers-list"></ul>
+        </section>
+        <section class="canvas-panel" aria-labelledby="style-heading">
+          <h2 id="style-heading">Style</h2>
+          <label class="style-field" for="stroke-color">Stroke <input type="color" id="stroke-color" value="#ef4444"></label>
+          <label class="style-field" for="fill-color">Fill <input type="color" id="fill-color" value="#ffffff"></label>
+          <label class="style-field" for="stroke-width">Width <input type="number" id="stroke-width" min="1" max="40" value="2"></label>
+        </section>
+        <section class="canvas-panel history-actions" aria-label="History">
+          <button type="button" id="undo-button" class="history-button">Undo</button>
+          <button type="button" id="redo-button" class="history-button">Redo</button>
+        </section>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>

@@ -1,0 +1,1016 @@
+{
+  "totalTests": 0,
+  "passed": 0,
+  "failed": 0,
+  "failures": [],
+  "files": [
+    {
+      "file": "tests/analyze/fractalLayout.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/analyze/fractalMap.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/analyze/fractalMapExport.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/analyze/integration.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/api/auth.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/api/comments.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/api/connections.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/api/connections/load-table.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/api/connections/refresh.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/api/insights.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/api/login.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/api/share.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/api/workbook-data.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/api/workbook-versions.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/api/workbook.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/api/workbooks-versions.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/api/workbooks.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/architecture/pure-logic.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/auth/auth.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/auth/readonly-guard.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/auth/share.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/charts/AreaChart.test.js",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/charts/BarChart.test.js",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/charts/box-plot-chart.test.js",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/charts/chart-tile.test.js",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/charts/chart2d.test.js",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/charts/chart3d.test.js",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/charts/column-chart.test.js",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/charts/DonutChart.test.js",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/charts/FunnelChart.test.js",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/charts/heatmap-chart.test.js",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/charts/HeatmapChart.test.js",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/charts/HistogramChart.test.js",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/charts/LineChart.test.js",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/charts/pie-chart.test.js",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/charts/scales.test.js",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/charts/scatter-chart.test.js",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/charts/waterfall-chart.test.js",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/charts3d/Column3D.test.js",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/comments.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/comments/comments.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/dashboard/binding.test.js",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/dashboard/export.test.js",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/dashboard/grid.test.js",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/dashboard/slicer.test.js",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/dashboard/tiles.test.js",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/db/driver.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/db/drivers/fake-servers.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/db/drivers/index.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/db/drivers/mysql.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/db/drivers/postgres-driver.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/db/drivers/sqlite-driver.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/db/mysql.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/db/postgres-stub.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/db/postgres.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/db/schema.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/db/sqlite.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/db/versions.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/e2e-share-comments.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/e2e/3d-chart-dashboard.test.js",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/e2e/fractalInsightMap.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/e2e/full-workflow.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/e8-g1-frontend-structure.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/e8-s1-manifest.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/e8-s2-sw-app-shell.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/e8-s3-workbook-cache.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/e8-s6-offline-indicator.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/e8-s7-pwa-e2e.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/e8-sw-workbook-cache.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/e8/desktop-layout.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/e8/manifest.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/e8/phone-layout.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/formula/ast.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/formula/errors.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/formula/evaluator.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/formula/evaluator.test.ts",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/formula/parser-extended.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/formula/parser.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/formula/parser.test.ts",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/formula/tokenizer.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/functions/core.test.ts",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/functions/dynamic.test.ts",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/functions/extended.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/functions/logical.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/functions/lookup_text.test.ts",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/functions/math.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/functions/pivot.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/functions/registry.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/functions/statistical.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/functions/text.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/grid-comments.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/grid/cell.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/grid/clipboard.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/grid/commands.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/grid/editing.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/grid/fill.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/grid/formats.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/grid/model.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/grid/sheet.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/grid/types.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/grid/workbook.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/http/router.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/infrastructure/us01013.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/integration-share-comments.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/integration/auth.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/integration/index.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/integration/workbook.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/io/csv.test.ts",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/io/multipart.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/io/print.test.ts",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/io/xlsx-export.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/io/xlsx-shared-strings.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/io/xlsx-styles.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/io/xlsx-writer.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/io/xlsx.test.ts",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/ml/forecast.test.js",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/ml/forest.test.js",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/ml/index.test.js",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/ml/insights.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/ml/integration.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/ml/kmeans.test.js",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/ml/knn.test.js",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/ml/logistic.test.js",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/ml/naivebayes.test.js",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/ml/regression.test.js",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/ml/tree.test.js",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/model/data-model.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/model/measure-engine.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/offline/workbook-cache.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/readonly-guard.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/server.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/server/routes/auth.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/server/routes/comments.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/services/refresh-scheduler.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/share.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/sheets/cells.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/sheets/formula.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/sheets/linked-table.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/sheets/pivot-table.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/sheets/xlsx.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/test-coverage.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/test-report.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/test-results.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/ui/components.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/ui/components/button.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/ui/components/input.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/ui/components/modal.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/ui/components/select.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/ui/components/sheet.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/ui/components/toolbar.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/ui/components/tooltip.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/ui/context-menu.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/ui/index.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/ui/layouts/desktop.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/ui/layouts/phone.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/ui/shortcuts.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/ui/tokens.test.js",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/ui/tokens.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/unit/AxisLabelRenderer.test.js",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/unit/Chart3DDataBinding.test.js",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/unit/Chart3DInteraction.test.js",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/unit/Chart3DTile.test.js",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/unit/Chart3DTouch.test.js",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/unit/formula.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/unit/LegendRenderer.test.js",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/unit/ml.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/utils/format.test.js",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "file": "tests/workbook-toolbar.test.mjs",
+      "totalTests": 0,
+      "passed": 0,
+      "failed": 0
+    }
+  ]
+}

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#2563eb">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/icons/icon-192.png">
+  <link rel="stylesheet" href="/shared/styles.css">
+  <title>AI Agents — PortalForge</title>
+  <script type="module" src="/shared/suite-menu.mjs"></script>
+  <script type="module" src="/ai/agents.js"></script>
+</head>
+<body>
+  <suite-menu data-tool="ai"></suite-menu>
+  <main class="tool-shell" id="main-content">
+    <section class="tool-heading">
+      <p class="eyebrow">PortalForge AI</p>
+      <h1>API Agents</h1>
+      <p>Configure cloud model providers with encrypted key storage and token budgets.</p>
+    </section>
+
+    <button id="add-agent-btn" class="suite-link" style="display: inline-flex; align-items: center; gap: .5rem; margin-bottom: 1rem;">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+      Add Agent
+    </button>
+
+    <section id="agents-container" class="tool-grid" aria-label="API agents">
+      <!-- Agent cards will be rendered here -->
+    </section>
+
+    <!-- Add Agent Dialog -->
+    <dialog id="add-agent-dialog" class="suite-link" style="width: 90vw; max-width: 500px; padding: 2rem; border-radius: var(--radius);">
+      <form method="dialog" id="add-agent-form">
+        <h2 id="dialog-title">Add Agent</h2>
+        
+        <div style="margin-bottom: 1rem;">
+          <label for="agent-name">Name *</label>
+          <input type="text" id="agent-name" name="name" required style="width: 100%; margin-top: .5rem;">
+        </div>
+
+        <div style="margin-bottom: 1rem;">
+          <label for="agent-type">Type *</label>
+          <select id="agent-type" name="type" required style="width: 100%; margin-top: .5rem;">
+            <option value="nvidia">NVIDIA</option>
+            <option value="openrouter">OpenRouter</option>
+            <option value="custom">Custom OpenAI-compatible</option>
+          </select>
+        </div>
+
+        <div id="nvidia-fields" style="margin-bottom: 1rem; display: none;">
+          <label for="agent-model">Model</label>
+          <input type="text" id="agent-model" name="model" placeholder="e.g. nvidia/llama-3.1" style="width: 100%; margin-top: .5rem;">
+          <p style="font-size: .875rem; color: var(--color-muted); margin-top: .25rem;">
+            Base URL: https://integrate.api.nvidia.com/v1
+          </p>
+        </div>
+
+        <div id="openrouter-fields" style="margin-bottom: 1rem; display: none;">
+          <label for="agent-model">Model</label>
+          <input type="text" id="agent-model" name="model" placeholder="e.g. anthropic/claude-3.5-sonnet" style="width: 100%; margin-top: .5rem;">
+          <p style="font-size: .875rem; color: var(--color-muted); margin-top: .25rem;">
+            Base URL: https://openrouter.ai/api/v1
+          </p>
+        </div>
+
+        <div id="custom-fields" style="margin-bottom: 1rem; display: none;">
+          <label for="agent-base-url">Base URL *</label>
+          <input type="url" id="agent-base-url" name="baseUrl" placeholder="https://your-api.example.com/v1" style="width: 100%; margin-top: .5rem;">
+          <label for="agent-model" style="margin-top: .75rem; display: block;">Model *</label>
+          <input type="text" id="agent-model" name="model" placeholder="e.g. gpt-4" style="width: 100%; margin-top: .5rem;">
+        </div>
+
+        <div style="margin-bottom: 1rem;">
+          <label for="agent-api-key">API Key *</label>
+          <input type="password" id="agent-api-key" name="apiKey" required style="width: 100%; margin-top: .5rem;">
+        </div>
+
+        <div style="margin-bottom: 1rem;">
+          <label for="agent-token-budget">Token Budget (monthly)</label>
+          <input type="number" id="agent-token-budget" name="tokenBudget" value="100000" min="1000" step="1000" style="width: 100%; margin-top: .5rem;">
+        </div>
+
+        <div style="margin-bottom: 1rem;">
+          <label for="agent-context-limit">Context Limit</label>
+          <input type="number" id="agent-context-limit" name="contextLimit" value="4096" min="1000" step="512" style="width: 100%; margin-top: .5rem;">
+        </div>
+
+        <div style="display: flex; gap: .5rem; justify-content: flex-end;">
+          <button type="button" id="dialog-cancel" class="suite-link">Cancel</button>
+          <button type="submit" id="dialog-submit" class="suite-link" style="background: var(--color-primary); color: white;">Add Agent</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- Test Connection Dialog -->
+    <dialog id="test-connection-dialog" class="suite-link" style="width: 90vw; max-width: 400px; padding: 2rem; border-radius: var(--radius);">
+      <h2 id="test-dialog-title">Test Connection</h2>
+      <div id="test-result" style="margin-bottom: 1rem;">Testing...</div>
+      <div id="models-list" style="margin-bottom: 1rem;"></div>
+      <button id="test-close" class="suite-link">Close</button>
+    </dialog>
+  </main>
+</body>
+</html>

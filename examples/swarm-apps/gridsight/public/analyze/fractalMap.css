@@ -1,0 +1,67 @@
+/**
+ * Fractal Map CSS (US0073)
+ *
+ * Styles for the fractal map canvas element.
+ */
+
+/* Prevent page scroll during pan/zoom gestures on the canvas */
+canvas.fractal-map {
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+}
+
+/* Cursor when panning */
+canvas.fractal-map:active,
+canvas.fractal-map.panning {
+  cursor: grabbing;
+}
+
+/* Focus outline for accessibility */
+canvas.fractal-map:focus {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
+}
+
+/* Ensure canvas fills its container */
+canvas.fractal-map {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Container for the fractal map */
+.fractal-map-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 400px;
+  background: #f9fafb;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+/* Tooltip for node details (optional, for future use) */
+.fractal-map-tooltip {
+  position: absolute;
+  pointer-events: none;
+  background: #1f2937;
+  color: #f9fafb;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-family: system-ui, sans-serif;
+  white-space: nowrap;
+  z-index: 10;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.fractal-map-tooltip.visible {
+  opacity: 1;
+}

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#2563eb">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/icons/icon-192.png">
+  <link rel="stylesheet" href="/shared/styles.css">
+  <title>AI Models — PortalForge</title>
+  <script type="module" src="/shared/suite-menu.mjs"></script>
+  <script type="module" src="/ai/models.js"></script>
+</head>
+<body>
+  <suite-menu data-tool="ai"></suite-menu>
+  <main class="tool-shell" id="main-content">
+    <section class="tool-heading">
+      <p class="eyebrow">PortalForge AI</p>
+      <h1>Hugging Face Models</h1>
+      <p>Search GGUF text-generation models with RAM-aware filtering.</p>
+    </section>
+
+    <!-- Free RAM Display -->
+    <section id="ram-info" class="tool-card" style="margin-bottom: 1rem;">
+      <h3 style="margin: 0 0 .5rem 0;">Available RAM</h3>
+      <p id="free-ram-display" style="margin: 0; font-size: 1.5rem; font-weight: bold; color: var(--color-success);">
+        Loading...
+      </p>
+    </section>
+
+    <!-- Search Controls -->
+    <section id="search-controls" class="tool-card" style="margin-bottom: 1rem;">
+      <form id="search-form" style="display: flex; gap: .5rem; flex-wrap: wrap;">
+        <div style="flex: 1; min-width: 200px;">
+          <label for="search-query" style="display: block; margin-bottom: .25rem; font-weight: 500;">Search</label>
+          <input type="text" id="search-query" name="q" placeholder="e.g. llama, mistral, gemma" 
+                 style="width: 100%; padding: .5rem; border: 1px solid var(--color-border); border-radius: var(--radius);">
+        </div>
+        
+        <div>
+          <label for="quantization-filter" style="display: block; margin-bottom: .25rem; font-weight: 500;">Min Quantization</label>
+          <select id="quantization-filter" name="quantization" 
+                  style="width: 100%; padding: .5rem; border: 1px solid var(--color-border); border-radius: var(--radius);">
+            <option value="Q2_K">Q2_K (lowest)</option>
+            <option value="Q3_K">Q3_K</option>
+            <option value="Q4_K_M" selected>Q4_K_M (default)</option>
+            <option value="Q5_K_M">Q5_K_M</option>
+            <option value="Q6_K">Q6_K</option>
+            <option value="Q8_0">Q8_0 (highest)</option>
+          </select>
+        </div>
+
+        <div style="align-self: end;">
+          <button type="submit" class="suite-link" style="background: var(--color-primary); color: white; padding: .5rem 1rem;">
+            Search
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Results Table -->
+    <section id="results-section">
+      <div id="results-info" style="margin-bottom: .5rem; color: var(--color-muted); font-size: .875rem;">
+        Loading models...
+      </div>
+      
+      <table id="models-table" class="tool-table" style="width: 100%; border-collapse: collapse;">
+        <thead>
+          <tr>
+            <th>Filename</th>
+            <th>Repo</th>
+            <th>Size</th>
+            <th>Quantization</th>
+            <th>RAM Needed</th>
+            <th>Fits in RAM</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="models-tbody">
+          <!-- Results will be rendered here -->
+        </tbody>
+      </table>
+      
+      <!-- Pagination -->
+      <div id="pagination" style="display: flex; justify-content: space-between; margin-top: 1rem;">
+        <button id="prev-page" class="suite-link" disabled>Prev</button>
+        <span id="page-info"></span>
+        <button id="next-page" class="suite-link" disabled>Next</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

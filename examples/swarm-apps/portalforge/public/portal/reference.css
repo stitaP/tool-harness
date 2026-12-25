@@ -1,0 +1,400 @@
+/* US0277: Reference page styles (REST, SOAP, GraphQL, MCP). */
+
+.reference-page {
+  --ref-border: #d8dee9;
+  --ref-muted: #5b6472;
+  --ref-accent: #2563eb;
+  --ref-code-bg: #0f172a;
+  --ref-code-fg: #e2e8f0;
+  color: #111827;
+  line-height: 1.5;
+}
+
+.reference-header {
+  border-bottom: 1px solid var(--ref-border);
+  margin-bottom: 1.5rem;
+  padding-bottom: 1rem;
+}
+
+.reference-title {
+  font-size: 1.75rem;
+  margin: 0 0 0.25rem;
+}
+
+.reference-version,
+.reference-description,
+.reference-base-url,
+.reference-namespace,
+.reference-protocol {
+  color: var(--ref-muted);
+  margin: 0.15rem 0;
+}
+
+.reference-section {
+  margin-bottom: 2rem;
+}
+
+.reference-section-title {
+  border-bottom: 1px solid var(--ref-border);
+  font-size: 1.25rem;
+  margin: 0 0 0.75rem;
+  padding-bottom: 0.35rem;
+}
+
+.reference-empty {
+  color: var(--ref-muted);
+  font-style: italic;
+}
+
+.reference-error {
+  color: #b91c1c;
+}
+
+/* Operation cards ------------------------------------------------------- */
+
+.operation-card {
+  border: 1px solid var(--ref-border);
+  border-radius: 8px;
+  margin-bottom: 1rem;
+  padding: 1rem;
+}
+
+.operation-header {
+  align-items: center;
+  display: flex;
+  gap: 0.6rem;
+}
+
+.method-badge {
+  border-radius: 4px;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 0.15rem 0.5rem;
+}
+
+.method-get { background: #15803d; }
+.method-post { background: #1d4ed8; }
+.method-put { background: #b45309; }
+.method-patch { background: #7c3aed; }
+.method-delete { background: #b91c1c; }
+.method-head,
+.method-options,
+.method-trace { background: #4b5563; }
+
+.operation-path {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 600;
+}
+
+.operation-summary {
+  font-weight: 600;
+  margin: 0.5rem 0 0;
+}
+
+.operation-description {
+  color: var(--ref-muted);
+  margin: 0.25rem 0 0;
+}
+
+.operation-subtitle {
+  font-size: 0.95rem;
+  margin: 1rem 0 0.4rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ref-muted);
+}
+
+/* Tables ---------------------------------------------------------------- */
+
+.reference-table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.reference-table th,
+.reference-table td {
+  border: 1px solid var(--ref-border);
+  font-size: 0.9rem;
+  padding: 0.35rem 0.5rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.reference-table th {
+  background: #f1f5f9;
+}
+
+/* Schema trees ---------------------------------------------------------- */
+
+.schema-tree {
+  list-style: none;
+  margin: 0.25rem 0;
+  padding-left: 1rem;
+}
+
+.schema-tree-node {
+  border-left: 2px solid var(--ref-border);
+  padding: 0.15rem 0 0.15rem 0.6rem;
+}
+
+.schema-name {
+  font-weight: 600;
+}
+
+.schema-type {
+  color: var(--ref-accent);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.schema-required,
+.schema-ref,
+.schema-enum {
+  color: var(--ref-muted);
+  font-size: 0.8rem;
+}
+
+.schema-node.is-required > .schema-tree-node > .schema-name::after {
+  content: ' *';
+  color: #b91c1c;
+}
+
+.schema-description {
+  color: var(--ref-muted);
+  font-size: 0.85rem;
+  margin: 0.1rem 0;
+}
+
+/* Code samples ---------------------------------------------------------- */
+
+.code-tabs {
+  display: flex;
+  gap: 0.25rem;
+  margin-bottom: 0.4rem;
+}
+
+.code-tab {
+  background: #e2e8f0;
+  border: 1px solid var(--ref-border);
+  border-radius: 4px 4px 0 0;
+  cursor: pointer;
+  font-size: 0.85rem;
+  padding: 0.25rem 0.75rem;
+}
+
+.code-tab[aria-selected='true'] {
+  background: #fff;
+  font-weight: 600;
+}
+
+.code-block {
+  background: var(--ref-code-bg);
+  border-radius: 6px;
+  color: var(--ref-code-fg);
+  margin: 0 0 0.75rem;
+  overflow-x: auto;
+}
+
+.code-language {
+  border-bottom: 1px solid #1e293b;
+  color: #94a3b8;
+  font-size: 0.75rem;
+  padding: 0.25rem 0.6rem;
+  text-transform: uppercase;
+}
+
+.code-content {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.85rem;
+  margin: 0;
+  padding: 0.75rem;
+  white-space: pre;
+}
+
+/* SOAP ------------------------------------------------------------------ */
+
+.soap-service,
+.soap-port,
+.soap-operation {
+  border-left: 3px solid var(--ref-border);
+  margin-bottom: 1rem;
+  padding-left: 0.85rem;
+}
+
+.soap-service-name { font-size: 1.15rem; }
+.soap-port-name { font-size: 1rem; }
+.soap-operation-name { font-size: 0.95rem; }
+
+.soap-action code,
+.soap-port-address code {
+  background: #f1f5f9;
+  border-radius: 3px;
+  padding: 0.05rem 0.3rem;
+}
+
+.soap-parts {
+  list-style: none;
+  margin: 0.25rem 0;
+  padding: 0;
+}
+
+.soap-part {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.15rem 0;
+}
+
+.soap-part-name { font-weight: 600; }
+.soap-part-type { color: var(--ref-accent); }
+.soap-part-required { color: var(--ref-muted); font-size: 0.8rem; }
+
+/* GraphQL --------------------------------------------------------------- */
+
+.graphql-docs {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: minmax(200px, 260px) 1fr;
+}
+
+@media (max-width: 720px) {
+  .graphql-docs { grid-template-columns: 1fr; }
+}
+
+.graphql-sidebar {
+  border-right: 1px solid var(--ref-border);
+  padding-right: 1rem;
+}
+
+.graphql-search {
+  border: 1px solid var(--ref-border);
+  border-radius: 4px;
+  padding: 0.35rem 0.5rem;
+  width: 100%;
+}
+
+.graphql-type-list {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+}
+
+.graphql-type-list-item {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.2rem 0;
+}
+
+.graphql-type-list-kind {
+  color: var(--ref-muted);
+  font-size: 0.8rem;
+}
+
+.graphql-type {
+  border: 1px solid var(--ref-border);
+  border-radius: 8px;
+  margin-bottom: 1rem;
+  padding: 0.85rem;
+}
+
+.graphql-type-name {
+  display: inline-block;
+  margin: 0 0.5rem 0 0;
+}
+
+.graphql-type-kind {
+  background: #e0e7ff;
+  border-radius: 10px;
+  color: #3730a3;
+  font-size: 0.75rem;
+  padding: 0.1rem 0.5rem;
+}
+
+.graphql-type-description {
+  color: var(--ref-muted);
+}
+
+.graphql-operation {
+  border-bottom: 1px solid var(--ref-border);
+  padding-bottom: 0.75rem;
+}
+
+.graphql-operation-name {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  margin: 0.75rem 0 0.25rem;
+}
+
+/* MCP ------------------------------------------------------------------- */
+
+.mcp-tool-card,
+.mcp-resource-card,
+.mcp-prompt-card {
+  border: 1px solid var(--ref-border);
+  border-radius: 8px;
+  margin-bottom: 1rem;
+  padding: 0.85rem;
+}
+
+.mcp-tool-name,
+.mcp-resource-uri,
+.mcp-prompt-name {
+  margin: 0 0 0.25rem;
+}
+
+.mcp-subtitle {
+  color: var(--ref-muted);
+  font-size: 0.85rem;
+  margin: 0.75rem 0 0.35rem;
+  text-transform: uppercase;
+}
+
+.json-schema-form {
+  background: #f8fafc;
+  border: 1px dashed var(--ref-border);
+  border-radius: 6px;
+  margin-top: 0.5rem;
+  padding: 0.6rem;
+}
+
+.json-schema-fields {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.json-schema-field {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.2rem 0;
+}
+
+.json-schema-label {
+  font-weight: 600;
+  min-width: 8rem;
+}
+
+.json-schema-input {
+  border: 1px solid var(--ref-border);
+  border-radius: 4px;
+  padding: 0.2rem 0.4rem;
+}
+
+.json-schema-field-type {
+  color: var(--ref-accent);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8rem;
+}
+
+.json-schema-field-required {
+  color: #b91c1c;
+  font-size: 0.75rem;
+}
+
+.json-schema-description {
+  color: var(--ref-muted);
+  flex-basis: 100%;
+  font-size: 0.8rem;
+  margin: 0;
+}

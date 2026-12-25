@@ -1,0 +1,49 @@
+/* GridSight PWA offline indicator and install prompt (US0086). */
+
+.offline-banner {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 1000;
+    padding: 0.5rem 1rem;
+    text-align: center;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #ffffff;
+    background-color: #b45309;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+
+.offline-banner[hidden] {
+    display: none;
+}
+
+.offline-install-button {
+    position: fixed;
+    right: 1rem;
+    bottom: 1rem;
+    z-index: 1000;
+    padding: 0.5rem 1rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #ffffff;
+    background-color: #2563eb;
+    border: none;
+    border-radius: 0.375rem;
+    cursor: pointer;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+
+.offline-install-button[hidden] {
+    display: none;
+}
+
+.offline-install-button:hover {
+    background-color: #1d4ed8;
+}
+
+.offline-install-button:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 2px;
+}

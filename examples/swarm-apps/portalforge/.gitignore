@@ -1,0 +1,16 @@
+.stitap/
+.stitap-worktrees/
+*.log
+node_modules/
+data/
+secret.key
+STOP
+.playwright-browsers/
+media/tutorials/out/
+media/tutorials/out/work/
+media/tutorials/demo-data/*.sqlite
+media/tutorials/demo-data/*.sqlite-shm
+media/tutorials/demo-data/*.sqlite-wal
+
+# Screenshots captured by the Img tool (build output)
+uploads/

@@ -1,0 +1,55 @@
+.slicer-panel {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  max-height: 150px;
+  padding: 8px;
+  overflow: hidden;
+  color: #0f172a;
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  font: 13px system-ui, sans-serif;
+}
+
+.slicer-search {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 26px;
+  padding: 3px 6px;
+  border: 1px solid #cbd5e1;
+  border-radius: 3px;
+}
+
+.slicer-controls { display: flex; gap: 6px; }
+.slicer-controls button {
+  padding: 2px 7px;
+  color: #1e40af;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.slicer-options {
+  position: relative;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.slicer-spacer { box-sizing: border-box; }
+.slicer-option {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.slicer-option:hover { background: #f1f5f9; }
+.slicer-option input { flex: 0 0 auto; margin: 0; }
+.slicer-option span { overflow: hidden; text-overflow: ellipsis; }

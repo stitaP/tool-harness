@@ -1,0 +1,26 @@
+{
+  "name": "gridsight",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "GridSight — spreadsheets, dashboards and machine learning in the browser",
+  "scripts": {
+    "start": "node server.mjs",
+    "lint": "eslint src/",
+    "test": "npm run test:coverage-check && npm run lint && node --test \"tests/**/*.test.*\"",
+    "test:check": "node scripts/check-test-coverage.mjs && node tests/infrastructure/discovery.mjs && node tests/infrastructure/coverage.mjs",
+    "test:coverage-check": "node scripts/check-test-coverage.mjs",
+    "test:coverage": "node --test --experimental-test-coverage \"tests/**/*.test.*\"",
+    "test:infrastructure": "node --test \"tests/infrastructure/*.test.mjs\""
+  },
+  "dependencies": {
+    "@xmldom/xmldom": "^0.9.12",
+    "jsdom": "^31.0.1",
+    "uuid": "^14.0.3"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "@typescript-eslint/parser": "^8.74.0",
+    "eslint": "^10.16.0"
+  }
+}

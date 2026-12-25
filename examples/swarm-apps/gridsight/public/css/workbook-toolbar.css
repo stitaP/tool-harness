@@ -1,0 +1,147 @@
+/* GridSight workbook toolbar — share link UI (US0092). */
+
+.workbook-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+}
+
+.workbook-toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.workbook-toolbar-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--border-color, #d1d5db);
+  border-radius: 6px;
+  background: var(--surface-color, #ffffff);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.workbook-toolbar-button:hover {
+  background: var(--hover-color, #f3f4f6);
+}
+
+.workbook-toolbar-button[hidden] {
+  display: none;
+}
+
+/* Share modal */
+.share-modal {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(17, 24, 39, 0.45);
+  z-index: 1000;
+}
+
+.share-modal[hidden] {
+  display: none;
+}
+
+.share-modal-content {
+  background: var(--surface-color, #ffffff);
+  border-radius: 10px;
+  padding: 1.25rem;
+  width: min(32rem, 92vw);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+}
+
+.share-modal-content h2 {
+  margin: 0 0 0.35rem;
+  font-size: 1.1rem;
+}
+
+.share-modal-hint {
+  margin: 0 0 0.75rem;
+  color: var(--muted-color, #6b7280);
+  font-size: 0.85rem;
+}
+
+.share-modal-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.share-link-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--border-color, #d1d5db);
+  border-radius: 6px;
+  font: inherit;
+}
+
+.share-link-input[disabled] {
+  background: var(--disabled-bg, #f3f4f6);
+  color: var(--muted-color, #6b7280);
+}
+
+.share-copy-button,
+.share-revoke-button,
+.share-close-button {
+  padding: 0.4rem 0.7rem;
+  border-radius: 6px;
+  border: 1px solid var(--border-color, #d1d5db);
+  background: var(--surface-color, #ffffff);
+  font: inherit;
+  cursor: pointer;
+}
+
+.share-copy-button {
+  background: var(--primary-color, #2563eb);
+  border-color: var(--primary-color, #2563eb);
+  color: #ffffff;
+}
+
+.share-revoke-button {
+  color: var(--danger-color, #b91c1c);
+}
+
+.share-revoke-button[disabled],
+.share-copy-button[disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.share-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+/* Toasts */
+.toast-container {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  z-index: 1100;
+}
+
+.toast {
+  padding: 0.55rem 0.85rem;
+  border-radius: 6px;
+  color: #ffffff;
+  background: var(--primary-color, #2563eb);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
+  font-size: 0.9rem;
+}
+
+.toast-error {
+  background: var(--danger-color, #b91c1c);
+}

@@ -1,0 +1,14 @@
+{
+  "name": "sourcemind",
+  "version": "1.0.0",
+  "description": "SourceMind: a research notebook grounded in your sources.",
+  "type": "module",
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node server.mjs --port 4707",
+    "test": "node --test tests/*.test.mjs tests/**/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

@@ -1,0 +1,69 @@
+"""Sample GraphQL API used by the PortalForge parser tests."""
+
+schema {
+  query: Query
+  mutation: Mutation
+  subscription: Subscription
+}
+
+"""A registered user of the sample API."""
+type User implements Node {
+  id: ID!
+  name: String!
+  email: String! @deprecated(reason: "Use contact.email instead.")
+  role: Role!
+  createdAt: DateTime!
+}
+
+"An object with a globally unique identifier."
+interface Node {
+  id: ID!
+}
+
+"Either a user or a team."
+union SearchResult = User | Team
+
+"A team of users."
+type Team implements Node {
+  id: ID!
+  title: String!
+  members: [User!]!
+}
+
+"An ISO-8601 timestamp."
+scalar DateTime @specifiedBy(url: "https://scalars.graphql.org/andimarek/date-time")
+
+"Access level of a user."
+enum Role {
+  ADMIN
+  MEMBER
+  GUEST @deprecated(reason: "Use MEMBER instead.")
+}
+
+"Input for creating a user."
+input CreateUserInput {
+  name: String!
+  email: String!
+  role: Role = MEMBER
+}
+
+type Query {
+  "Fetch a single user by id."
+  user(id: ID!): User
+  "List users with an optional limit."
+  users(limit: Int = 10, offset: Int = 0): [User!]!
+  "Search across users and teams."
+  search(term: String!): [SearchResult!]!
+}
+
+type Mutation {
+  "Create a new user."
+  createUser(input: CreateUserInput!): User!
+  "Delete a user by id."
+  deleteUser(id: ID!): Boolean!
+}
+
+type Subscription {
+  "Fires whenever a user is updated."
+  userUpdated(id: ID!): User
+}

@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#2563eb">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/icons/icon-192.png">
+  <link rel="stylesheet" href="/shared/styles.css">
+  <title>Local Models & Server — PortalForge</title>
+  <script type="module" src="/shared/suite-menu.mjs"></script>
+  <script type="module" src="/ai/local.js"></script>
+</head>
+<body>
+  <suite-menu data-tool="ai"></suite-menu>
+  <main class="tool-shell" id="main-content">
+    <section class="tool-heading">
+      <p class="eyebrow">PortalForge AI</p>
+      <h1>Local Models & Server</h1>
+      <p>Manage your downloaded GGUF models and run a local llama.cpp server.</p>
+    </section>
+
+    <!-- Models Table -->
+    <section id="models-section" class="tool-card">
+      <div id="models-info" style="margin-bottom: .5rem; color: var(--color-muted); font-size: .875rem;">
+        Loading models...
+      </div>
+
+      <table id="models-table" class="tool-table" style="width: 100%; border-collapse: collapse;">
+        <thead>
+          <tr>
+            <th>Filename</th>
+            <th>Repo</th>
+            <th>Size</th>
+            <th>Quantization</th>
+            <th>Downloaded</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="models-tbody">
+          <!-- Results will be rendered here -->
+        </tbody>
+      </table>
+
+      <div id="empty-state" style="display: none; text-align: center; padding: 2rem; color: var(--color-muted);">
+        No downloaded models yet. <a href="/ai/models.html" class="suite-link">Search and download models</a>.
+      </div>
+    </section>
+
+    <!-- Delete Confirmation Modal -->
+    <dialog id="delete-modal" class="modal" style="border: none; border-radius: var(--radius); box-shadow: 0 10px 40px rgba(0,0,0,0.3); padding: 0; max-width: 400px;">
+      <div style="padding: 1.5rem;">
+        <h3 style="margin: 0 0 .5rem 0;">Delete Model</h3>
+        <p id="delete-modal-message" style="margin: 0 0 1.5rem 0; color: var(--color-muted);">
+          Are you sure you want to delete this model?
+        </p>
+        <p id="delete-modal-details" style="margin: 0 0 1.5rem 0; font-size: .875rem; font-family: monospace; background: var(--color-bg); padding: .5rem; border-radius: var(--radius);"></p>
+        <div style="display: flex; justify-content: flex-end; gap: .5rem;">
+          <button id="delete-cancel" class="suite-link" style="background: var(--color-border); color: var(--color-text);">Cancel</button>
+          <button id="delete-confirm" class="suite-link" style="background: var(--color-danger); color: white;">Delete</button>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- Model Selector -->
+    <section class="tool-card" style="margin-bottom: 1rem;">
+      <h3 style="margin: 0 0 .5rem 0;">Model Selection</h3>
+      <div style="display: flex; gap: .5rem; flex-wrap: wrap; align-items: center;">
+        <div style="flex: 1; min-width: 200px;">
+          <label for="model-select" style="display: block; margin-bottom: .25rem; font-weight: 500;">Downloaded Model</label>
+          <select id="model-select" style="width: 100%; padding: .5rem; border: 1px solid var(--color-border); border-radius: var(--radius);">
+            <option value="">Select a model...</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="context-size" style="display: block; margin-bottom: .25rem; font-weight: 500;">Context Size</label>
+          <input type="number" id="context-size" min="256" max="16384" value="4096"
+                 style="width: 100%; padding: .5rem; border: 1px solid var(--color-border); border-radius: var(--radius);">
+        </div>
+
+        <div>
+          <label for="thread-count" style="display: block; margin-bottom: .25rem; font-weight: 500;">Threads</label>
+          <input type="number" id="thread-count" min="1" max="16" value="4"
+                 style="width: 100%; padding: .5rem; border: 1px solid var(--color-border); border-radius: var(--radius);">
+        </div>
+      </div>
+    </section>
+
+    <!-- Control Buttons -->
+    <section class="tool-card" style="margin-bottom: 1rem;">
+      <h3 style="margin: 0 0 .5rem 0;">Server Control</h3>
+      <div style="display: flex; gap: .5rem;">
+        <button id="start-btn" class="suite-link" style="background: var(--color-success); color: white; padding: .5rem 1rem;">
+          Start Server
+        </button>
+        <button id="stop-btn" class="suite-link" style="background: var(--color-danger); color: white; padding: .5rem 1rem;">
+          Stop Server
+        </button>
+      </div>
+    </section>
+
+    <!-- Status Card -->
+    <section class="tool-card" id="status-card" style="display: none;">
+      <h3 style="margin: 0 0 .5rem 0;">Server Status</h3>
+      <div id="status-content" style="display: grid; gap: .5rem;">
+        <div>
+          <strong>PID:</strong> <span id="status-pid">-</span>
+        </div>
+        <div>
+          <strong>Port:</strong> <span id="status-port">-</span>
+        </div>
+        <div>
+          <strong>Uptime:</strong> <span id="status-uptime">-</span>
+        </div>
+        <div>
+          <strong>Health:</strong> <span id="status-health">-</span>
+        </div>
+        <div>
+          <strong>Tokens/s:</strong> <span id="status-tps">-</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Error Message -->
+    <section id="error-section" style="display: none; margin-top: 1rem;">
+      <div style="background: var(--color-danger-bg); color: var(--color-danger); padding: .75rem; border-radius: var(--radius);">
+        <strong>Error:</strong> <span id="error-message"></span>
+      </div>
+    </section>
+
+    <style>
+      .modal::backdrop {
+        background: rgba(0, 0, 0, 0.5);
+      }
+
+      .tool-table th, .tool-table td {
+        padding: .75rem;
+        text-align: left;
+        border-bottom: 1px solid var(--color-border);
+      }
+
+      .tool-table th {
+        font-weight: 600;
+        color: var(--color-muted);
+        font-size: .875rem;
+      }
+
+      .delete-btn {
+        background: var(--color-danger-bg);
+        color: var(--color-danger);
+        border: 1px solid var(--color-danger);
+        padding: .25rem .5rem;
+        border-radius: var(--radius);
+        cursor: pointer;
+        font-size: .875rem;
+      }
+
+      .delete-btn:hover {
+        background: var(--color-danger);
+        color: white;
+      }
+
+      .size-cell {
+        font-family: monospace;
+        font-size: .875rem;
+      }
+
+      .date-cell {
+        font-size: .875rem;
+        color: var(--color-muted);
+      }
+    </style>
+  </main>
+</body>
+</html>

@@ -1,0 +1,8 @@
+.stitap/
+.stitap-worktrees/
+*.log
+node_modules/
+.venv-ml/
+models/
+data/
+STOP

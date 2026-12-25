@@ -1,0 +1,32 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Config parameter chatbot</title>
+<style>
+body{font:15px/1.5 system-ui,sans-serif;margin:0;background:#f6f6f4;color:#1c1c1a}
+header{padding:12px 20px;background:#fff;border-bottom:1px solid #ddd;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+h1{font-size:17px;margin:0}select,input,button{font:inherit;padding:8px 10px;border:1px solid #bbb;border-radius:6px;background:#fff}
+button{background:#2c5282;color:#fff;border-color:#2c5282;cursor:pointer}main{max-width:900px;margin:0 auto;padding:16px}
+.msg{background:#fff;border:1px solid #ddd;border-radius:8px;padding:12px 14px;margin:12px 0}.q{background:#e8eef7}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:10px;background:#e6e6e0;margin-right:6px}.ok{background:#d9f0dd}.bad{background:#f8dcdc}
+details{margin-top:8px;font-size:13px}pre{white-space:pre-wrap;background:#f1f1ee;padding:8px;border-radius:6px;margin:6px 0}
+form{display:flex;gap:8px;position:sticky;bottom:0;background:#f6f6f4;padding:10px 0}form input{flex:1}
+</style></head><body>
+<header><h1>Config parameter chatbot</h1>
+<label>Route <select id="mode">
+<option value="auto">Auto (router decides)</option>
+<option value="direct">1. Fine-tuned SmolLM2 only</option>
+<option value="validated">2. Validated against registry facts (SmolLM2 draft, checked, Qwen rewrites if wrong)</option>
+<option value="review">3. Review: variations + grammar/technical fix + training data</option></select></label></header>
+<main id="log"></main>
+<main><form id="f"><input id="q" placeholder="Ask about a configuration parameter, a symptom or a scenario" autofocus><button>Ask</button></form></main>
+<script>
+const log=document.getElementById('log'),esc=s=>String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+document.getElementById('f').onsubmit=async e=>{e.preventDefault();const q=document.getElementById('q').value.trim();if(!q)return;document.getElementById('q').value='';
+log.insertAdjacentHTML('beforeend',`<div class="msg q">${esc(q)}</div>`);const box=document.createElement('div');box.className='msg';box.textContent='working...';log.appendChild(box);
+try{const r=await(await fetch('/api/chat',{method:'POST',body:JSON.stringify({question:q,mode:document.getElementById('mode').value})})).json();
+if(r.error){box.innerHTML=`<span class="tag bad">error</span>${esc(r.error)}`;return}
+const t=r.trace||{},iss=(t.validatorIssues||t.programmaticIssues||[]);
+let h=`<span class="tag">${esc(r.route)}</span>`+(t.decision?`<span class="tag ${iss.length?'bad':'ok'}">${esc(t.decision)}</span>`:'')+(t.autoReason?`<span class="tag">${esc(t.autoReason)}</span>`:'')+`<p>${esc(r.answer)}</p>`;
+if(r.rows?.length)h+=`<div>${r.rows.map(p=>`<span class="tag">${esc(p.name)}</span>`).join('')}</div>`;
+if(iss.length)h+=`<details open><summary>Validator found ${iss.length} problem(s) in the SmolLM2 draft</summary><pre>${esc(iss.join('\n'))}${t.draft?'\n\nDraft was: '+esc(t.draft):''}</pre></details>`;
+if(r.review){const v=r.review;h+=`<details open><summary>Review (${esc(v.status)}, reviewer ${esc(v.reviewer)}, verifier ${esc(v.verifier)}) — ${v.accepted.length} answer(s) saved as training data</summary><pre>Grammar: ${esc((v.grammarIssues||[]).join('; ')||'none')}\nTechnical: ${esc((v.technicalIssues||[]).join('; ')||'none')}\n\nFixed: ${esc(v.fixedAnswer)}\n\nVariations:\n- ${esc((v.variations||[]).join('\n- '))}</pre></details>`}
+h+=`<details><summary>Trace</summary><pre>${esc(JSON.stringify(t,null,1))}</pre></details>`;box.innerHTML=h}catch(err){box.textContent='failed: '+err}};
+</script></body></html>

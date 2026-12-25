@@ -1,0 +1,14 @@
+.stitap/
+.stitap-worktrees/
+*.log
+node_modules/
+STOP
+
+# test output
+data/*.db-shm
+data/*.db-wal
+tests/ui/shots/
+
+# marketing video build output and demo data
+media/marketing/out/
+media/marketing/demo-data/

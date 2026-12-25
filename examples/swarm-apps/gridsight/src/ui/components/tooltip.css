@@ -1,0 +1,111 @@
+/* GridSight Tooltip Component - CSS Styles */
+/* Original design - no copy from Material, Fluent, or Bootstrap */
+
+:root {
+  --tooltip-bg: var(--color-bg, #ffffff);
+  --tooltip-fg: var(--color-fg, #1a1a1a);
+  --tooltip-border-radius: var(--border-radius-sm, 4px);
+  --tooltip-shadow: var(--shadow-sm, 0 1px 3px rgba(0, 0, 0, 0.1));
+  --tooltip-font-size: var(--font-size-xs, 12px);
+  --tooltip-padding: var(--space-2, 8px);
+  --tooltip-delay: 0s;
+}
+
+.gs-tooltip {
+  position: relative;
+  display: inline-block;
+}
+
+.gs-tooltip__trigger {
+  cursor: help;
+}
+
+.gs-tooltip__content {
+  position: absolute;
+  z-index: 1000;
+  padding: var(--tooltip-padding);
+  margin-top: var(--space-1, 4px);
+  background-color: var(--tooltip-bg);
+  color: var(--tooltip-fg);
+  border-radius: var(--tooltip-border-radius);
+  font-size: var(--tooltip-font-size);
+  line-height: 1.4;
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px);
+  transition: opacity 0.15s ease-in-out, transform 0.15s ease-in-out, visibility 0.15s;
+  pointer-events: none;
+  box-shadow: var(--tooltip-shadow);
+}
+
+.gs-tooltip--top .gs-tooltip__content {
+  bottom: 100%;
+  left: 50%;
+  transform: translate(-50%, -4px);
+  margin-bottom: var(--space-1, 4px);
+}
+
+.gs-tooltip--bottom .gs-tooltip__content {
+  top: 100%;
+  left: 50%;
+  transform: translate(-50%, 4px);
+  margin-top: var(--space-1, 4px);
+}
+
+.gs-tooltip--left .gs-tooltip__content {
+  right: 100%;
+  top: 50%;
+  transform: translateY(-50%) translateX(-4px);
+  margin-right: var(--space-1, 4px);
+}
+
+.gs-tooltip--right .gs-tooltip__content {
+  left: 100%;
+  top: 50%;
+  transform: translateY(-50%) translateX(4px);
+  margin-left: var(--space-1, 4px);
+}
+
+.gs-tooltip__arrow {
+  position: absolute;
+  border-style: solid;
+}
+
+.gs-tooltip--top .gs-tooltip__arrow {
+  bottom: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-width: 6px 6px 0 6px;
+  border-color: var(--tooltip-bg) transparent transparent transparent;
+}
+
+.gs-tooltip--bottom .gs-tooltip__arrow {
+  top: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-width: 0 6px 6px 6px;
+  border-color: transparent transparent var(--tooltip-bg) transparent;
+}
+
+.gs-tooltip--left .gs-tooltip__arrow {
+  right: -6px;
+  top: 50%;
+  transform: translateY(-50%);
+  border-width: 6px 6px 6px 0;
+  border-color: var(--tooltip-bg) transparent var(--tooltip-bg) transparent;
+}
+
+.gs-tooltip--right .gs-tooltip__arrow {
+  left: -6px;
+  top: 50%;
+  transform: translateY(-50%);
+  border-width: 6px 0 6px 6px;
+  border-color: transparent transparent var(--tooltip-bg) transparent;
+}
+
+.gs-tooltip.show .gs-tooltip__content {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+}

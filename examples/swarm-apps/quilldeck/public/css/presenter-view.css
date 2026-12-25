@@ -1,0 +1,114 @@
+/* Presenter view styles (US0415) */
+
+.presenter-view {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+  background: #14161a;
+  color: #f5f7fa;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  min-height: 100vh;
+  box-sizing: border-box;
+}
+
+.presenter-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border-bottom: 1px solid #2b3038;
+  padding-bottom: 12px;
+}
+
+.presenter-slide-number {
+  font-size: 18px;
+  opacity: 0.8;
+}
+
+.presenter-timer {
+  font-size: 48px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  margin-left: auto;
+  color: #f5f7fa;
+}
+
+.presenter-timer.timer-normal {
+  color: #f5f7fa;
+}
+
+.presenter-timer.timer-warning {
+  color: #f5c518;
+}
+
+.presenter-timer.timer-critical {
+  color: #e5484d;
+}
+
+.presenter-timer-target {
+  width: 120px;
+  min-height: 40px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid #3a4049;
+  background: #1d2026;
+  color: #f5f7fa;
+}
+
+.presenter-notes {
+  flex: 1 1 auto;
+  font-size: 22px;
+  line-height: 1.5;
+  overflow-y: auto;
+}
+
+.presenter-notes strong {
+  font-weight: 700;
+}
+
+.presenter-notes em {
+  font-style: italic;
+}
+
+.presenter-next {
+  flex: 0 0 auto;
+  border-top: 1px solid #2b3038;
+  padding-top: 12px;
+}
+
+.presenter-next-slide {
+  background: #1d2026;
+  border: 1px solid #3a4049;
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.presenter-next-title {
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.presenter-next-notes {
+  font-size: 14px;
+  opacity: 0.75;
+}
+
+/* Compact layout for small screens (reuses the GridSight phone breakpoint). */
+@media (max-width: 640px) {
+  .presenter-view {
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .presenter-timer {
+    font-size: 32px;
+  }
+
+  .presenter-notes {
+    font-size: 17px;
+  }
+
+  .presenter-timer-target {
+    min-height: 48px;
+  }
+}

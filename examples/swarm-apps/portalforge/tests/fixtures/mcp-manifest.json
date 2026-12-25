@@ -1,0 +1,102 @@
+{
+  "protocolVersion": "2024-11-05",
+  "capabilities": {
+    "tools": {
+      "listChanged": true
+    },
+    "resources": {
+      "subscribe": true,
+      "listChanged": true
+    },
+    "prompts": {
+      "listChanged": true
+    }
+  },
+  "serverInfo": {
+    "name": "example-mcp-server",
+    "version": "1.0.0",
+    "description": "An example MCP server for testing"
+  },
+  "tools": [
+    {
+      "name": "calculate",
+      "description": "Perform a calculation",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "expression": {
+            "type": "string",
+            "description": "Mathematical expression to evaluate"
+          }
+        },
+        "required": ["expression"]
+      }
+    },
+    {
+      "name": "get_weather",
+      "description": "Get current weather for a location",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "type": "string",
+            "description": "City or location name"
+          }
+        },
+        "required": ["location"]
+      }
+    },
+    {
+      "name": "search",
+      "description": "Search for information",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Search query"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum results to return",
+            "default": 10
+          }
+        },
+        "required": ["query"]
+      }
+    }
+  ],
+  "resources": [
+    {
+      "uri": "weather://current",
+      "name": "Current Weather",
+      "description": "Get current weather data"
+    },
+    {
+      "uri": "weather://forecast",
+      "name": "Weather Forecast",
+      "description": "Get weather forecast data"
+    }
+  ],
+  "prompts": [
+    {
+      "name": "weather_report",
+      "description": "Generate a weather report",
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "type": "string",
+            "description": "Location for the report"
+          },
+          "days": {
+            "type": "integer",
+            "description": "Number of days to include",
+            "default": 7
+          }
+        },
+        "required": ["location"]
+      }
+    }
+  ]
+}

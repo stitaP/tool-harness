@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>App Permissions - PortalForge AI</title>
+  <link rel="stylesheet" href="/shared/suite.css">
+  <script type="module" src="/shared/suite-menu.mjs"></script>
+  <script type="module" src="/ai/app-permissions.js"></script>
+</head>
+<body>
+  <div id="suite-menu"></div>
+  
+  <main>
+    <h1>App Permissions</h1>
+    
+    <section id="select-app-section">
+      <h2>Select App</h2>
+      <select id="app-select">
+        <option value="">Choose an app...</option>
+      </select>
+    </section>
+    
+    <section id="permissions-section" style="display: none;">
+      <h2>Grant Agent Permissions</h2>
+      <form id="permission-form">
+        <input type="hidden" id="app-id" name="appId">
+        
+        <div class="field">
+          <label for="agent-select">AI Agent</label>
+          <select id="agent-select" name="agentId" required>
+            <option value="">Select an agent...</option>
+            <!-- TODO_OWNER: Populate with agents from E7-S3 -->
+          </select>
+        </div>
+        
+        <div class="field">
+          <label for="allowed-hosts">Allowed Host Patterns (comma-separated)</label>
+          <input type="text" id="allowed-hosts" name="allowedHosts" placeholder="app.example.com, api.example.com">
+        </div>
+        
+        <div class="field">
+          <label>
+            <input type="checkbox" id="may-sign-in" name="maySignIn">
+            Allow agent to sign in
+          </label>
+        </div>
+        
+        <div class="field">
+          <label>
+            <input type="checkbox" id="may-write" name="mayWrite">
+            Allow write actions (default: read-only)
+          </label>
+        </div>
+        
+        <button type="submit">Save Permission</button>
+      </form>
+    </section>
+    
+    <section id="permissions-list-section">
+      <h2>Current Permissions</h2>
+      <div id="permissions-container">
+        <p>Select an app to view permissions...</p>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

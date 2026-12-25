@@ -1,0 +1,26 @@
+{
+  "name": "quilldeck",
+  "version": "1.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server.mjs --port 4702",
+    "dev": "node --watch server.mjs --port 4702",
+    "lint": "eslint \"**/*.mjs\"",
+    "lint:fix": "eslint \"**/*.mjs\" --fix",
+    "format": "prettier --write \"**/*.{mjs,json,md}\"",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "jszip": "^3.10.2"
+  },
+  "devDependencies": {
+    "@eslint/js": "^8.57.0",
+    "eslint": "^8.57.0",
+    "jsdom": "^31.0.1",
+    "prettier": "^3.3.3",
+    "typescript": "^7.0.2"
+  }
+}

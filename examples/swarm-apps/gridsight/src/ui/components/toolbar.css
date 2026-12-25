@@ -1,0 +1,57 @@
+/* GridSight Toolbar Component - CSS Styles */
+/* Original design - no copy from Material, Fluent, or Bootstrap */
+
+:root {
+  --toolbar-bg: var(--color-surface, #ffffff);
+  --toolbar-fg: var(--color-fg, #1a1a1a);
+  --toolbar-border: 1px solid var(--color-border, #e0e0e0);
+  --toolbar-shadow: var(--shadow-sm, 0 1px 3px rgba(0, 0, 0, 0.1));
+  --toolbar-padding: var(--space-2, 8px);
+  --toolbar-gap: var(--space-1, 4px);
+}
+
+.gs-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--toolbar-gap);
+  padding: var(--toolbar-padding);
+  background-color: var(--toolbar-bg);
+  border: var(--toolbar-border);
+  border-radius: var(--border-radius-sm, 4px);
+  box-shadow: var(--toolbar-shadow);
+  flex-wrap: wrap;
+}
+
+.gs-toolbar__section {
+  display: flex;
+  align-items: center;
+  gap: var(--toolbar-gap);
+  border-right: 1px solid var(--color-border, #e0e0e0);
+  padding: 0 var(--toolbar-padding);
+}
+
+.gs-toolbar__section:first-child {
+  border-right: none;
+  padding-left: 0;
+}
+
+.gs-toolbar__section:last-child {
+  border-right: none;
+  padding-right: 0;
+}
+
+.gs-toolbar__title {
+  font-family: var(--font-family, system-ui, -apple-system, sans-serif);
+  font-size: var(--font-size-sm, 14px);
+  font-weight: var(--font-weight-medium, 500);
+  color: var(--toolbar-fg);
+  margin: 0;
+  padding-right: var(--toolbar-padding);
+}
+
+.gs-toolbar__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--toolbar-gap);
+  margin-left: auto;
+}

@@ -1,0 +1,74 @@
+/* QuillDeck track changes UI (US0395).
+   Insertions are underlined, deletions struck through, both in the author's
+   colour. Accept / Reject buttons float next to a revision on hover. */
+
+.qdc-revision {
+  position: relative;
+  display: inline;
+}
+
+.qdc-insert,
+.qdc-delete {
+  border-bottom: 2px solid currentColor;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+
+.qdc-insert {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 2px;
+  background-color: rgba(31, 111, 235, 0.08);
+}
+
+.qdc-delete {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+  background-color: rgba(192, 57, 43, 0.08);
+}
+
+.qdc-revision-actions {
+  display: none;
+  position: absolute;
+  top: -1.6em;
+  left: 0;
+  z-index: 20;
+  gap: 4px;
+  padding: 2px;
+  border: 1px solid #d0d7de;
+  border-radius: 4px;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+  white-space: nowrap;
+}
+
+.qdc-revision:hover .qdc-revision-actions,
+.qdc-revision:focus-within .qdc-revision-actions {
+  display: inline-flex;
+}
+
+.qdc-revision-actions button {
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.4;
+  padding: 1px 6px;
+  border: 1px solid #d0d7de;
+  border-radius: 3px;
+  background: #f6f8fa;
+  color: #24292f;
+  cursor: pointer;
+}
+
+.qdc-revision-actions button:hover {
+  background: #eaeef2;
+}
+
+.qdc-revision-actions .qdc-accept:hover {
+  border-color: #1a7f37;
+  color: #1a7f37;
+}
+
+.qdc-revision-actions .qdc-reject:hover {
+  border-color: #c0392b;
+  color: #c0392b;
+}

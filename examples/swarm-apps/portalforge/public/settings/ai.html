@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#2563eb">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/icons/icon-192.png">
+  <link rel="stylesheet" href="/shared/styles.css">
+  <link rel="stylesheet" href="/settings/settings.css">
+  <title>AI Settings — PortalForge</title>
+  <script type="module" src="/shared/suite-menu.mjs"></script>
+  <script type="module" src="/settings/ai.js"></script>
+</head>
+<body>
+  <suite-menu data-tool="settings"></suite-menu>
+  <main class="tool-shell" id="main-content">
+    <section class="tool-heading">
+      <p class="eyebrow">PortalForge Settings</p>
+      <h1>AI Model Management</h1>
+      <p>Configure AI model search and local model storage.</p>
+    </section>
+
+    <!-- Quantization Threshold Setting -->
+    <section id="quantization-setting" class="tool-card" style="margin-bottom: 1rem;">
+      <h3 style="margin: 0 0 .5rem 0;">Quantization Filter</h3>
+      <p style="margin: 0 0 1rem 0; color: var(--color-muted);">
+        Control which quantization levels appear in Hugging Face model search results.
+      </p>
+      
+      <div class="settings-row" style="align-items: center;">
+        <div style="flex: 1; min-width: 200px;">
+          <label for="quantization-threshold" style="display: block; margin-bottom: .25rem; font-weight: 500;">
+            Show quantizations below Q4_K_M
+          </label>
+          <p style="margin: 0; font-size: .875rem; color: var(--color-muted);">
+            When enabled, search results will include Q2_K and Q3_K models. 
+            When disabled (default), only Q4_K_M and higher are shown.
+          </p>
+        </div>
+        
+        <label class="toggle-switch" style="cursor: pointer;">
+          <input type="checkbox" id="quantization-threshold" role="switch">
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+      
+      <p id="quantization-status" style="margin: .75rem 0 0 0; font-size: .875rem; color: var(--color-success);"></p>
+    </section>
+
+    <!-- Local Models Info -->
+    <section id="local-models-info" class="tool-card">
+      <h3 style="margin: 0 0 .5rem 0;">Local Model Storage</h3>
+      <p style="margin: 0 0 1rem 0; color: var(--color-muted);">
+        Downloaded models are stored locally. Manage them on the 
+        <a href="/ai/local.html" class="suite-link">Local Models</a> page.
+      </p>
+      
+      <div style="display: flex; gap: .5rem; flex-wrap: wrap;">
+        <a href="/ai/local.html" class="suite-link" style="background: var(--color-primary); color: white; padding: .5rem 1rem;">
+          View Local Models
+        </a>
+        <a href="/ai/models.html" class="suite-link" style="background: var(--color-primary); color: white; padding: .5rem 1rem;">
+          Search Models
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <style>
+    .toggle-switch {
+      position: relative;
+      display: inline-block;
+      width: 48px;
+      height: 28px;
+    }
+    
+    .toggle-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    
+    .toggle-slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: #cbd5e1;
+      transition: .3s;
+      border-radius: 28px;
+    }
+    
+    .toggle-slider:before {
+      position: absolute;
+      content: "";
+      height: 22px;
+      width: 22px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      transition: .3s;
+      border-radius: 50%;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    }
+    
+    .toggle-switch input:checked + .toggle-slider {
+      background-color: #2563eb;
+    }
+    
+    .toggle-switch input:checked + .toggle-slider:before {
+      transform: translateX(20px);
+    }
+    
+    .toggle-switch input:focus-visible + .toggle-slider {
+      outline: 2px solid #2563eb;
+      outline-offset: 2px;
+    }
+  </style>
+</body>
+</html>

@@ -1,0 +1,441 @@
+openapi: 3.0.3
+info:
+  title: GridSight API
+  version: 1.0.0
+  description: |
+    JSON over HTTP API for GridSight spreadsheets, dashboards and machine learning.
+    Workbooks can be shared with a read-only link. Share links are passed with the
+    `share` query parameter; read-only share users may read the workbook and create
+    cell comments, but every other mutating request is rejected with 403.
+servers:
+  - url: http://localhost:4700
+    description: Local GridSight server
+
+tags:
+  - name: workbooks
+  - name: sharing
+  - name: comments
+  - name: auth
+
+paths:
+  /api/workbooks:
+    get:
+      tags: [workbooks]
+      summary: List workbooks
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: Workbooks
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Workbook'
+    post:
+      tags: [workbooks]
+      summary: Create a workbook
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+      responses:
+        '201':
+          description: Created workbook
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workbook'
+
+  /api/workbooks/{id}:
+    parameters:
+      - $ref: '#/components/parameters/WorkbookId'
+    get:
+      tags: [workbooks]
+      summary: Get a workbook
+      description: |
+        Read a workbook. A read-only share link may be used instead of a session
+        cookie by passing the `share` query parameter.
+      security:
+        - cookieAuth: []
+        - {}
+      parameters:
+        - $ref: '#/components/parameters/ShareToken'
+      responses:
+        '200':
+          description: Workbook
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workbook'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [workbooks]
+      summary: Rename a workbook
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+      responses:
+        '200':
+          description: Updated workbook
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workbook'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/workbooks/{id}/share:
+    parameters:
+      - $ref: '#/components/parameters/WorkbookId'
+    post:
+      tags: [sharing]
+      summary: Create a read-only share link
+      description: |
+        Creates a share token for the workbook and returns the plain token once.
+        Only the token hash is stored. Requires an authenticated owner session.
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                expiresAt:
+                  type: string
+                  format: date-time
+                  nullable: true
+                  description: Optional ISO timestamp after which the link stops working.
+      responses:
+        '201':
+          description: Share link created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Share'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [sharing]
+      summary: Revoke a share link
+      description: |
+        Revokes a share link. After revocation the `share` query parameter is
+        rejected with 403. Requires an authenticated owner session.
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: shareId
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Identifier of the share record returned by POST /share.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                shareId:
+                  type: string
+      responses:
+        '200':
+          description: Share revoked
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/workbooks/{id}/comments:
+    parameters:
+      - $ref: '#/components/parameters/WorkbookId'
+    get:
+      tags: [comments]
+      summary: List comments on a cell
+      description: |
+        Lists the comments of one cell. Read-only share users may read comments
+        through their share link.
+      security:
+        - cookieAuth: []
+        - {}
+      parameters:
+        - $ref: '#/components/parameters/ShareToken'
+        - name: cell
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Cell reference, for example A1.
+        - name: sheet
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Sheet name.
+      responses:
+        '200':
+          description: Comments on the cell
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Comment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [comments]
+      summary: Add a comment to a cell
+      description: |
+        Adds a comment. This is the only mutating endpoint allowed for read-only
+        share users.
+      security:
+        - cookieAuth: []
+        - {}
+      parameters:
+        - $ref: '#/components/parameters/ShareToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommentInput'
+      responses:
+        '201':
+          description: Created comment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Comment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/workbooks/{id}/comments/{commentId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkbookId'
+      - name: commentId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      tags: [comments]
+      summary: Edit a comment
+      description: |
+        Only the comment author or the workbook owner may edit a comment.
+        Read-only share users cannot edit comments.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ShareToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content:
+                  type: string
+      responses:
+        '200':
+          description: Updated comment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Comment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [comments]
+      summary: Delete a comment
+      description: |
+        Soft deletes a comment. Only the comment author or the workbook owner may
+        delete a comment. Read-only share users cannot delete comments.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ShareToken'
+      responses:
+        '200':
+          description: Comment deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: gridsight_session
+      description: Session cookie issued by POST /api/auth/login.
+
+  parameters:
+    WorkbookId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+      description: Workbook identifier.
+    ShareToken:
+      name: share
+      in: query
+      required: false
+      schema:
+        type: string
+      description: Read-only share token issued by POST /api/workbooks/{id}/share.
+
+  responses:
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: Authentication required
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: Not allowed (read-only share or revoked link)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+  schemas:
+    Workbook:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        created_at:
+          type: string
+        updated_at:
+          type: string
+    Share:
+      type: object
+      properties:
+        id:
+          type: string
+        token:
+          type: string
+          description: Plain share token; shown only once.
+        url:
+          type: string
+          description: Relative URL carrying the share token.
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        readOnly:
+          type: boolean
+    CommentInput:
+      type: object
+      required: [sheet, cell, content]
+      properties:
+        sheet:
+          type: string
+        cell:
+          type: string
+        content:
+          type: string
+    Comment:
+      type: object
+      properties:
+        id:
+          type: string
+        workbook_id:
+          type: string
+        sheet_name:
+          type: string
+        cell_ref:
+          type: string
+        user_id:
+          type: integer
+        content:
+          type: string
+        created_at:
+          type: string
+        updated_at:
+          type: string
+        deleted_at:
+          type: string
+          nullable: true
+    Error:
+      type: object
+      properties:
+        error:
+          type: string

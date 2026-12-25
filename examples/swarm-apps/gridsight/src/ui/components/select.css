@@ -1,0 +1,82 @@
+/* GridSight Select Component - CSS Styles */
+/* Original design - no copy from Material, Fluent, or Bootstrap */
+
+:root {
+  --select-border-radius: var(--border-radius-sm, 4px);
+  --select-font-family: var(--font-family, system-ui, -apple-system, sans-serif);
+  --select-transition: all 0.15s ease-in-out;
+}
+
+.gs-select-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1, 4px);
+}
+
+.gs-select-label {
+  font-family: var(--select-font-family);
+  font-size: var(--font-size-sm, 14px);
+  font-weight: var(--font-weight-medium, 500);
+  color: var(--color-fg, #1a1a1a);
+  line-height: 1.5;
+}
+
+.gs-select {
+  display: block;
+  width: 100%;
+  padding: var(--space-2, 8px) var(--space-3, 12px);
+  border: 1px solid var(--color-border, #e0e0e0);
+  border-radius: var(--select-border-radius);
+  font-family: var(--select-font-family);
+  font-size: var(--font-size-sm, 14px);
+  line-height: 1.5;
+  color: var(--color-fg, #1a1a1a);
+  background-color: var(--color-bg, #ffffff);
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%238a8a8a' d='M7 10l5 5 5-5z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right var(--space-3, 12px) center;
+  background-size: 16px;
+  cursor: pointer;
+  transition: var(--select-transition);
+}
+
+.gs-select:hover:not(:disabled) {
+  border-color: var(--color-primary, #007bff);
+  background-color: var(--color-bg-hover, #fafafa);
+}
+
+.gs-select:focus {
+  outline: 2px solid var(--color-primary, #007bff);
+  outline-offset: 2px;
+  border-color: var(--color-primary, #007bff);
+  background-color: var(--color-bg, #ffffff);
+}
+
+.gs-select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background-color: var(--color-bg-disabled, #f5f5f5);
+}
+
+.gs-select[multiple] {
+  height: auto;
+  padding: var(--space-1, 4px);
+  background-image: none;
+}
+
+/* Select sizes - original design */
+.gs-select--small {
+  padding: var(--space-1, 4px) var(--space-2, 8px);
+  font-size: var(--font-size-xs, 12px);
+}
+
+.gs-select--medium {
+  padding: var(--space-2, 8px) var(--space-3, 12px);
+  font-size: var(--font-size-base, 14px);
+}
+
+.gs-select--large {
+  padding: var(--space-3, 12px) var(--space-4, 16px);
+  font-size: var(--font-size-lg, 16px);
+}

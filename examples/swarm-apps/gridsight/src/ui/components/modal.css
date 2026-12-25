@@ -1,0 +1,88 @@
+/* GridSight Modal Component - CSS Styles */
+/* Original design - no copy from Material, Fluent, or Bootstrap */
+
+:root {
+  --modal-bg: var(--color-bg, #ffffff);
+  --modal-fg: var(--color-fg, #1a1a1a);
+  --modal-border-radius: var(--border-radius-md, 8px);
+  --modal-shadow: var(--shadow-lg, 0 10px 25px rgba(0, 0, 0, 0.2));
+  --modal-overlay-bg: rgba(0, 0, 0, 0.5);
+  --modal-header-padding: var(--space-3, 12px);
+  --modal-body-padding: var(--space-3, 12px);
+  --modal-footer-padding: var(--space-3, 12px);
+}
+
+.gs-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1000;
+  background-color: var(--modal-overlay-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.2s ease-in-out;
+}
+
+.gs-modal-overlay.show {
+  opacity: 1;
+  visibility: visible;
+}
+
+.gs-modal {
+  background-color: var(--modal-bg);
+  border-radius: var(--modal-border-radius);
+  box-shadow: var(--modal-shadow);
+  max-width: 90vw;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.gs-modal__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--modal-header-padding);
+  border-bottom: 1px solid var(--color-border, #e0e0e0);
+}
+
+.gs-modal__title {
+  font-family: var(--font-family, system-ui, -apple-system, sans-serif);
+  font-size: var(--font-size-lg, 16px);
+  font-weight: var(--font-weight-semibold, 600);
+  color: var(--modal-fg);
+  margin: 0;
+}
+
+.gs-modal__close {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: var(--space-1, 4px);
+  font-size: var(--font-size-base, 14px);
+  color: var(--color-fg-muted, #8a8a8a);
+}
+
+.gs-modal__close:hover {
+  color: var(--color-fg, #1a1a1a);
+}
+
+.gs-modal__body {
+  padding: var(--modal-body-padding);
+  overflow-y: auto;
+  flex: 1;
+}
+
+.gs-modal__footer {
+  display: flex;
+  gap: var(--space-2, 8px);
+  padding: var(--modal-footer-padding);
+  border-top: 1px solid var(--color-border, #e0e0e0);
+  justify-content: flex-end;
+}

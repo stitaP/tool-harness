@@ -1,0 +1,14 @@
+{
+  "port": 4710,
+  "registry": "../data/training/admin_guide/config_params/registry.json",
+  "outDir": "../data/training/admin_guide/config_qa_next",
+  "small": { "name": "SmolLM2-360M (config adapter)", "baseUrl": "http://127.0.0.1:8083/v1", "model": "smollm2", "maxTokens": 300 },
+  "big":   { "name": "Qwen3-4B sparse MoE (fine-tuned)", "baseUrl": "http://127.0.0.1:8084/v1", "model": "qwen3-sparse", "maxTokens": 400 },
+  "reviewers": [
+    { "name": "nemotron", "baseUrl": "https://integrate.api.nvidia.com/v1", "model": "nvidia/nemotron-3-ultra-550b-a55b", "keyEnv": "NV_KEY_NEMOTRON" },
+    { "name": "step",     "baseUrl": "https://integrate.api.nvidia.com/v1", "model": "stepfun-ai/step-5-preview",        "keyEnv": "NV_KEY_STEP" },
+    { "name": "minimax",  "baseUrl": "https://integrate.api.nvidia.com/v1", "model": "minimaxai/minimax-m3.1-flash",     "keyEnv": "NVIDIA_API_KEY" }
+  ],
+  "autoAccept": true,
+  "envFile": "~/.stitap/profiles/swarm/.env"
+}

@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Client Apps - PortalForge AI</title>
+  <link rel="stylesheet" href="/shared/suite.css">
+  <script type="module" src="/shared/suite-menu.mjs"></script>
+  <script type="module" src="/ai/apps.js"></script>
+</head>
+<body>
+  <div id="suite-menu"></div>
+  
+  <main>
+    <h1>Client Applications</h1>
+    
+    <section id="register-section">
+      <h2>Register New App</h2>
+      <form id="register-form">
+        <div class="field">
+          <label for="app-name">App Name</label>
+          <input type="text" id="app-name" name="name" required>
+        </div>
+        
+        <div class="field">
+          <label for="app-base-url">Base URL *</label>
+          <input type="url" id="app-base-url" name="baseUrl" placeholder="https://api.example.com" required>
+        </div>
+        
+        <div class="field">
+          <label for="app-openapi">OpenAPI File (optional)</label>
+          <input type="file" id="app-openapi" name="openapi" accept=".json,.yaml,.yml">
+        </div>
+        
+        <div class="field">
+          <label for="demo-username">Demo Username (optional)</label>
+          <input type="text" id="demo-username" name="demoUsername">
+        </div>
+        
+        <div class="field">
+          <label for="demo-password">Demo Password (optional)</label>
+          <input type="password" id="demo-password" name="demoPassword">
+        </div>
+        
+        <button type="submit">Register App</button>
+      </form>
+    </section>
+    
+    <section id="apps-list-section">
+      <h2>Registered Apps</h2>
+      <div id="apps-container">
+        <p>Loading apps...</p>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

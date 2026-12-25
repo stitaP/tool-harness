@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#2563eb">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/icons/icon-192.png">
+  <link rel="stylesheet" href="/shared/styles.css">
+  <title>Img — PortalForge</title>
+  <script type="module" src="/shared/suite-menu.mjs"></script>
+  <script type="module" src="/img/main.mjs"></script>
+</head>
+<body>
+  <suite-menu data-tool="img"></suite-menu>
+  <main class="tool-shell" id="main-content">
+    <section class="tool-heading">
+      <p class="eyebrow">PortalForge Img</p>
+      <h1>Screenshots and image guides</h1>
+      <p>Capture, annotate and organize screenshots for your documentation.</p>
+    </section>
+
+    <section class="img-workspace" aria-label="Img workspace">
+      <div class="img-workspace-actions">
+        <a class="img-btn primary" data-testid="open-editor" href="/img/editor.html">Open editor</a>
+        <p class="img-hint">Capture a page of a website, then draw boxes on it to point out what matters.</p>
+      </div>
+      <section class="img-library" aria-labelledby="img-library-heading">
+        <h2 id="img-library-heading">Recent captures</h2>
+        <ul class="img-library-list" id="img-library-list" data-testid="img-library-list">
+          <li class="img-library-empty">Loading captures…</li>
+        </ul>
+      </section>
+    </section>
+  </main>
+  <style>
+    .img-workspace { display: grid; gap: 1.5rem; }
+    .img-workspace-actions { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+    .img-btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-height: 2.75rem; padding: .6rem 1.25rem; border-radius: .65rem;
+      text-decoration: none; font-weight: 650; border: 1px solid var(--color-border);
+      background: var(--color-surface); color: var(--color-text);
+    }
+    .img-btn.primary { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
+    .img-hint { margin: 0; color: var(--color-muted); }
+    .img-library { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius); padding: 1.25rem; box-shadow: var(--shadow); }
+    .img-library h2 { margin: 0 0 .75rem; font-size: 1.1rem; }
+    .img-library-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+    .img-library-empty { color: var(--color-muted); }
+    .img-library-item { border: 1px solid var(--color-border); border-radius: .75rem; overflow: hidden; background: #fff; }
+    .img-library-item img { display: block; width: 100%; height: auto; background: #f1f5f9; }
+    .img-library-item figcaption { padding: .5rem .65rem; font-size: .875rem; }
+    .img-library-item .img-tags { color: var(--color-muted); font-size: .75rem; }
+  </style>
+</body>
+</html>

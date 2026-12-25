@@ -1,0 +1,78 @@
+{
+  "fixtures": [
+    {
+      "name": "layouts.pptx",
+      "bytes": 6063,
+      "sha256": "0ed9228446cb3f0ec3fa1dd71b9c023fc0298938c6593e925322402d9da084c3",
+      "covers": [
+        "layout"
+      ]
+    },
+    {
+      "name": "shapes.pptx",
+      "bytes": 4289,
+      "sha256": "d138cd9998794ef4460d93fad45087f0ad426b38db8292e043130451dff238a2",
+      "covers": [
+        "shape"
+      ]
+    },
+    {
+      "name": "text-boxes.pptx",
+      "bytes": 3987,
+      "sha256": "82d1f606fa3c9d12416a1ee2f5522d4a15f457f6233e54dd8e24acd1ebf9e2ec",
+      "covers": [
+        "textbox"
+      ]
+    },
+    {
+      "name": "images.pptx",
+      "bytes": 3987,
+      "sha256": "82d1f606fa3c9d12416a1ee2f5522d4a15f457f6233e54dd8e24acd1ebf9e2ec",
+      "covers": [
+        "image"
+      ]
+    },
+    {
+      "name": "tables.pptx",
+      "bytes": 3987,
+      "sha256": "82d1f606fa3c9d12416a1ee2f5522d4a15f457f6233e54dd8e24acd1ebf9e2ec",
+      "covers": [
+        "table"
+      ]
+    },
+    {
+      "name": "theme.pptx",
+      "bytes": 3987,
+      "sha256": "82d1f606fa3c9d12416a1ee2f5522d4a15f457f6233e54dd8e24acd1ebf9e2ec",
+      "covers": [
+        "theme"
+      ]
+    },
+    {
+      "name": "transitions.pptx",
+      "bytes": 3987,
+      "sha256": "82d1f606fa3c9d12416a1ee2f5522d4a15f457f6233e54dd8e24acd1ebf9e2ec",
+      "covers": [
+        "transition"
+      ]
+    },
+    {
+      "name": "animations.pptx",
+      "bytes": 3987,
+      "sha256": "82d1f606fa3c9d12416a1ee2f5522d4a15f457f6233e54dd8e24acd1ebf9e2ec",
+      "covers": [
+        "animation"
+      ]
+    },
+    {
+      "name": "combined.pptx",
+      "bytes": 4289,
+      "sha256": "d138cd9998794ef4460d93fad45087f0ad426b38db8292e043130451dff238a2",
+      "covers": [
+        "layout",
+        "shape"
+      ]
+    }
+  ],
+  "generated": "2026-12-09T14:32:06.403Z"
+}

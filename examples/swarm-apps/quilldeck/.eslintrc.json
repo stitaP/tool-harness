@@ -1,0 +1,30 @@
+{
+  "root": true,
+  "env": {
+    "es2022": true,
+    "node": true
+  },
+  "parserOptions": {
+    "ecmaVersion": 2022,
+    "sourceType": "module"
+  },
+  "extends": "eslint:recommended",
+  "ignorePatterns": ["node_modules/", ".stitap/", ".stitap-worktrees/"],
+  "overrides": [
+    {
+      "files": ["public/**/*.mjs"],
+      "env": {
+        "browser": true,
+        "es2022": true
+      }
+    },
+    {
+      "files": ["tests/**/*.mjs"],
+      "env": {
+        "node": true,
+        "es2022": true,
+        "browser": true
+      }
+    }
+  ]
+}

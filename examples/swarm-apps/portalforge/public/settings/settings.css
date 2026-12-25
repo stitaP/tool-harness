@@ -1,0 +1,15 @@
+.settings-app { max-width: 960px; margin: 0 auto; padding: 2rem 1rem; }
+.settings-tabs { display: flex; gap: .5rem; border-bottom: 1px solid #cbd5e1; margin: 1.5rem 0; }
+.settings-tabs button { border: 0; border-bottom: 3px solid transparent; background: transparent; padding: .75rem 1rem; cursor: pointer; }
+.settings-tabs button[aria-selected="true"] { color: #1d4ed8; border-bottom-color: #2563eb; font-weight: 700; }
+.settings-app [hidden] { display: none !important; }
+.settings-app form { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; margin: 1rem 0; }
+.settings-app label { display: grid; gap: .3rem; font-weight: 600; }
+.settings-app input, .settings-app select { min-height: 2.5rem; padding: .4rem .6rem; border: 1px solid #94a3b8; border-radius: .35rem; }
+.settings-app button { min-height: 2.5rem; padding: .45rem .8rem; border: 0; border-radius: .35rem; background: #2563eb; color: white; cursor: pointer; }
+.settings-row { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; padding: .8rem; border: 1px solid #dbe3ee; border-radius: .5rem; margin: .6rem 0; }
+.settings-row strong { min-width: 12rem; }
+.settings-row input { width: 7rem; }
+#new-key { padding: 1rem; background: #ecfdf5; border: 1px solid #6ee7b7; border-radius: .5rem; }
+#plain-key { display: block; overflow-wrap: anywhere; margin: .75rem 0; }
+#settings-status.is-error { color: #b91c1c; }

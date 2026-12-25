@@ -1,0 +1,299 @@
+/* GridSight phone layout (US00811)
+ * Touch-first responsive layout for phones (< 640px).
+ * Uses the design tokens from src/ui/tokens.css (US0038).
+ */
+
+:root {
+  /* Phone layout metrics */
+  --gs-phone-breakpoint: 639px;
+  --gs-touch-target-min: 48px;
+  --gs-formula-bar-min-height: 56px;
+  --gs-sheet-tab-min-width: 96px;
+  --gs-cell-min-size: 44px;
+}
+
+.gs-phone-layout {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas:
+    'grid'
+    'tabs'
+    'formula';
+  width: 100%;
+  height: 100%;
+  min-height: 100%;
+  background: var(--color-bg, #ffffff);
+  color: var(--color-fg, #0f172a);
+  font-family: var(--font-family, system-ui, sans-serif);
+  overscroll-behavior: contain;
+}
+
+/* Full-screen grid area */
+.gs-phone-grid {
+  grid-area: grid;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+}
+
+.gs-phone-grid .cell {
+  min-width: var(--gs-cell-min-size);
+  min-height: var(--gs-cell-min-size);
+  font-size: var(--font-size-base, 1rem);
+}
+
+/* Bottom-fixed formula bar */
+.gs-phone-formula-bar {
+  grid-area: formula;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: var(--z-fixed, 1000);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
+  min-height: var(--gs-formula-bar-min-height);
+  padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
+  padding-bottom: calc(var(--space-2, 0.5rem) + env(safe-area-inset-bottom, 0px));
+  background: var(--color-bg, #ffffff);
+  border-top: 1px solid var(--color-border, #e2e8f0);
+  box-shadow: var(--shadow-md, 0 4px 6px rgba(15, 23, 42, 0.1));
+}
+
+.gs-phone-formula-bar .formula-bar-input,
+.gs-phone-formula-bar input[type='text'] {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: var(--gs-touch-target-min);
+  font-size: var(--font-size-base, 1rem);
+}
+
+.gs-phone-formula-bar .formula-bar-btn,
+.gs-phone-formula-bar button {
+  min-width: var(--gs-touch-target-min);
+  min-height: var(--gs-touch-target-min);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-border, #e2e8f0);
+  border-radius: var(--radius-md, 6px);
+  background: var(--color-bg, #ffffff);
+  color: var(--color-fg, #0f172a);
+  font-size: var(--font-size-base, 1rem);
+  touch-action: manipulation;
+}
+
+/* Function picker */
+.gs-phone-function-picker {
+  min-width: var(--gs-touch-target-min);
+  min-height: var(--gs-touch-target-min);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--space-2, 0.5rem);
+  border: 1px solid var(--color-border, #e2e8f0);
+  border-radius: var(--radius-md, 6px);
+  background: var(--color-bg, #ffffff);
+  color: var(--color-fg, #0f172a);
+  font-size: var(--font-size-base, 1rem);
+  touch-action: manipulation;
+}
+
+.gs-phone-function-picker-menu {
+  position: absolute;
+  bottom: calc(var(--gs-formula-bar-min-height) + var(--space-2, 0.5rem));
+  left: var(--space-3, 0.75rem);
+  right: var(--space-3, 0.75rem);
+  max-height: 40vh;
+  overflow-y: auto;
+  padding: var(--space-2, 0.5rem);
+  border: 1px solid var(--color-border, #e2e8f0);
+  border-radius: var(--radius-lg, 8px);
+  background: var(--color-bg, #ffffff);
+  box-shadow: var(--shadow-lg, 0 10px 15px rgba(15, 23, 42, 0.1));
+  z-index: var(--z-popover, 1000);
+}
+
+.gs-phone-function-picker-menu[hidden] {
+  display: none;
+}
+
+.gs-phone-function-picker-option {
+  display: block;
+  width: 100%;
+  min-width: var(--gs-touch-target-min);
+  min-height: var(--gs-touch-target-min);
+  padding: var(--space-2, 0.5rem);
+  text-align: left;
+  font-size: var(--font-size-base, 1rem);
+  border: 0;
+  border-radius: var(--radius-md, 6px);
+  background: transparent;
+  color: var(--color-fg, #0f172a);
+}
+
+/* Sheet tabs: horizontal swipeable carousel */
+.gs-phone-sheet-tabs {
+  grid-area: tabs;
+  position: sticky;
+  bottom: var(--gs-formula-bar-min-height);
+  z-index: var(--z-sticky, 100);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
+  padding: var(--space-1, 0.25rem) var(--space-2, 0.5rem);
+  background: var(--color-bg, #ffffff);
+  border-top: 1px solid var(--color-border, #e2e8f0);
+}
+
+.gs-phone-sheet-tabs .sheet-tabs-scroll,
+.gs-phone-sheet-tabs-scroll {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  scrollbar-width: none;
+}
+
+.gs-phone-sheet-tabs .sheet-tabs-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.gs-phone-sheet-tabs .sheet-tabs-list {
+  display: flex;
+  flex-direction: row;
+  gap: var(--space-2, 0.5rem);
+}
+
+.gs-phone-sheet-tabs .sheet-tab {
+  flex: 0 0 auto;
+  min-width: var(--gs-sheet-tab-min-width);
+  min-height: var(--gs-touch-target-min);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--space-3, 0.75rem);
+  scroll-snap-align: start;
+  border: 1px solid var(--color-border, #e2e8f0);
+  border-radius: var(--radius-md, 6px);
+  background: var(--color-bg, #ffffff);
+  color: var(--color-fg, #0f172a);
+  font-size: var(--font-size-base, 1rem);
+  touch-action: pan-y;
+}
+
+.gs-phone-sheet-tabs .sheet-tab.active {
+  background: var(--color-primary-lightest, #eff6ff);
+  border-color: var(--color-primary, #2563eb);
+  color: var(--color-primary-active, #1e40af);
+}
+
+.gs-phone-sheet-tabs .sheet-tab-add {
+  flex: 0 0 auto;
+  min-width: var(--gs-touch-target-min);
+  min-height: var(--gs-touch-target-min);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-border, #e2e8f0);
+  border-radius: var(--radius-md, 6px);
+  background: var(--color-bg, #ffffff);
+  color: var(--color-fg, #0f172a);
+  touch-action: manipulation;
+}
+
+/* Long-press context menu */
+.gs-phone-context-menu {
+  position: fixed;
+  z-index: var(--z-modal, 1000);
+  min-width: 192px;
+  padding: var(--space-1, 0.25rem);
+  border: 1px solid var(--color-border, #e2e8f0);
+  border-radius: var(--radius-lg, 8px);
+  background: var(--color-bg, #ffffff);
+  box-shadow: var(--shadow-xl, 0 20px 25px rgba(15, 23, 42, 0.1));
+}
+
+.gs-phone-context-menu[hidden] {
+  display: none;
+}
+
+.gs-phone-context-menu-item {
+  display: block;
+  width: 100%;
+  min-width: var(--gs-touch-target-min);
+  min-height: var(--gs-touch-target-min);
+  padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
+  text-align: left;
+  font-size: var(--font-size-base, 1rem);
+  border: 0;
+  border-radius: var(--radius-md, 6px);
+  background: transparent;
+  color: var(--color-fg, #0f172a);
+}
+
+/* Drag-fill handle */
+.gs-phone-fill-handle {
+  position: absolute;
+  width: var(--gs-touch-target-min);
+  height: var(--gs-touch-target-min);
+  margin-left: calc(var(--gs-touch-target-min) / -2);
+  margin-top: calc(var(--gs-touch-target-min) / -2);
+  border-radius: var(--radius-full, 9999px);
+  background: var(--color-primary, #2563eb);
+  border: 2px solid var(--color-bg, #ffffff);
+  touch-action: none;
+  z-index: var(--z-sticky, 100);
+}
+
+/* Phone-only rules: apply below 640px (max-width: 639px) */
+@media (max-width: 639px) {
+  .gs-phone-layout {
+    height: 100dvh;
+    min-height: 100dvh;
+  }
+
+  .gs-phone-grid {
+    height: auto;
+    min-height: 0;
+  }
+
+  .gs-phone-formula-bar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+  }
+
+  .gs-phone-sheet-tabs {
+    position: sticky;
+    bottom: var(--gs-formula-bar-min-height);
+  }
+
+  /* Keyboard open: viewport shrinks, formula bar stays visible above it */
+  .gs-phone-layout.gs-keyboard-open {
+    height: 100dvh;
+  }
+
+  .gs-phone-layout.gs-keyboard-open .gs-phone-formula-bar {
+    bottom: 0;
+  }
+
+  .gs-phone-layout.gs-keyboard-open .gs-phone-sheet-tabs {
+    bottom: var(--gs-formula-bar-min-height);
+  }
+}
+
+/* Desktop and tablet: phone layout is not active */
+@media (min-width: 640px) {
+  .gs-phone-layout {
+    display: none;
+  }
+}

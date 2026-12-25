@@ -1,0 +1,95 @@
+/* US0394: Comments inline marker styles */
+
+/* Comment marker - highlighted range for commented text */
+.comment-marker {
+  /* Background and border set dynamically by JS */
+  transition: opacity 0.2s, transform 0.1s;
+  position: relative;
+}
+
+/* Hover effect for comment markers */
+.comment-marker:hover {
+  opacity: 0.9;
+  transform: scale(1.02);
+}
+
+/* Resolved comment marker - strikethrough style */
+.comment-marker.resolved {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+
+/* Comment indicator - small badge showing comment count */
+.comment-indicator {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background-color: #e53935;
+  border: 1px solid white;
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  z-index: 10;
+}
+
+/* Comment indicator for resolved threads */
+.comment-indicator.resolved {
+  background-color: #757575;
+}
+
+/* Author colour classes for consistent theming */
+.comment-author-blue { background-color: #e3f2fd; }
+.comment-author-red { background-color: #ffebee; }
+.comment-author-purple { background-color: #f3e5f5; }
+.comment-author-green { background-color: #e8f5e9; }
+.comment-author-orange { background-color: #fff3e0; }
+.comment-author-pink { background-color: #fce4ec; }
+.comment-author-lime { background-color: #f1f8e9; }
+.comment-author-cyan { background-color: #e0f7fa; }
+
+/* Comment thread sidebar (deferred to later story) */
+.comment-sidebar {
+  position: fixed;
+  right: 0;
+  top: 0;
+  width: 360px;
+  height: 100vh;
+  background: #fff;
+  box-shadow: -4px 0 12px rgba(0, 0, 0, 0.15);
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+}
+
+.comment-sidebar-header {
+  padding: 16px;
+  border-bottom: 1px solid #e0e0e0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.comment-sidebar-thread {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+}
+
+.comment-reply-form {
+  padding: 16px;
+  border-top: 1px solid #e0e0e0;
+  background: #fafafa;
+}
+
+.comment-reply-input {
+  width: 100%;
+  min-height: 60px;
+  padding: 8px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  resize: vertical;
+  font-family: inherit;
+  font-size: 14px;
+  box-sizing: border-box;
+}

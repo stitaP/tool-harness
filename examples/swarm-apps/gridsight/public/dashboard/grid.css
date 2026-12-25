@@ -1,0 +1,44 @@
+/* GridSight dashboard canvas interaction styles (US0031). */
+.dashboard-grid {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-height: 320px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #f8fafc;
+  touch-action: none;
+  user-select: none;
+  cursor: default;
+}
+
+.dashboard-grid:focus-visible {
+  outline: 3px solid rgb(37 99 235 / 35%);
+  outline-offset: 2px;
+}
+
+.dashboard-grid.is-dragging { cursor: grabbing; }
+.dashboard-grid.is-resizing[data-handle="n"],
+.dashboard-grid.is-resizing[data-handle="s"] { cursor: ns-resize; }
+.dashboard-grid.is-resizing[data-handle="e"],
+.dashboard-grid.is-resizing[data-handle="w"] { cursor: ew-resize; }
+.dashboard-grid.is-resizing[data-handle="ne"],
+.dashboard-grid.is-resizing[data-handle="sw"] { cursor: nesw-resize; }
+.dashboard-grid.is-resizing[data-handle="nw"],
+.dashboard-grid.is-resizing[data-handle="se"] { cursor: nwse-resize; }
+
+.dashboard-grid[data-handle="n"],
+.dashboard-grid[data-handle="s"] { cursor: ns-resize; }
+.dashboard-grid[data-handle="e"],
+.dashboard-grid[data-handle="w"] { cursor: ew-resize; }
+.dashboard-grid[data-handle="ne"],
+.dashboard-grid[data-handle="sw"] { cursor: nesw-resize; }
+.dashboard-grid[data-handle="nw"],
+.dashboard-grid[data-handle="se"] { cursor: nwse-resize; }
+
+/* The selected tile's Canvas ring and its eight handles use this same accent. */
+.dashboard-grid { --tile-selection-ring: #2563eb; --tile-handle-size: 8px; }
+
+@media (max-width: 600px) {
+  .dashboard-grid { min-height: 480px; }
+}

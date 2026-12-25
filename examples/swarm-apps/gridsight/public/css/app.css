@@ -1,0 +1,386 @@
+:root {
+    /* Color palette */
+    --color-bg-primary: #0f0f1a;
+    --color-bg-secondary: #1a1a2e;
+    --color-bg-tertiary: #16213e;
+    --color-bg-hover: #1f1f3a;
+    --color-bg-active: #2a2a4a;
+    
+    --color-text-primary: #eaeaea;
+    --color-text-secondary: #a0a0b0;
+    --color-text-muted: #6a6a8a;
+    --color-text-inverse: #0f0f1a;
+    
+    --color-accent-primary: #00d4aa;
+    --color-accent-secondary: #00a3e0;
+    --color-accent-tertiary: #ff6b6b;
+    --color-accent-warning: #ffd93d;
+    
+    --color-border-primary: #2a2a4a;
+    --color-border-secondary: #3a3a5a;
+    --color-border-focus: #00d4aa;
+    
+    --color-selection: rgba(0, 212, 170, 0.3);
+    --color-selection-border: #00d4aa;
+    
+    /* Spacing */
+    --space-xs: 2px;
+    --space-sm: 4px;
+    --space-md: 8px;
+    --space-lg: 16px;
+    --space-xl: 24px;
+    --space-2xl: 32px;
+    
+    /* Typography */
+    --font-family-ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+    --font-family-mono: 'SF Mono', 'Fira Code', 'Fira Mono', Menlo, Consolas, monospace;
+    --font-size-xs: 11px;
+    --font-size-sm: 12px;
+    --font-size-base: 14px;
+    --font-size-lg: 16px;
+    --font-size-xl: 18px;
+    --font-size-2xl: 24px;
+    --font-weight-normal: 400;
+    --font-weight-medium: 500;
+    --font-weight-semibold: 600;
+    --font-weight-bold: 700;
+    --line-height-tight: 1.2;
+    --line-height-normal: 1.5;
+    --line-height-relaxed: 1.75;
+    
+    /* Layout */
+    --toolbar-height: 48px;
+    --formula-bar-height: 40px;
+    --status-bar-height: 28px;
+    --sheet-tabs-height: 36px;
+    --header-height: var(--toolbar-height);
+    --row-height: 24px;
+    --col-width: 80px;
+    --header-font-size: var(--font-size-sm);
+    --cell-padding: var(--space-xs) var(--space-sm);
+    
+    /* Borders & Radius */
+    --border-width: 1px;
+    --border-radius-sm: 3px;
+    --border-radius-md: 6px;
+    --border-radius-lg: 10px;
+    --border-radius-full: 9999px;
+    
+    /* Shadows */
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
+    --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.5);
+    --shadow-focus: 0 0 0 2px var(--color-border-focus);
+    
+    /* Transitions */
+    --transition-fast: 100ms ease;
+    --transition-normal: 200ms ease;
+    --transition-slow: 300ms ease;
+    
+    /* Z-index layers */
+    --z-dropdown: 100;
+    --z-modal: 200;
+    --z-tooltip: 300;
+    --z-toast: 400;
+}
+
+/* Light theme (optional, for future) */
+@media (prefers-color-scheme: light) {
+    :root {
+        --color-bg-primary: #fafafa;
+        --color-bg-secondary: #ffffff;
+        --color-bg-tertiary: #f0f0f5;
+        --color-bg-hover: #e8e8f0;
+        --color-bg-active: #d8d8e8;
+        
+        --color-text-primary: #1a1a2e;
+        --color-text-secondary: #4a4a6a;
+        --color-text-muted: #8a8a9a;
+        --color-text-inverse: #ffffff;
+        
+        --color-border-primary: #d0d0e0;
+        --color-border-secondary: #c0c0d0;
+    }
+}
+
+/* Base styles */
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+html, body {
+    height: 100%;
+    width: 100%;
+    font-family: var(--font-family-ui);
+    font-size: var(--font-size-base);
+    line-height: var(--line-height-normal);
+    color: var(--color-text-primary);
+    background-color: var(--color-bg-primary);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+#app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    width: 100vw;
+    overflow: hidden;
+}
+
+/* Toolbar */
+#toolbar {
+    height: var(--toolbar-height);
+    background: var(--color-bg-secondary);
+    border-bottom: var(--border-width) solid var(--color-border-primary);
+    display: flex;
+    align-items: center;
+    padding: 0 var(--space-md);
+    gap: var(--space-md);
+    flex-shrink: 0;
+    z-index: var(--z-dropdown);
+}
+
+.toolbar-group {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+    padding: 0 var(--space-sm);
+    border-right: var(--border-width) solid var(--color-border-primary);
+}
+
+.toolbar-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border: none;
+    background: transparent;
+    color: var(--color-text-secondary);
+    border-radius: var(--border-radius-sm);
+    cursor: pointer;
+    transition: all var(--transition-fast);
+}
+
+.toolbar-btn:hover {
+    background: var(--color-bg-hover);
+    color: var(--color-text-primary);
+}
+
+.toolbar-btn:active {
+    background: var(--color-bg-active);
+}
+
+.toolbar-btn:focus-visible {
+    outline: none;
+    box-shadow: var(--shadow-focus);
+}
+
+.toolbar-btn svg {
+    width: 18px;
+    height: 18px;
+}
+
+.toolbar-divider {
+    width: var(--border-width);
+    height: 24px;
+    background: var(--color-border-primary);
+    margin: 0 var(--space-xs);
+}
+
+/* Formula Bar */
+#formula-bar {
+    height: var(--formula-bar-height);
+    background: var(--color-bg-secondary);
+    border-bottom: var(--border-width) solid var(--color-border-primary);
+    display: flex;
+    align-items: center;
+    padding: 0 var(--space-md);
+    gap: var(--space-sm);
+    flex-shrink: 0;
+}
+
+.formula-bar-label {
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-sm);
+    color: var(--color-text-muted);
+    min-width: 60px;
+    text-align: right;
+    padding-right: var(--space-sm);
+    border-right: var(--border-width) solid var(--color-border-primary);
+}
+
+.formula-input {
+    flex: 1;
+    height: 28px;
+    border: var(--border-width) solid var(--color-border-primary);
+    border-radius: var(--border-radius-sm);
+    background: var(--color-bg-primary);
+    color: var(--color-text-primary);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-sm);
+    padding: 0 var(--space-sm);
+    outline: none;
+    transition: border-color var(--transition-fast);
+}
+
+.formula-input:focus {
+    border-color: var(--color-border-focus);
+    box-shadow: var(--shadow-focus);
+}
+
+.formula-input::placeholder {
+    color: var(--color-text-muted);
+}
+
+/* Spreadsheet */
+#spreadsheet {
+    flex: 1;
+    overflow: auto;
+    background: var(--color-bg-primary);
+    position: relative;
+}
+
+/* Sheet Tabs */
+#sheet-tabs {
+    height: var(--sheet-tabs-height);
+    background: var(--color-bg-secondary);
+    border-top: var(--border-width) solid var(--color-border-primary);
+    display: flex;
+    align-items: center;
+    padding: 0 var(--space-sm);
+    gap: var(--space-xs);
+    flex-shrink: 0;
+    overflow-x: auto;
+}
+
+.sheet-tab {
+    padding: var(--space-xs) var(--space-md);
+    background: var(--color-bg-tertiary);
+    border: var(--border-width) solid var(--color-border-primary);
+    border-bottom: none;
+    border-radius: var(--border-radius-sm) var(--border-radius-sm) 0 0;
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+    cursor: pointer;
+    transition: all var(--transition-fast);
+    white-space: nowrap;
+    user-select: none;
+}
+
+.sheet-tab:hover {
+    background: var(--color-bg-hover);
+    color: var(--color-text-primary);
+}
+
+.sheet-tab.active {
+    background: var(--color-bg-primary);
+    color: var(--color-accent-primary);
+    border-color: var(--color-border-primary);
+    border-bottom-color: var(--color-bg-primary);
+    margin-bottom: calc(-1 * var(--border-width));
+    z-index: 1;
+}
+
+.sheet-tab:focus-visible {
+    outline: none;
+    box-shadow: var(--shadow-focus);
+}
+
+.add-sheet-btn {
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: var(--border-width) dashed var(--color-border-secondary);
+    border-radius: var(--border-radius-sm);
+    background: transparent;
+    color: var(--color-text-muted);
+    cursor: pointer;
+    transition: all var(--transition-fast);
+    flex-shrink: 0;
+}
+
+.add-sheet-btn:hover {
+    border-color: var(--color-accent-primary);
+    color: var(--color-accent-primary);
+    background: rgba(0, 212, 170, 0.1);
+}
+
+/* Status Bar */
+#status-bar {
+    height: var(--status-bar-height);
+    background: var(--color-bg-secondary);
+    border-top: var(--border-width) solid var(--color-border-primary);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 var(--space-md);
+    gap: var(--space-md);
+    flex-shrink: 0;
+    font-size: var(--font-size-xs);
+    color: var(--color-text-secondary);
+}
+
+.status-item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+}
+
+.status-item.primary {
+    color: var(--color-text-primary);
+    font-weight: var(--font-weight-medium);
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: var(--color-bg-primary);
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--color-border-secondary);
+    border-radius: var(--border-radius-full);
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: var(--color-border-primary);
+}
+
+::-webkit-scrollbar-corner {
+    background: var(--color-bg-primary);
+}
+
+/* Selection */
+::selection {
+    background: var(--color-selection);
+    color: var(--color-text-primary);
+}
+
+/* Focus visible for accessibility */
+:focus-visible {
+    outline: none;
+    box-shadow: var(--shadow-focus);
+}
+
+/* Utility classes */
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}

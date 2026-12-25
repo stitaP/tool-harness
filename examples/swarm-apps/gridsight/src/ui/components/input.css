@@ -1,0 +1,140 @@
+/* GridSight Input Component - CSS Styles */
+/* Original design - no copy from Material, Fluent, or Bootstrap */
+
+:root {
+  --input-border-radius: var(--border-radius-sm, 4px);
+  --input-font-family: var(--font-family, system-ui, -apple-system, sans-serif);
+  --input-transition: all 0.15s ease-in-out;
+}
+
+.gs-input-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1, 4px);
+}
+
+.gs-input-label {
+  font-family: var(--input-font-family);
+  font-size: var(--font-size-sm, 14px);
+  font-weight: var(--font-weight-medium, 500);
+  color: var(--color-fg, #1a1a1a);
+  line-height: 1.5;
+}
+
+.gs-input {
+  display: block;
+  width: 100%;
+  padding: var(--space-2, 8px) var(--space-3, 12px);
+  border: 1px solid var(--color-border, #e0e0e0);
+  border-radius: var(--input-border-radius);
+  font-family: var(--input-font-family);
+  font-size: var(--font-size-sm, 14px);
+  line-height: 1.5;
+  color: var(--color-fg, #1a1a1a);
+  background-color: var(--color-bg, #ffffff);
+  transition: var(--input-transition);
+}
+
+.gs-input:hover:not(:disabled) {
+  border-color: var(--color-primary, #007bff);
+  background-color: var(--color-bg-hover, #fafafa);
+}
+
+.gs-input:focus {
+  outline: 2px solid var(--color-primary, #007bff);
+  outline-offset: 2px;
+  border-color: var(--color-primary, #007bff);
+  background-color: var(--color-bg, #ffffff);
+}
+
+.gs-input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background-color: var(--color-bg-disabled, #f5f5f5);
+}
+
+.gs-input[readonly] {
+  background-color: var(--color-bg, #ffffff);
+  cursor: default;
+}
+
+.gs-input::placeholder {
+  color: var(--color-fg-muted, #8a8a8a);
+}
+
+/* Input sizes - original design */
+.gs-input--small {
+  padding: var(--space-1, 4px) var(--space-2, 8px);
+  font-size: var(--font-size-xs, 12px);
+}
+
+.gs-input--medium {
+  padding: var(--space-2, 8px) var(--space-3, 12px);
+  font-size: var(--font-size-base, 14px);
+}
+
+.gs-input--large {
+  padding: var(--space-3, 12px) var(--space-4, 16px);
+  font-size: var(--font-size-lg, 16px);
+}
+
+.gs-input.gs-textarea,
+.gs-textarea {
+  display: block;
+  width: 100%;
+  padding: var(--space-2, 8px) var(--space-3, 12px);
+  border: 1px solid var(--color-border, #e0e0e0);
+  border-radius: var(--input-border-radius);
+  font-family: var(--input-font-family);
+  font-size: var(--font-size-sm, 14px);
+  line-height: 1.5;
+  color: var(--color-fg, #1a1a1a);
+  background-color: var(--color-bg, #ffffff);
+  resize: vertical;
+  transition: var(--input-transition);
+}
+
+.gs-input.gs-textarea:hover:not(:disabled),
+.gs-textarea:hover:not(:disabled) {
+  border-color: var(--color-primary, #007bff);
+  background-color: var(--color-bg-hover, #fafafa);
+}
+
+.gs-input.gs-textarea:focus,
+.gs-textarea:focus {
+  outline: 2px solid var(--color-primary, #007bff);
+  outline-offset: 2px;
+  border-color: var(--color-primary, #007bff);
+  background-color: var(--color-bg, #ffffff);
+}
+
+.gs-input.gs-textarea:disabled,
+.gs-textarea:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background-color: var(--color-bg-disabled, #f5f5f5);
+}
+
+.gs-input.gs-textarea::placeholder,
+.gs-textarea::placeholder {
+  color: var(--color-fg-muted, #8a8a8a);
+}
+
+/* Textarea sizes - original design */
+.gs-input.gs-textarea--small,
+.gs-textarea--small {
+  padding: var(--space-1, 4px) var(--space-2, 8px);
+  font-size: var(--font-size-xs, 12px);
+}
+
+.gs-input.gs-textarea--medium,
+.gs-textarea--medium {
+  padding: var(--space-2, 8px) var(--space-3, 12px);
+  font-size: var(--font-size-base, 14px);
+}
+
+.gs-input.gs-textarea--large,
+.gs-textarea--large {
+  padding: var(--space-3, 12px) var(--space-4, 16px);
+  font-size: var(--font-size-lg, 16px);
+}
