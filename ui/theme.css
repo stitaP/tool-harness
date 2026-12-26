@@ -1,0 +1,39 @@
+/* The app's look, on top of tokens.css. Loaded after each page's own styles (src/server/ui.ts), so the names the pages use get the shared values. */
+:root{--panel:var(--soft);--panel-2:var(--raise);--surface:var(--bg);--raised:var(--soft);--line2:var(--line);--text:var(--ink);--muted:var(--mute);--faint:var(--mute);--border:var(--line);--accent-text:var(--accent-ink);
+--ok:var(--pass);--live:var(--pass);--bad:var(--err);--blue:var(--accent);--purple:var(--leaf-1);--code:var(--soft);--user:color-mix(in srgb,var(--accent) 13%,var(--bg));--ring:color-mix(in srgb,var(--accent) 45%,transparent);
+--radius:var(--r1);--radius-lg:var(--r2);--f:var(--sans);--m:var(--mono)}
+:root{--sprout:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 29V14' stroke='%231d7c4c' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M16 17C5 18 2 11 3 4c8 0 13 4 13 13Z' fill='%232f9e58'/%3E%3Cpath d='M16 14c0-7 5-11 13-11 0 8-4 12-13 11Z' fill='%2357bb5f'/%3E%3C/svg%3E")}
+html,body{background:var(--bg);color:var(--ink);font-family:var(--sans)}canvas{display:block}::selection{background:var(--accent);color:var(--accent-ink)}
+@view-transition{navigation:auto}
+:is(a,button,input,select,textarea,summary):focus-visible{outline:3px solid var(--ring);outline-offset:2px}
+button,.btn,.chip,.iconbtn,.pill,.newbtn,.sess,.kbcard,.card,.tile,input,select,textarea{transition:background-color .2s,border-color .2s,color .2s,box-shadow .25s,transform .25s var(--spring)}
+.btn:not(:disabled):active,.iconbtn:active,.chip:active,.newbtn:active,.send:active,button.pri:active{transform:scale(.96)}
+.btn:not(:disabled):hover,.iconbtn:hover,button:not(:disabled):not([class]):hover{border-color:var(--accent)}.btn:not(.primary):not(:disabled):hover{background:var(--raise)}
+.brand .dot,.mark .dot,.mark i{width:24px;height:24px;border-radius:0;background:var(--sprout) center/contain no-repeat;flex:none}
+/* a seedling that keeps opening its leaves while something is being worked on */
+.growing{display:inline-block;width:22px;height:22px;flex:none;overflow:visible}.growing path{transform-box:fill-box}.growing .st{stroke-dasharray:16;animation:g-stem 3.2s ease-in-out infinite}.growing .a{transform-origin:100% 100%;animation:g-leaf 3.2s var(--spring) .35s infinite both}.growing .b{transform-origin:0 100%;animation:g-leaf 3.2s var(--spring) .6s infinite both}
+@keyframes g-stem{0%{stroke-dashoffset:16}30%,86%{stroke-dashoffset:0}100%{stroke-dashoffset:16}}@keyframes g-leaf{0%{transform:scale(0) rotate(30deg)}28%,78%{transform:none}96%,100%{transform:scale(0) rotate(30deg)}}
+
+/* chat */
+aside.left{background:var(--soft)}.brand{font-weight:700;letter-spacing:0}.newbtn{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}.newbtn:hover{box-shadow:0 8px 18px -9px var(--accent)}
+.tabs{background:var(--raise)}.tabs button.on{background:var(--bg);font-weight:600}.sess.active{background:color-mix(in srgb,var(--leaf-1) 18%,var(--bg))}.sess:hover{transform:translateX(3px)}
+.topbar,.composer-wrap{background:var(--bg)}.composer-wrap{border-top:0}.composer textarea{border-radius:var(--r2)}.composer textarea:focus{border-color:var(--leaf-1);box-shadow:0 0 0 4px color-mix(in srgb,var(--leaf-1) 20%,transparent);outline:0}
+.msg.user .bubble{border-radius:var(--r2) var(--r2) .25rem var(--r2)}.meter>i,.kbprog>i{background:var(--leaf-1)!important;border-radius:99px;transition:width .8s cubic-bezier(.2,.8,.2,1)}
+.empty h2{font-size:clamp(1.7rem,3.4vw,2.5rem);font-weight:750;letter-spacing:-.03em;margin:.9rem 0 .4rem}.msg>.empty,#msgs>.empty{margin-top:1vh}.empty canvas{width:min(30rem,100%);height:clamp(9rem,34vh,20rem);margin:0 auto;border-bottom:3px solid var(--soil);cursor:pointer;touch-action:pan-y}.chip:hover{border-color:var(--leaf-1);background:var(--soft);transform:translateY(-2px)}
+.notice.working{display:flex;gap:.6rem;align-items:flex-start}#sessTree{background:var(--sky);border-radius:var(--r2);overflow:hidden;margin-bottom:14px}#sessTree canvas{width:100%;height:150px}#sessTree p{margin:0;padding:8px 12px;background:var(--soil);color:var(--soil-ink);font-size:13px}
+.kbcard:hover{transform:translateY(-2px);box-shadow:0 8px 18px -12px var(--ink)}.modal{background:color-mix(in srgb,var(--soil) 55%,transparent)}.modal .box{border-radius:var(--r2)}
+/* swarm, boards, guides, fine-tuning */
+.kpi::before{display:none}.kpi .kl,.card h3,.detail h4,th,h2,.badge{text-transform:none!important;letter-spacing:0!important}.kpi,.card,.card-panel,.toolbar,.agent,.tile:has(b){background:var(--soft);border-color:transparent;border-radius:var(--r2)}.agent{background:var(--bg)}.agent.hot,.card.live{border-color:var(--leaf-1);box-shadow:0 0 0 3px color-mix(in srgb,var(--leaf-1) 18%,transparent)}
+.kpi .kl,.card h3{font-size:12.5px}.kpi .kv,.kpi .v{letter-spacing:-.03em}th{font-size:12px!important}.banner{color:var(--ink);background:color-mix(in srgb,var(--warn) 14%,var(--bg));border-color:color-mix(in srgb,var(--warn) 45%,transparent)}.btn:not(.primary):hover{background:var(--raise)}.btn.primary,button.pri{color:var(--accent-ink)}.chip.on{background:color-mix(in srgb,var(--accent) 14%,var(--bg));border-color:var(--accent);color:var(--ink)}
+.ev{border-top-color:var(--line)}.ev code,.status code{color:var(--ink)}.st-done{color:var(--pass)}.st-ready{color:var(--accent)}.badge.free{color:var(--accent)}.mosaic .tile{border-radius:0 60% 0 60%;background:var(--line)}.mosaic .tile.done{background:var(--leaf-1)}.mosaic .tile.running{background:var(--leaf-new)}.mosaic .tile.ready{background:var(--accent)}.mosaic .tile.backlog{background:color-mix(in srgb,var(--warn) 45%,var(--bg))}.mosaic .tile.failed,.mosaic .tile.blocked{background:var(--bad)}.mosaic .tile:hover{transform:scale(1.6)}
+#intro{background:var(--sky);color:var(--ink)}
+.boardtree{background:var(--sky);padding:0!important;overflow:hidden}.boardtree canvas{width:100%;height:250px;cursor:pointer;touch-action:pan-y}.boardtree p{margin:0;padding:10px 16px;background:var(--soil);color:var(--soil-ink);font-size:13.5px;min-height:2.9em}
+canvas.mini{float:right;width:92px;height:84px;margin:-4px -4px 4px 10px}.ai{color:var(--ink);background:color-mix(in srgb,var(--accent) 9%,var(--bg));border-color:color-mix(in srgb,var(--accent) 30%,transparent)}.ai b{color:var(--accent)}#aiCard{border-color:color-mix(in srgb,var(--accent) 30%,transparent)}.spin{border-color:var(--accent);border-top-color:transparent}
+@media(prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition:none!important}}
+[hidden]{display:none!important}
+@media(max-width:600px){#studioBtn{width:40px;padding-inline:10px;overflow:hidden;white-space:nowrap;text-align:left}}
+.proj{max-width:100%}.proj span,.proj{overflow-wrap:anywhere}
+@media(max-width:700px){.grid:not(.k4,.two){grid-template-columns:minmax(0,1fr)}.wrap,main{padding-inline:14px}.card,.card-panel{min-width:0;overflow-x:auto}.run>*{min-width:0}}
+/* pages whose cards stay in place: they rise one after another when the page opens */
+.boardtree canvas#pageTree{height:160px}
+@media(prefers-reduced-motion:no-preference){.wrap>.card,.wrap>.grid>.card{animation:come .7s cubic-bezier(.2,.8,.2,1) both}.wrap>:nth-child(3){animation-delay:.08s}.wrap>:nth-child(4){animation-delay:.16s}.wrap>:nth-child(n+5){animation-delay:.24s}.grid>.card:nth-child(2){animation-delay:.08s}.grid>.card:nth-child(3){animation-delay:.16s}.grid>.card:nth-child(4){animation-delay:.24s}@keyframes come{from{opacity:0;transform:translateY(14px)}}}

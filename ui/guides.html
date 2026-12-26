@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BuildBanyan Guides</title>
+<style>
+:root{--bg:#060709;--surface:#0e1015;--raised:#151922;--line:#222633;--line2:#2f3547;--ink:#f4f5f7;--mute:#949bad;--faint:#626a7d;
+--accent:#ea580c;--ok:#22c55e;--warn:#eab308;--bad:#ef4444;--blue:#3b82f6;
+--f:"Inter",ui-sans-serif,-apple-system,"Helvetica Neue",Arial,sans-serif;--m:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f);-webkit-font-smoothing:antialiased}
+.wrap{max-width:1500px;margin:0 auto;padding:18px 24px 40px;display:flex;flex-direction:column;gap:16px}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.mark{font:700 19px var(--f);letter-spacing:-.02em;display:flex;align-items:center;gap:8px}.mark i{width:9px;height:9px;border-radius:50%;background:var(--accent)}
+nav a{color:var(--mute);text-decoration:none;font-size:13px;margin-right:12px}nav a.on{color:var(--ink);font-weight:600}
+.sp{flex:1}.mute{color:var(--mute)}.faint{color:var(--faint)}.m{font-family:var(--m)}
+.grid{display:grid;gap:14px}.k4{grid-template-columns:repeat(4,1fr)}.two{grid-template-columns:1fr 1fr}
+@media(max-width:1000px){.k4{grid-template-columns:1fr 1fr}.two{grid-template-columns:1fr}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;min-width:0}
+.card h3{margin:0 0 10px;font:600 12px var(--f);color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+.kpi .v{font:700 30px var(--f);letter-spacing:-.02em}.kpi .s{font-size:12px;color:var(--mute);margin-top:2px}
+table{width:100%;border-collapse:collapse;font-size:13px}th{text-align:left;color:var(--faint);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.05em;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}tr.click{cursor:pointer}tr.click:hover td{background:var(--raised)}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;padding:1px 8px;border-radius:99px;font:600 11px var(--f);background:var(--raised);color:var(--mute)}
+.ok{color:var(--ok)}.bd{color:var(--bad)}.wn{color:var(--warn)}
+.bar{height:6px;border-radius:99px;background:var(--raised);overflow:hidden;width:90px;display:inline-block;vertical-align:middle;margin-left:6px}.bar>b{display:block;height:100%}
+button,select,input{font:13px var(--f);color:var(--ink);background:var(--raised);border:1px solid var(--line2);border-radius:8px;padding:7px 12px}
+button{cursor:pointer}button.pri{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}button:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.detail{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:4px 0 8px;font-size:13px}
+.detail h4{margin:8px 0 4px;font:600 11px var(--f);color:var(--faint);text-transform:uppercase;letter-spacing:.05em}
+ul{margin:4px 0;padding-left:18px;line-height:1.55}pre{white-space:pre-wrap;font:12px/1.5 var(--m);color:var(--mute);margin:4px 0;max-height:180px;overflow:auto}
+#toast{position:fixed;bottom:18px;right:18px;max-width:520px;background:var(--raised);border:1px solid var(--line2);border-radius:10px;padding:10px 14px;font-size:13px;display:none}
+.empty{color:var(--faint);font-size:13px;padding:8px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="mark"><i></i>Guides</div>
+  <nav><a href="/guides" class="on">Dashboard</a><a href="/guides/settings" id="setlink">Settings</a></nav>
+  <select id="ws"></select><span id="src" class="faint m" style="font-size:12px"></span>
+  <div class="sp"></div>
+  <button id="bPropose">Propose split</button><button id="bReorg">Reorganize content</button><button id="bData" class="pri">Create datasets</button>
+  <label class="mute" style="font-size:12px"><input type="checkbox" id="dry" checked> dry run</label>
+</header>
+
+<div class="card" id="addcard" style="display:none"><h3>Add a guide workspace</h3>
+  <div class="row"><input id="aDir" placeholder="workspace folder (created if missing)" size="48"><input id="aSrc" placeholder="source guide .md" size="48"><input id="aName" placeholder="name (optional)"><button class="pri" id="bAdd">Add</button></div>
+  <div class="faint" style="font-size:12px;margin-top:6px">The workspace keeps guide-workspace.json (settings) and the reorganized sections; your guide and datasets stay where they are.</div>
+</div>
+
+<div class="card boardtree"><canvas id="pageTree" aria-hidden="true"></canvas><p id="pageTreeNote">The tree grows as more facts reach their target rows</p></div>
+<div class="grid k4" id="kpis">
+  <div class="card kpi"><h3>Sections</h3><div class="v" id="k1">–</div><div class="s" id="k1s"></div></div>
+  <div class="card kpi"><h3>Facts</h3><div class="v" id="k2">–</div><div class="s" id="k2s"></div></div>
+  <div class="card kpi"><h3>Facts at target rows</h3><div class="v" id="k3">–</div><div class="s" id="k3s"></div></div>
+  <div class="card kpi"><h3>Test points not taught</h3><div class="v" id="k4">–</div><div class="s" id="k4s">needed by a test question, in no training answer</div></div>
+</div>
+
+<div class="card" id="propcard" style="display:none"><h3>Proposed split <span class="faint" id="propnote"></span></h3>
+  <table><thead><tr><th>Section</th><th>Kind</th><th class="num">Chapters</th><th class="num">Facts</th><th class="num">Words</th><th>Why</th></tr></thead><tbody id="propbody"></tbody></table>
+  <div class="row" style="margin-top:10px"><button class="pri" id="bApply">Use this split</button><button id="bCancel">Discard</button><span class="faint" style="font-size:12px">Using it replaces the section list; paths and scope rules of sections with the same name are kept.</span></div>
+</div>
+
+<div class="card"><h3>Sections <span class="faint">(click a row for chapters, coverage details and rounds)</span></h3>
+  <table><thead><tr><th>Section</th><th>Kind</th><th class="num">Chapters</th><th class="num">Facts</th><th class="num">Train rows</th><th class="num">Rows / fact</th><th>Facts with rows</th><th>At target</th><th>Tests</th><th>Latest round</th></tr></thead>
+  <tbody id="secbody"></tbody></table>
+  <div id="secempty" class="empty" style="display:none">No sections yet. Press Propose split, check it, then Use this split.</div>
+</div>
+
+<div class="grid two">
+  <div class="card"><h3>Left out of every section</h3><div id="leftout"></div></div>
+  <div class="card"><h3>Chapters not in any section yet</h3><div id="unassigned"></div></div>
+</div>
+
+<div class="card"><h3>Reorganized content and moves</h3><div id="reorg" class="empty">Press Reorganize content to write each section's text with one home per paragraph.</div></div>
+<div class="card"><h3>Dataset jobs</h3><div id="jobs" class="empty">No jobs started from this page yet.</div></div>
+</div>
+<div id="toast"></div>
+<script>
+const T=window.__GUIDES_TOKEN||new URLSearchParams(location.search).get('token')||'';
+const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function api(path,body){const r=await fetch(path,{method:body?'POST':'GET',headers:{'x-stitap-token':T,'content-type':'application/json'},body:body?JSON.stringify(body):undefined});const j=await r.json();if(!r.ok||j.error)throw new Error(j.error||r.statusText);return j}
+function toast(m,bad){const t=$('toast');t.textContent=m;t.style.display='block';t.style.borderColor=bad?'var(--bad)':'var(--line2)';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',bad?9000:4500)}
+const pc=(a,b)=>b?Math.round(100*a/b):0, bar=(v,c)=>`<span class="bar"><b style="width:${v}%;background:${c}"></b></span>`;
+const col=v=>v>=80?'var(--ok)':v>=40?'var(--warn)':'var(--bad)';
+let DIR='',OV=null,PROP=null,open=new Set();
+async function loadList(){
+  const {workspaces}=await api('/api/guides');
+  const sel=$('ws'); sel.innerHTML=workspaces.map(w=>`<option value="${esc(w.dir)}">${esc(w.name)}</option>`).join('')+'<option value="__add">+ add a guide…</option>';
+  const want=new URLSearchParams(location.search).get('dir')||localStorage.guidesDir;
+  DIR=workspaces.some(w=>w.dir===want)?want:(workspaces[0]?.dir||'');
+  if(!DIR){$('addcard').style.display='block';sel.value='__add';return}
+  sel.value=DIR; await refresh();
+}
+$('ws').onchange=e=>{if(e.target.value==='__add'){$('addcard').style.display='block';return}$('addcard').style.display='none';DIR=e.target.value;localStorage.guidesDir=DIR;refresh()};
+$('bAdd').onclick=async()=>{try{const r=await api('/api/guides',{dir:$('aDir').value.trim(),source:$('aSrc').value.trim(),name:$('aName').value.trim()});localStorage.guidesDir=$('aDir').value.trim();$('addcard').style.display='none';await loadList();if(r.draft){location.href='/guides/settings?dir='+encodeURIComponent($('aDir').value.trim());return}toast('Workspace added. Next: Propose split.')}catch(e){toast(e.message,1)}};
+async function refresh(){
+  $('setlink').href='/guides/settings?dir='+encodeURIComponent(DIR);
+  try{OV=await api('/api/guides/overview?dir='+encodeURIComponent(DIR))}catch(e){toast(e.message,1);return}
+  render();
+}
+function latest(sec){const s=sec.scores.filter(x=>x.found);return s[s.length-1]}
+function render(){
+  const s=OV.settings,secs=OV.sections; $('src').textContent=s.source;
+  const F=secs.reduce((a,x)=>a+x.coverage.facts,0),R=secs.reduce((a,x)=>a+x.coverage.factsWithRows,0),A=secs.reduce((a,x)=>a+x.coverage.factsAtTarget,0);
+  const TN=secs.reduce((a,x)=>a+x.coverage.tests.reduce((b,t)=>b+t.n,0),0),TM=secs.reduce((a,x)=>a+x.coverage.tests.reduce((b,t)=>b+t.pointsNotTaught,0),0);
+  $('k1').textContent=secs.length;$('k1s').textContent=`${OV.chapters} chapters found · ${OV.leftOut.length} left out · ${OV.unassigned.length} unassigned`;
+  $('k2').textContent=F.toLocaleString();$('k2s').textContent=`${pc(R,F)}% have training rows`;
+  $('k3').textContent=pc(A,F)+'%';growPage(F?A/F:0,`${A.toLocaleString()} of ${F.toLocaleString()} facts have enough rows`);$('k3s').textContent=`${A.toLocaleString()} facts with ≥ ${s.targetRowsPerFact} rows (model ${s.model.name})`;
+  $('k4').textContent=TN?TM:'–';$('k4s').textContent=TN?`of ${TN} test questions`:'no tests linked yet';
+  $('secempty').style.display=secs.length?'none':'block';
+  $('secbody').innerHTML=secs.map((x,i)=>{const c=x.coverage,lt=latest(x),fr=pc(c.factsWithRows,c.facts),ft=pc(c.factsAtTarget,c.facts);
+    const tests=c.tests.length?c.tests.map(t=>`${t.n}${t.pointsNotTaught?` <span class="wn">(${t.pointsNotTaught} not taught)</span>`:''}`).join(', '):'<span class="faint">none</span>';
+    return `<tr class="click" data-i="${i}"><td><b>${esc(x.name)}</b></td><td><span class="pill">${esc(x.kind)}</span></td><td class="num">${x.chapters.length}</td><td class="num">${c.facts.toLocaleString()}</td><td class="num">${c.rows.toLocaleString()}</td><td class="num">${c.rowsPerFact}</td><td>${c.facts?fr+'%'+bar(fr,col(fr)):'–'}</td><td>${c.facts?ft+'%'+bar(ft,col(ft)):'–'}</td><td>${tests}</td><td>${lt?`${esc(lt.name)}: <b>${esc(lt.trained??'–')}</b> <span class="faint">base ${esc(lt.base??'–')}</span>`:'<span class="faint">no rounds</span>'}</td></tr>`+(open.has(i)?`<tr><td colspan="10">${detail(x)}</td></tr>`:'')}).join('');
+  document.querySelectorAll('#secbody tr.click').forEach(tr=>tr.onclick=()=>{const i=+tr.dataset.i;open.has(i)?open.delete(i):open.add(i);render()});
+  $('leftout').innerHTML=OV.leftOut.length?'<ul>'+OV.leftOut.map(l=>`<li>${esc(l.title)} <span class="faint">— ${esc(l.why)}, ${l.words} words</span></li>`).join('')+'</ul>':'<div class="empty">Nothing left out.</div>';
+  $('unassigned').innerHTML=OV.unassigned.length?'<ul>'+OV.unassigned.slice(0,60).map(l=>`<li>${esc(l.title)} <span class="pill">${esc(l.kind)}</span> <span class="faint">${l.facts} facts</span></li>`).join('')+(OV.unassigned.length>60?`<li class="faint">…and ${OV.unassigned.length-60} more</li>`:'')+'</ul>':'<div class="empty">Every chapter has a section.</div>';
+}
+function detail(x){const c=x.coverage;
+  return `<div class="detail"><h4>Scope</h4>include ${esc(JSON.stringify(x.scope.include))} · exclude ${esc(JSON.stringify(x.scope.exclude))}
+  <h4>Chapters (${x.chapters.length})</h4><div class="mute">${x.chapters.map(esc).join(' · ')||'none'}</div>
+  <h4>Coverage</h4>${c.facts} facts · ${c.factsWithRows} with at least one row · ${c.factsAtTarget} with ≥ ${OV.settings.targetRowsPerFact} rows · ${c.rows} rows (${c.rowsWithFactIds} carry fact ids)
+  ${c.tests.map(t=>`<div style="margin-top:6px"><span class="m faint">${esc(t.file)}</span>: ${t.n} questions, ${t.factsTested} facts tested, <span class="${t.pointsNotTaught?'wn':'ok'}">${t.pointsNotTaught} need a point no training answer teaches</span>${t.examples.length?'<ul>'+t.examples.map(e=>`<li class="mute">${esc(e)}</li>`).join('')+'</ul>':''}</div>`).join('')}
+  ${c.notes.length?'<h4>Notes</h4><ul>'+c.notes.map(n=>`<li class="wn">${esc(n)}</li>`).join('')+'</ul>':''}
+  <h4>Dataset rounds and scores</h4>${x.scores.length?`<table><thead><tr><th>Round</th><th>Trained</th><th>Untrained</th><th>Parts</th></tr></thead><tbody>${x.scores.map(r=>`<tr><td>${esc(r.name)}${r.found?'':' <span class="bd">(file missing)</span>'}</td><td><b>${esc(r.trained??'–')}</b></td><td>${esc(r.base??'–')}</td><td class="mute">${r.parts.map(p=>`${esc(p.name)}: ${esc(p.trained??'')}${p.base?` / ${esc(p.base)}`:''}`).join(' · ')}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">No rounds linked. Add score files on the Settings page.</div>'}</div>`}
+$('bPropose').onclick=async()=>{try{PROP=await api('/api/guides/propose',{dir:DIR});$('propcard').style.display='block';
+  $('propnote').textContent=`${PROP.chapters.length} chapters, ${PROP.leftOut.length} left out`;
+  $('propbody').innerHTML=PROP.sections.map(x=>`<tr><td><b>${esc(x.name)}</b></td><td><span class="pill">${esc(x.kind)}</span></td><td class="num">${x.chapters.length}</td><td class="num">${x.facts}${x.estFacts>x.facts?` <span class="wn" title="registry misses part of the text">(~${x.estFacts})</span>`:''}</td><td class="num">${x.words.toLocaleString()}</td><td class="mute">${esc(x.why)}${x.registryGaps.length?`<div class="wn">Registry gap: ${esc(x.registryGaps.join('; '))}</div>`:''}</td></tr>`).join('')}catch(e){toast(e.message,1)}};
+$('bCancel').onclick=()=>{$('propcard').style.display='none'};
+$('bApply').onclick=async()=>{try{await api('/api/guides/propose',{dir:DIR,apply:true});$('propcard').style.display='none';open.clear();await refresh();toast('Split saved. Adjust scope rules on the Settings page, then Reorganize content.')}catch(e){toast(e.message,1)}};
+$('bReorg').onclick=async()=>{try{const r=await api('/api/guides/reorganize',{dir:DIR});
+  $('reorg').className='';$('reorg').innerHTML=`<table><thead><tr><th>Section</th><th class="num">Paragraphs</th><th class="num">Words</th><th class="num">Moved out</th><th class="num">Moved in</th><th class="num">Left out</th><th>File</th></tr></thead><tbody>${r.sections.map(s=>`<tr><td>${esc(s.name)}</td><td class="num">${s.paragraphs}</td><td class="num">${s.words.toLocaleString()}</td><td class="num">${s.movedOut}</td><td class="num">${s.movedIn}</td><td class="num">${s.leftOut}</td><td class="m faint">${esc(s.file)}</td></tr>`).join('')}</tbody></table>`+(r.moves.length?`<details style="margin-top:8px"><summary class="mute">${r.moves.length} paragraphs moved or left out</summary><ul>${r.moves.slice(0,200).map(m=>`<li><span class="faint">${esc(m.from)} → ${esc(m.to)}:</span> ${esc(m.text)}</li>`).join('')}</ul></details>`:'');toast('Sections written.')}catch(e){toast(e.message,1)}};
+$('bData').onclick=async()=>{const dry=$('dry').checked;if(!dry&&!confirm('Start the dataset generator for every section now? It uses the swarm agents and can run for hours.'))return;
+  try{const r=await api('/api/guides/datasets',{dir:DIR,dry_run:dry});toast(dry?`Dry run: ${r.jobs.length} commands shown below, nothing started.`:`${r.jobs.length} generator jobs started.`);loadJobs()}catch(e){toast(e.message,1)}};
+async function loadJobs(){try{const {jobs}=await api('/api/guides/jobs');if(!jobs.length)return;$('jobs').className='';
+  $('jobs').innerHTML=jobs.slice().reverse().map(j=>`<div class="detail"><b>${esc(j.section)}</b> <span class="pill ${j.status==='done'?'ok':j.status==='failed'?'bd':''}">${esc(j.status)}</span> <span class="faint">${esc(j.started)}${j.pid?' · pid '+j.pid:''}</span><pre>${esc(j.command.join(' '))}</pre>${j.tail.length?`<pre>${esc(j.tail.join('\n'))}</pre>`:''}</div>`).join('')}catch(e){}}
+loadList().then(loadJobs).catch(e=>toast(e.message,1));setInterval(loadJobs,10000);
+if(!OV)growPage(0,'The tree grows as more facts reach their target rows');
+</script>
+</body>
+</html>

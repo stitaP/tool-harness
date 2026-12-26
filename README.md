@@ -1,13 +1,17 @@
 # BuildBanyan playground
 
-Choose a team of agents, run them on a small project and watch the board.
+This is the BuildBanyan app itself, with two sample boards ready to build.
 
 ```bash
-npm start        # then open the address it prints
+npm start        # then open the Swarm Live address it prints
 ```
 
-- **Practice agents** need no key. They are not an AI: they give prepared answers. The board, the Manager that hands out the cards and the tests are the real ones.
-- **Your own models** need a key from a model service. The key stays in the memory of this program. It is sent only to the service you choose.
-- The agents write into `my-project`. Every run starts that folder again.
+1. In StackBlitz, choose **Open BuildBanyan in its own window** at the top of the app.
+2. Choose **Start Swarm** and watch the agents build the tip calculator.
+3. Pick **Habit tracker** in the Board list for a second run, or open **BuildBanyan Chat** to see the rest of the app.
 
-This folder is built from [`playground/`](https://github.com/stitaP/buildbanyan/tree/main/playground) in the main repository. `harness.mjs` is the harness as one file.
+- The three **practice** agents need no key. They are not an AI: they give prepared answers. The app, the Manager that hands out the cards and the tests are the real ones.
+- To use real models, add your own key in the app. In StackBlitz the key is kept inside your browser tab's project. Use a key with a spending limit, and delete it when you are done.
+- The agents write into `my-project`. Every start creates that folder again.
+
+Built from [`playground/`](https://github.com/stitaP/buildbanyan/tree/main/playground) in the main repository. `harness.mjs` is the harness as one file; `ui` holds the app's own screens.

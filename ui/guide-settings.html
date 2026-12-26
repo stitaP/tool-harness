@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BuildBanyan Guide settings</title>
+<style>
+:root{--bg:#060709;--surface:#0e1015;--raised:#151922;--line:#222633;--line2:#2f3547;--ink:#f4f5f7;--mute:#949bad;--faint:#626a7d;
+--accent:#ea580c;--ok:#22c55e;--warn:#eab308;--bad:#ef4444;
+--f:"Inter",ui-sans-serif,-apple-system,"Helvetica Neue",Arial,sans-serif;--m:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f);-webkit-font-smoothing:antialiased}
+.wrap{max-width:1200px;margin:0 auto;padding:18px 24px 60px;display:flex;flex-direction:column;gap:16px}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:12px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:2;padding-top:6px}
+.mark{font:700 19px var(--f);letter-spacing:-.02em;display:flex;align-items:center;gap:8px}.mark i{width:9px;height:9px;border-radius:50%;background:var(--accent)}
+nav a{color:var(--mute);text-decoration:none;font-size:13px;margin-right:12px}nav a.on{color:var(--ink);font-weight:600}
+.sp{flex:1}.mute{color:var(--mute)}.faint{color:var(--faint)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.card h3{margin:0 0 4px;font:600 12px var(--f);color:var(--mute);text-transform:uppercase;letter-spacing:.06em}.card p.h{margin:0 0 12px;font-size:12px;color:var(--faint)}
+.f{display:grid;grid-template-columns:220px 1fr;gap:8px 14px;align-items:start;font-size:13px}.f label{color:var(--mute);padding-top:7px}
+.f .hint{grid-column:2;font-size:12px;color:var(--faint);margin-top:-4px}
+input,select,textarea,button{font:13px var(--f);color:var(--ink);background:var(--raised);border:1px solid var(--line2);border-radius:8px;padding:7px 10px;width:100%}
+textarea{font:12px/1.5 var(--m);min-height:70px;resize:vertical}input[type=checkbox]{width:auto}
+button{width:auto;cursor:pointer}button.pri{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}button.x{color:var(--bad)}
+table{width:100%;border-collapse:collapse;font-size:13px}td{padding:4px 4px;vertical-align:top}th{text-align:left;color:var(--faint);font-size:11px;text-transform:uppercase;padding:4px}
+.sec{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px;background:var(--bg)}
+.sec .t{display:flex;gap:8px;align-items:center;margin-bottom:10px}.sec .t input{font-weight:600;max-width:320px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.two label{font-size:12px;color:var(--mute);display:block;margin-bottom:3px}
+#toast{position:fixed;bottom:18px;right:18px;max-width:520px;background:var(--raised);border:1px solid var(--line2);border-radius:10px;padding:10px 14px;font-size:13px;display:none}
+.row{display:flex;gap:8px;align-items:center}
+.ai{font-size:12px;color:#c4b5fd;background:#1a1530;border:1px solid #3b2f6b;border-radius:8px;padding:6px 10px;margin:6px 0 10px}.ai:empty{display:none}.ai b{color:#ddd6fe}
+#aiCard{border-color:#3b2f6b}#aiCard ul{margin:6px 0 0 18px;padding:0;font-size:12px;color:var(--warn)}
+.spin{display:inline-block;width:10px;height:10px;border:2px solid #7c6bd6;border-top-color:transparent;border-radius:50%;animation:sp 1s linear infinite;margin-right:6px}@keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="mark"><i></i>Guides</div>
+  <nav><a href="/guides" id="dashlink">Dashboard</a><a href="/guides/settings" class="on">Settings</a></nav>
+  <select id="ws" style="width:auto"></select>
+  <div class="sp"></div><span id="dirty" class="faint" style="font-size:12px"></span><button class="pri" id="bSave">Save settings</button>
+</header>
+
+<div class="card boardtree"><canvas id="pageTree" aria-hidden="true"></canvas><p id="pageTreeNote">The tree grows as you fill in the settings</p></div>
+<div class="card" id="aiCard"><h3>AI draft</h3><div id="aiBody" style="font-size:13px"></div></div>
+
+<div class="card"><h3>Guide</h3><p class="h">The source guide and the fact registry, if one exists (JSON list of facts with ids and source line numbers).</p>
+  <div class="f"><label>Name</label><input id="name"><label>Source guide</label><input id="source"><label>Fact registry (optional)</label><input id="registry"><div class="hint">Facts are placed in chapters by finding their quote in the guide (stored line numbers only as a fallback); without a registry, facts are estimated from sentences and list items.</div></div>
+</div>
+
+<div class="card"><h3>Split rules</h3><p class="h">How Propose split groups chapters into sections.</p>
+  <div class="f">
+    <label>Group by kind of task</label><div><input type="checkbox" id="byTask"> <span class="faint">one section per kind of task (writing queries, building API requests, looking up settings…), even when the guide mixes them in one chapter</span></div>
+    <label>One home per topic</label><div><input type="checkbox" id="oneHome"> <span class="faint">when reorganizing, text outside a section's scope moves to the section whose scope claims it instead of being duplicated</span></div>
+    <label>Merge sections under</label><input id="minFacts" type="number"><div class="hint">facts: a smaller section joins the largest one</div>
+    <label>Split sections over</label><input id="maxFacts" type="number"><div class="hint">facts: a larger kind of task is split into parts, in guide order</div>
+    <label>Leave out chapters titled</label><textarea id="leaveOut"></textarea><div class="hint">one pattern per line (case-insensitive regular expressions), for example copyright, change log, index</div>
+  </div><div class="ai" id="aiSplit"></div>
+  <h3 style="margin-top:16px">Kinds of task</h3><p class="h">Keywords that mark a chapter's kind (patterns, counted per 1,000 words). A kind with no keywords is the fallback.</p>
+  <table><thead><tr><th style="width:130px">Kind</th><th style="width:240px">Label</th><th>Keywords (comma-separated patterns)</th><th></th></tr></thead><tbody id="kinds"></tbody></table>
+  <button id="addKind" style="margin-top:6px">+ kind</button>
+</div>
+
+<div class="card"><h3>Values treated as variables</h3><p class="h">Values that change routinely. They are never counted as contradictions, never a reason to drop rows, and are ignored when matching answers to tests.</p>
+  <div class="ai" id="aiVars"></div><table><thead><tr><th style="width:220px">Name</th><th>Pattern</th><th></th></tr></thead><tbody id="vars"></tbody></table>
+  <button id="addVar" style="margin-top:6px">+ variable</button>
+</div>
+
+<div class="card"><h3>Sizing and model</h3><p class="h">Seen so far: about 140 rows per fact gave about 90%, 26 about 70%, 8 about 42% (SmolLM2-360M, closed book).</p>
+  <div class="f">
+    <label>Target rows per fact</label><input id="target" type="number">
+    <label>Test size per round</label><input id="testSize" type="number"><div class="hint">questions; about 195 to 420 has worked</div>
+    <label>Model</label><input id="model">
+    <label>Where to train</label><select id="where"><option value="mac">This Mac (free, overnight)</option><option value="kaggle">Kaggle T4 x2 (free GPU hours)</option><option value="colab">Google Colab</option></select>
+    <label>Max length (tokens)</label><input id="maxLen" type="number"><div class="hint">512 for short facts; 768 or more for long queries or prompts with looked-up facts</div>
+    <label>Epochs</label><input id="epochs" type="number">
+    <label>Dataset generator</label><select id="gen"><option value="build-related">build-related (facts, angles, held-out test)</option><option value="qa">qa (swarm Q&amp;A with fact-check)</option></select>
+    <label>Swarm agents</label><input id="agents" placeholder="blank = the profile's default agents"><div class="hint">comma-separated, for example glm,inkling; also used for the AI draft</div>
+  </div><div class="ai" id="aiSizing"></div>
+</div>
+
+<div class="card"><h3>Sections and scope rules</h3><p class="h">Usually filled by Propose split on the dashboard. Scope rules decide what each section may hold: a paragraph matching an exclude pattern (and no include pattern) leaves the section. Example: ASCS APIs excludes XQL query text such as <code>&lt;xql:</code>, <code>TupleList function</code>.</p>
+  <div id="secs"></div><button id="addSec">+ section</button>
+</div>
+</div>
+<div id="toast"></div>
+<script>
+const T=window.__GUIDES_TOKEN||new URLSearchParams(location.search).get('token')||'';
+const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function api(path,body){const r=await fetch(path,{method:body?'POST':'GET',headers:{'x-stitap-token':T,'content-type':'application/json'},body:body?JSON.stringify(body):undefined});const j=await r.json();if(!r.ok||j.error)throw new Error(j.error||r.statusText);return j}
+function toast(m,bad){const t=$('toast');t.textContent=m;t.style.display='block';t.style.borderColor=bad?'var(--bad)':'var(--line2)';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',bad?9000:4000)}
+const lines=v=>v.split('\n').map(s=>s.trim()).filter(Boolean);
+let DIR='',S=null,D=null,AGENTS=[],REVIEW=false,poll=null;
+async function init(){
+  const {workspaces}=await api('/api/guides');
+  if(!workspaces.length){document.querySelector('.wrap').insertAdjacentHTML('beforeend','<div class="card">No guide workspaces yet. Add one on the <a href="/guides" style="color:var(--accent)">dashboard</a>.</div>');return}
+  const want=new URLSearchParams(location.search).get('dir')||localStorage.guidesDir;
+  DIR=workspaces.some(w=>w.dir===want)?want:workspaces[0].dir;
+  $('ws').innerHTML=workspaces.map(w=>`<option value="${esc(w.dir)}">${esc(w.name)}</option>`).join('');$('ws').value=DIR;
+  await load();
+}
+$('ws').onchange=e=>{DIR=e.target.value;localStorage.guidesDir=DIR;load()};
+async function load(){const r=await api('/api/guides/settings?dir='+encodeURIComponent(DIR));S=r.settings;REVIEW=false;$('dashlink').href='/guides?dir='+encodeURIComponent(DIR);fill();$('dirty').textContent='';await loadDraft()}
+const seenKey=()=>'guideDraftDone:'+DIR+':'+(D&&D.started);
+async function loadDraft(){
+  const r=await api('/api/guides/draft?dir='+encodeURIComponent(DIR));D=r.draft;AGENTS=r.agents||[];
+  clearTimeout(poll);if(D&&D.status==='running')poll=setTimeout(loadDraft,4000);
+  // a fresh draft nobody has reviewed yet opens straight in review
+  if(D&&D.status==='ready'&&!REVIEW&&!localStorage[seenKey()]&&$('dirty').textContent!=='unsaved changes')startReview();else drawDraft();
+}
+function drawDraft(){
+  const pick=`<select id="aiAgent" style="width:auto"><option value="">${esc(S.generator.agents||'default agents')}</option>${AGENTS.map(a=>`<option>${esc(a)}</option>`).join('')}</select>`;
+  const btn=`<div class="row" style="margin-top:8px">${pick}<button id="bDraft">${D?'Draft again with AI':'Draft settings with AI'}</button></div>`;
+  let h='';
+  if(!D)h='<span class="mute">No AI draft yet. The agent reads the guide\'s chapters, samples and values that look like versions or hosts, then fills every setting below with a reason. You review, change anything, and Save.</span>'+btn;
+  else if(D.status==='running')h=`<span class="spin"></span>The AI is reading the guide and drafting settings… <span class="faint">${esc(D.log.slice(-1)[0]||'')}</span>`;
+  else if(D.status==='failed')h=`<span style="color:var(--bad)">The draft failed: ${esc(D.error)}</span>`+btn;
+  else if(REVIEW)h=`<b>Reviewing the AI draft</b> from ${esc(D.agent)} (${new Date(D.finished).toLocaleString()}). The form below shows the draft, not your saved settings; purple notes give the reasons. Change anything, then <b>Save settings</b> to accept, or <button id="bDiscard">Discard draft</button>`+
+    (D.checks&&D.checks.length?`<ul>${D.checks.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>`:'<div class="faint" style="margin-top:4px">The code checked the draft: every chapter number exists, patterns compile, every variable occurs in the guide.</div>');
+  else h=`<span class="mute">Last AI draft from ${esc(D.agent)} on ${new Date(D.finished).toLocaleString()}.</span> <button id="bReview">Review it again</button>`+btn;
+  $('aiBody').innerHTML=h;
+  if($('bDraft'))$('bDraft').onclick=async()=>{if($('dirty').textContent==='unsaved changes'&&!confirm('You have unsaved changes. Draft anyway? Your changes stay until you load the draft.'))return;
+    try{const a=$('aiAgent').value;const r=await api('/api/guides/draft',{dir:DIR,agents:a?[a]:undefined});D=r.draft;drawDraft();poll=setTimeout(loadDraft,4000)}catch(e){toast(e.message,1)}};
+  if($('bDiscard'))$('bDiscard').onclick=()=>{localStorage[seenKey()]='1';load()};
+  if($('bReview'))$('bReview').onclick=startReview;
+}
+function startReview(){REVIEW=true;const keep={name:S.name,source:S.source,registry:S.registry};S=JSON.parse(JSON.stringify(D.settings));Object.assign(S,keep);fill();$('dirty').textContent='AI draft, not saved';drawDraft()}
+function fill(){
+  $('name').value=S.name;$('source').value=S.source;$('registry').value=S.registry||'';
+  $('byTask').checked=S.split.byTask;$('oneHome').checked=S.split.oneHome;$('minFacts').value=S.split.minFacts;$('maxFacts').value=S.split.maxFacts;$('leaveOut').value=S.split.leaveOut.join('\n');
+  $('target').value=S.targetRowsPerFact;$('testSize').value=S.testSize;$('model').value=S.model.name;$('where').value=S.model.where;$('maxLen').value=S.model.maxLen;$('epochs').value=S.model.epochs;
+  $('gen').value=S.generator.command;$('agents').value=S.generator.agents;
+  $('kinds').innerHTML=S.kinds.map((k,i)=>`<tr><td><input data-k="${i}" data-f="kind" value="${esc(k.kind)}"></td><td><input data-k="${i}" data-f="label" value="${esc(k.label)}"></td><td><input data-k="${i}" data-f="keywords" value="${esc(k.keywords.join(', '))}"></td><td><button class="x" data-dk="${i}">✕</button></td></tr>`).join('');
+  $('vars').innerHTML=S.variables.map((v,i)=>`<tr><td><input data-v="${i}" data-f="name" value="${esc(v.name)}"></td><td><input data-v="${i}" data-f="pattern" value="${esc(v.pattern)}" style="font-family:var(--m)"></td><td><button class="x" data-dv="${i}">✕</button></td></tr>`).join('');
+  $('secs').innerHTML=S.sections.map((x,i)=>`<div class="sec"><div class="t"><input data-s="${i}" data-f="name" value="${esc(x.name)}"><select data-s="${i}" data-f="kind" style="width:auto">${S.kinds.map(k=>`<option ${k.kind===x.kind?'selected':''}>${esc(k.kind)}</option>`).join('')}</select><span class="faint" style="font-size:12px">${x.chapters.length} chapters</span><div class="sp"></div><button class="x" data-ds="${i}">Remove</button></div>
+   <div class="two"><div><label>Scope: include (patterns, one per line)</label><textarea data-s="${i}" data-f="include">${esc(x.scope.include.join('\n'))}</textarea></div><div><label>Scope: exclude (patterns, one per line)</label><textarea data-s="${i}" data-f="exclude">${esc(x.scope.exclude.join('\n'))}</textarea></div>
+   <div><label>Chapters (titles, one per line)</label><textarea data-s="${i}" data-f="chapters">${esc(x.chapters.join('\n'))}</textarea></div><div><label>Training files (.jsonl or .json, one per line)</label><textarea data-s="${i}" data-f="train">${esc(x.train.join('\n'))}</textarea></div>
+   <div><label>Test files (one per line)</label><textarea data-s="${i}" data-f="tests">${esc(x.tests.join('\n'))}</textarea></div><div><label>Rounds: name | score file (eval_scores.json, scores.json, rescore.json)</label><textarea data-s="${i}" data-f="rounds">${esc(x.rounds.map(r=>r.name+' | '+r.scores).join('\n'))}</textarea><div class="row" style="margin-top:4px"><input data-root="${i}" placeholder="folder to search for score files"><button data-find="${i}">Find</button></div></div>
+   <div><label>Section registry (optional, overrides the guide's)</label><input data-s="${i}" data-f="registry" value="${esc(x.registry||'')}"></div><div><label>Dataset folder (where Create datasets writes)</label><input data-s="${i}" data-f="datasetDir" value="${esc(x.datasetDir||'')}" placeholder="default: workspace/datasets/&lt;section&gt;/round1"></div></div></div>`).join('')||'<div class="faint" style="font-size:13px;margin-bottom:8px">No sections yet.</div>';
+  const R=REVIEW&&D&&D.reasons;
+  $('aiSplit').innerHTML=R&&(R.split||R.leaveOut)?`<b>AI:</b> ${esc(R.split)} ${R.leaveOut?'<br><b>Left out:</b> '+esc(R.leaveOut):''}`:'';
+  $('aiVars').innerHTML=R&&R.variables?`<b>AI:</b> ${esc(R.variables)}`:'';
+  $('aiSizing').innerHTML=R&&(R.sizing||R.model)?`<b>AI:</b> ${esc(R.sizing)} ${esc(R.model)}`:'';
+  if(R)document.querySelectorAll('.sec').forEach((el,i)=>{const w=R.sections[S.sections[i]?.name];if(w)el.querySelector('.t').insertAdjacentHTML('afterend',`<div class="ai"><b>AI:</b> ${esc(w)}</div>`)});
+  wire();
+}
+function collect(){
+  S.name=$('name').value.trim();S.source=$('source').value.trim();S.registry=$('registry').value.trim()||undefined;
+  S.split={byTask:$('byTask').checked,oneHome:$('oneHome').checked,minFacts:+$('minFacts').value||0,maxFacts:+$('maxFacts').value||1e9,leaveOut:lines($('leaveOut').value)};
+  S.targetRowsPerFact=+$('target').value||1;S.testSize=+$('testSize').value||0;
+  S.model={name:$('model').value.trim(),where:$('where').value,maxLen:+$('maxLen').value||512,epochs:+$('epochs').value||1};
+  S.generator={command:$('gen').value,agents:$('agents').value.trim()};
+  document.querySelectorAll('[data-k]').forEach(e=>{const k=S.kinds[e.dataset.k];k[e.dataset.f]=e.dataset.f==='keywords'?e.value.split(',').map(s=>s.trim()).filter(Boolean):e.value.trim()});
+  document.querySelectorAll('[data-v]').forEach(e=>{S.variables[e.dataset.v][e.dataset.f]=e.value.trim()});
+  document.querySelectorAll('[data-s]').forEach(e=>{const x=S.sections[e.dataset.s],f=e.dataset.f,v=e.value;
+    if(f==='include'||f==='exclude')x.scope[f]=lines(v);else if(['chapters','train','tests'].includes(f))x[f]=lines(v);
+    else if(f==='rounds')x.rounds=lines(v).map(l=>{const [n,...p]=l.split('|');return{name:n.trim(),scores:p.join('|').trim()}}).filter(r=>r.scores);
+    else x[f]=v.trim()||(f==='registry'||f==='datasetDir'?undefined:'')});
+}
+function wire(){
+  document.querySelectorAll('input,textarea,select').forEach(e=>e.oninput=()=>$('dirty').textContent='unsaved changes');
+  document.querySelectorAll('[data-dk]').forEach(b=>b.onclick=()=>{collect();S.kinds.splice(+b.dataset.dk,1);fill()});
+  document.querySelectorAll('[data-dv]').forEach(b=>b.onclick=()=>{collect();S.variables.splice(+b.dataset.dv,1);fill()});
+  document.querySelectorAll('[data-ds]').forEach(b=>b.onclick=()=>{if(!confirm('Remove this section from the settings? Files on disk are not touched.'))return;collect();S.sections.splice(+b.dataset.ds,1);fill();$('dirty').textContent='unsaved changes'});
+  document.querySelectorAll('[data-find]').forEach(b=>b.onclick=async()=>{const i=+b.dataset.find,root=document.querySelector(`[data-root="${i}"]`).value.trim();if(!root)return toast('Give a folder to search',1);
+    try{collect();const r=await api('/api/guides/discover',{dir:DIR,root});const have=new Set(S.sections[i].rounds.map(x=>x.scores));S.sections[i].rounds.push(...r.rounds.filter(x=>!have.has(x.scores)));fill();$('dirty').textContent='unsaved changes';toast(`${r.rounds.length} score files found`)}catch(e){toast(e.message,1)}});
+}
+$('addKind').onclick=()=>{collect();S.kinds.push({kind:'new',label:'New kind',keywords:[]});fill()};
+$('addVar').onclick=()=>{collect();S.variables.push({name:'',pattern:''});fill()};
+$('addSec').onclick=()=>{collect();S.sections.push({name:'New section',kind:S.kinds[0]?.kind||'concept',chapters:[],scope:{include:[],exclude:[]},train:[],tests:[],rounds:[]});fill()};
+$('bSave').onclick=async()=>{try{collect();S.variables=S.variables.filter(v=>v.pattern);const r=await api('/api/guides/settings',{dir:DIR,settings:S});S=r.settings;if(REVIEW)localStorage[seenKey()]='1';REVIEW=false;fill();drawDraft();$('dirty').textContent='saved';toast('Settings saved.')}catch(e){toast(e.message,1)}};
+init().catch(e=>toast(e.message,1));
+/* the tree shows how much of this page is filled in */
+{const look=()=>{const f=[...document.querySelectorAll('.f input:not([type=checkbox]),.f textarea,.f select')],n=f.filter(e=>e.value.trim()).length;growPage(f.length?n/f.length:0,`${n} of ${f.length} settings filled in`)};document.addEventListener('input',look);document.addEventListener('change',look);const was=fill;fill=function(...a){const r=was.apply(this,a);look();return r};look()}
+</script>
+</body>
+</html>
