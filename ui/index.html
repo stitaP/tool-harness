@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#11181a">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="app-icon.png"><link rel="icon" href="app-icon.png"><meta name="apple-mobile-web-app-title" content="BuildBanyan">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
 <title>BuildBanyan</title>
 <style>
@@ -151,56 +152,6 @@ aside.right h4:first-child { margin-top: 0; }
 .ctlhome { display: none; text-decoration: none; color: var(--muted); font-size: 13px; border: 1px solid var(--border); border-radius: 999px; padding: 2px 10px; margin-left: 8px; }
 body.proxied .ctlhome { display: inline-block; }
 .drawerx { display: none; }
-/* ── phones ── */
-@media (max-width: 720px) {
-  input, textarea, select { font-size: 16px; }
-  .topbar { gap: 6px; padding: 6px 8px; padding-top: calc(6px + env(safe-area-inset-top)); min-height: 46px; }
-  .topbar .title { font-size: 14px; min-width: 0; }
-  .topbar #modelPill, .topbar #goalPill, .topbar #agentPill { display: none !important; }
-  .topbar .cwdpill { max-width: 26vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .modesw button { padding: 4px 9px; font-size: 13px; }
-  .composer-wrap { padding: 8px 0 calc(8px + env(safe-area-inset-bottom)); }
-  .composer-wrap .hint { display: none; }
-  /* chat on a phone: tighter text, nothing wider than the screen */
-  #msgs { font-size: 15px; line-height: 1.5; }
-  .msg { margin: 10px 0; }
-  .msg.user .bubble { max-width: 88%; padding: 8px 12px; }
-  .msg.agent .content { overflow-wrap: anywhere; }
-  .msg.agent .content p { margin: 6px 0; }
-  .msg.agent .content pre { max-width: 100%; overflow-x: auto; font-size: 12.5px; -webkit-overflow-scrolling: touch; }
-  .msg.agent .content table { display: block; max-width: 100%; overflow-x: auto; font-size: 13px; }
-  .msg.agent .content img { max-width: 100%; height: auto; }
-  .tool { font-size: 12.5px; margin: 4px 0; }
-  .tool summary { padding: 6px 8px; }
-  .tool pre, .tool .out { max-width: 100%; overflow-x: auto; }
-  .kbbar { padding: 6px 10px; font-size: 12.5px; gap: 6px; }
-  .kbbar .grow { min-width: 0; flex-basis: 100%; }
-  .composer textarea { min-height: 44px; }
-  .attach, .send { min-height: 44px; }
-}
-@media (max-width: 440px) {
-  .topbar .cwdpill #cwdName { display: none; }
-  .modesw button { padding: 4px 7px; font-size: 12px; }
-  .topbar .title { font-size: 13.5px; }
-  .drawerx { display: inline-block; margin-left: auto; }
-  /* full-screen windows */
-  .modal { padding: 0; }
-  .modal .box { width: 100%; height: 100%; max-height: none; border-radius: 0; border: 0; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
-  .modal .hd { flex-wrap: wrap; }
-  .modal .hd .stabs { order: 3; width: 100%; overflow-x: auto; flex-wrap: nowrap; display: flex; gap: 6px; }
-  .modal .hd .stabs button { flex: 0 0 auto; }
-  /* kanban: one compact header, the rest behind "Actions" */
-  #kb .kbhd { gap: 6px; padding: 8px 10px; padding-top: calc(8px + env(safe-area-inset-top)); }
-  #kb .kbhd .kbact { display: none; }
-  #kb.acts .kbhd .kbact { display: inline-flex; }
-  #kb .kbhd .kbmore { display: inline-flex; }
-  #kb .kbhd .kbsearch { flex: 1 1 100%; order: 10; }
-  #kb .kbhd > b { display: none; }
-  #kb .kbagent { order: 11; flex: 1 1 100%; }
-  #kb .kbcols { scroll-snap-type: x mandatory; }
-  #kb .kbcols > * { scroll-snap-align: start; }
-  #kb.detail .kbmain { grid-template-columns: 0 1fr; }
-}
 .kbmore { display: none; }
 .menu-btn { display: none; }
 .tabs { display: flex; gap: 4px; margin: 0 12px 10px; padding: 3px; background: var(--panel-2); border-radius: var(--radius); }
@@ -545,6 +496,60 @@ a.flink code { color: inherit; }
   #docv #dvCopy { display: none; }
   #docv .dvbody .content { padding: 12px 14px 48px; }
 }
+/* ── phones ── kept last: the rules above have the same weight, so a phone rule placed before them would lose */
+@media (max-width: 720px) {
+  input, textarea, select { font-size: 16px; }
+  .topbar { gap: 6px; padding: 6px 8px; padding-top: calc(6px + env(safe-area-inset-top)); min-height: 46px; }
+  .topbar .title { font-size: 14px; min-width: 0; }
+  .topbar #modelPill, .topbar #goalPill, .topbar #agentPill { display: none !important; }
+  .topbar .cwdpill { max-width: 26vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .modesw button { padding: 4px 9px; font-size: 13px; }
+  .composer-wrap { padding: 8px 0 calc(8px + env(safe-area-inset-bottom)); }
+  .composer-wrap .hint { display: none; }
+  /* chat on a phone: tighter text, nothing wider than the screen */
+  #msgs { font-size: 15px; line-height: 1.5; }
+  .msg { margin: 10px 0; }
+  .msg.user .bubble { max-width: 88%; padding: 8px 12px; }
+  .msg.agent .content { overflow-wrap: anywhere; }
+  .msg.agent .content p { margin: 6px 0; }
+  .msg.agent .content pre { max-width: 100%; overflow-x: auto; font-size: 12.5px; -webkit-overflow-scrolling: touch; }
+  .msg.agent .content table { display: block; max-width: 100%; overflow-x: auto; font-size: 13px; }
+  .msg.agent .content img { max-width: 100%; height: auto; }
+  .tool { font-size: 12.5px; margin: 4px 0; }
+  .tool summary { padding: 6px 8px; }
+  .tool pre, .tool .out { max-width: 100%; overflow-x: auto; }
+  .kbbar { padding: 6px 10px; font-size: 12.5px; gap: 6px; }
+  .kbbar .grow { min-width: 0; flex-basis: 100%; }
+  .composer textarea { min-height: 44px; }
+  .attach, .send { min-height: 44px; }
+}
+@media (max-width: 440px) {
+  .topbar .cwdpill #cwdName { display: none; }
+  .modesw button { padding: 4px 7px; font-size: 12px; }
+  .topbar .title { font-size: 13.5px; }
+  .drawerx { display: inline-block; margin-left: auto; }
+  /* full-screen windows */
+  .modal { padding: 0; }
+  .modal .box { width: 100%; height: 100%; max-height: none; border-radius: 0; border: 0; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+  .modal .hd { flex-wrap: wrap; }
+  .modal .hd .stabs { order: 3; width: 100%; overflow-x: auto; flex-wrap: nowrap; display: flex; gap: 6px; }
+  .modal .hd .stabs button { flex: 0 0 auto; }
+  /* kanban: one compact header, the rest behind "Actions" */
+  #kb .kbhd { gap: 6px; padding: 8px 10px; padding-top: calc(8px + env(safe-area-inset-top)); }
+  #kb .kbhd .kbact, #kb .kbhd #kbProject, #kb .kbhd #kbBoardMenu, #kb .kbhd #kbEpic, #kb .kbhd .sp { display: none; }
+  #kb.acts .kbhd .kbact, #kb.acts .kbhd #kbProject, #kb.acts .kbhd #kbBoardMenu, #kb.acts .kbhd #kbEpic { display: inline-flex; order: 9; }
+  #kb:not(.acts) #kbAgentsBar { display: none; }
+  #kb .kbhd .kbviews { order: 1; } #kb .kbhd .kbmore { order: 2; margin-left: auto; } #kb .kbhd #kbClose { order: 3; } #kb .kbhd #kbBoard { order: 4; flex: 1 1 100%; max-width: none; }
+  #kb #kbFilters { flex-wrap: nowrap; overflow-x: auto; } #kb #kbFilters > * { flex: none; }
+  .kbphase > .ph { flex-wrap: wrap; } .kbphase .ph .t { flex: 1 1 70%; }
+  #kb .kbhd .kbmore { display: inline-flex; }
+  #kb .kbhd .kbsearch { flex: 1 1 100%; order: 10; }
+  #kb .kbhd > b { display: none; }
+  #kb .kbagent { order: 11; flex: 1 1 100%; }
+  #kb .kbcols { scroll-snap-type: x mandatory; }
+  #kb .kbcols > * { scroll-snap-align: start; }
+  #kb.detail .kbmain { grid-template-columns: 0 1fr; }
+}
 </style>
 </head>
 <body>
@@ -604,7 +609,7 @@ a.flink code { color: inherit; }
       <span class="pill" id="goalPill" hidden></span>
       <button class="pill cwdpill" id="cwdBtn" title="Working folder for this chat — click to change">📁 <span id="cwdName">…</span></button>
       <span class="pill" id="modelPill"></span>
-      <button class="iconbtn" id="studioBtn" title="Model Stats, NVIDIA &amp; OpenRouter Console, Agent Functioning &amp; Local Qwen LLM">📊 Studio</button>
+      <button class="iconbtn" id="studioBtn" title="Model Stats, NVIDIA &amp; OpenRouter Console, Agent Functioning &amp; Local Qwen LLM">📊<span class="lbl"> Studio</span></button>
       <button class="iconbtn" id="docsBtn" title="Documents of this chat: design documents, reports, pages (/open)" aria-label="Documents">📄</button>
       <button class="iconbtn" id="panelBtn" title="Toggle side panel">▤</button>
     </div>
@@ -782,13 +787,13 @@ function inputPlaceholder() {
   const phone = window.matchMedia("(max-width: 720px)").matches;
   let rag = false; try { rag = curMode === "rag"; } catch { /* not set up yet */ }
   if (rag) return phone ? "Ask about the shared documents…" : "Ask a question about the shared documents…";
-  return phone ? "Message the agent…" : "Give the agent a task…  (/ for commands, @file:path to attach files)";
+  return phone ? "Message…" : "Give the agent a task…  (/ for commands, @file:path to attach files)";
 }
 function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; }
 
 function addUser(text, internal) {
   const m = el("div", "msg user" + (internal ? " internal" : ""));
-  const b = el("div", "bubble"); b.textContent = internal ? "↻ " + text.split("\n")[0].slice(0, 200) : text.replace(/\n\n--- referenced context ---[\s\S]*$/, "  📎");
+  const b = el("div", "bubble"); b.textContent = internal ? "↻ " + text.split("\n")[0].slice(0, 200) : text.replace(/\n\n--- referenced context ---[\s\S]*$/, "  📎").replace(/\n\n\[How to talk about it\][\s\S]*$/, "");
   m.appendChild(b); msgs.appendChild(m); curAgent = null; scroll(true);
 }
 function agentBlock() {
@@ -901,8 +906,16 @@ function approvalCard(ev) {
   c.querySelectorAll("button").forEach((b) => b.onclick = async () => { await api(`api/approvals/${ev.id}`, { method: "POST", body: JSON.stringify({ decision: b.dataset.d }) }); c.innerHTML = `<span class="meta-line">${b.dataset.d === "deny" ? "Denied" : "Approved (" + b.dataset.d + ")"}: <code>${esc(ev.command)}</code></span>`; c.style.border = "0"; });
   agentBlock().appendChild(c); scroll(true);
 }
+/** Buttons under a finished reply: a click is the user's next message. Typing something else removes them. */
+function nextCard(ev) {
+  document.querySelectorAll(".card.next").forEach((x) => x.remove());
+  const c = el("div", "card next", `<b>${esc(ev.question)}</b><div class="row">${ev.choices.map((x, i) => `<button class="btn${i ? "" : " primary"}" data-i="${i}">${esc(x)}</button>`).join("")}</div>`);
+  c.querySelectorAll("button").forEach((b) => b.onclick = () => { if (busy) return; $("input").value = ev.choices[Number(b.dataset.i)]; send(); });
+  msgs.appendChild(c); scroll(true);
+}
+let nextUp = null;   // shown when the reply is finished, so the buttons come under it
 function clarifyCard(ev) {
-  const c = el("div", "card q");
+  const c = el("div", "card q"); c.dataset.q = ev.id;
   c.innerHTML = `<b>❓ ${esc(ev.question)}</b><div class="row">${(ev.choices || []).map((x, i) => `<button class="btn" data-i="${i}">${esc(x)}</button>`).join("")}</div><div class="row"><input class="search" style="flex:1;margin:0" placeholder="Or type an answer…"><button class="btn primary">Answer</button></div>`;
   const send = async (answer) => { await api(`api/clarify/${ev.id}`, { method: "POST", body: JSON.stringify({ answer }) }); c.innerHTML = `<span class="meta-line">Answered: ${esc(answer)}</span>`; c.style.border = "0"; };
   c.querySelectorAll("button[data-i]").forEach((b) => b.onclick = () => send(ev.choices[Number(b.dataset.i)]));
@@ -914,7 +927,7 @@ function clarifyCard(ev) {
 // ── events ──
 function onEvent(ev) {
   switch (ev.type) {
-    case "user_message": addUser(ev.text, ev.internal); break;
+    case "user_message": nextUp = null; document.querySelectorAll(".card.next").forEach((x) => x.remove()); addUser(ev.text, ev.internal); break;
     case "busy": setBusy(ev.busy); break;
     case "token": hideWorking(); streamText(ev.text); break;
     case "assistant_step": { const live = curAgent && curAgent.querySelector(".content.live"); if (live) { live.classList.remove("live", "cursor"); curText = ""; } break; }
@@ -922,13 +935,15 @@ function onEvent(ev) {
     case "tool_start": hideWorking(); addTool(ev.id, ev.name, ev.args); break;
     case "tool_output": { const t = toolEls[ev.id]; if (t) { const pre = t.querySelector("pre"); pre.textContent += ev.text; if (!t.open && pre.textContent.length < 3000) t.open = true; pre.scrollTop = pre.scrollHeight; } break; }
     case "tool_end": { if (ev.ok) growSteps(stepsOk + 1); if (busy) setTimeout(showWorking, 50); let t = toolEls[ev.id]; if (!t) t = addTool(ev.id, ev.name, {}); t.querySelector(".st").className = "st " + (ev.ok ? "ok" : "err"); t.querySelector(".ms").textContent = ev.ms ? (ev.ms / 1000).toFixed(1) + "s" : ""; t.querySelector("pre").textContent = ev.result; t.open = false; if (ev.ok) addViewBtn(t); scroll(); break; }
-    case "turn_end": if (stepTree && stepsOk) stepTree.gust(0.6); hideWorking(); finalizeText(ev.silent ? "" : ev.final); { const m = el("div", "meta-line", `${ev.iterations} step${ev.iterations === 1 ? "" : "s"} · ${ev.toolCalls} tool call${ev.toolCalls === 1 ? "" : "s"}${ev.usage && ev.usage.input ? ` · ${(ev.usage.input + ev.usage.output).toLocaleString()} tokens` : ""}${ev.plan ? ` · plan ${ev.plan.done}/${ev.plan.total} done` : ""}${ev.interrupted ? " · interrupted" : ""}`); agentBlock().appendChild(m); } curAgent = null; refreshSessions(); break;
+    case "turn_end": if (stepTree && stepsOk) stepTree.gust(0.6); hideWorking(); finalizeText(ev.silent ? "" : ev.final); { const m = el("div", "meta-line", `${ev.iterations} step${ev.iterations === 1 ? "" : "s"} · ${ev.toolCalls} tool call${ev.toolCalls === 1 ? "" : "s"}${ev.usage && ev.usage.input ? ` · ${(ev.usage.input + ev.usage.output).toLocaleString()} tokens` : ""}${ev.plan ? ` · plan ${ev.plan.done}/${ev.plan.total} done` : ""}${ev.interrupted ? " · interrupted" : ""}`); agentBlock().appendChild(m); } curAgent = null; refreshSessions(); if (nextUp && !ev.interrupted) nextCard(nextUp); nextUp = null; break;
     case "status": statusLine(ev.text); break;
     case "compressed": statusLine("Context " + ev.text); break;
     case "todo": renderTodos(ev.todos); break;
     case "goal": renderGoal(ev.state); statusLine(`goal ${ev.state.status}: ${ev.state.last_reason || ""}`); break;
     case "approval_request": approvalCard(ev); break;
     case "clarify_request": clarifyCard(ev); break;
+    case "clarify_resolved": { const c = msgs.querySelector(`.card.q[data-q="${ev.id}"]`); if (c && c.querySelector("button")) { c.innerHTML = `<span class="meta-line">${ev.answer === null ? "Not answered" : "Answered: " + esc(ev.answer)}</span>`; c.style.border = "0"; } break; }   // answered on another device
+    case "next_steps": nextUp = ev; break;
     case "title": $("title").textContent = ev.title; refreshSessions(); break;
     case "subagent": if (ev.state !== "tool") statusLine(`subagent ${ev.state}${ev.goal ? ": " + ev.goal.slice(0, 90) : ""}`); break;
     case "curator": statusLine(`learned ${ev.memory} memory item(s)${ev.skill ? ", new skill: " + ev.skill : ""}`); break;
@@ -1314,6 +1329,7 @@ async function kbDetail(key, quiet) {
     ${ix >= 0 ? `<div class="kbnav"><button class="btn" id="kbPrev" ${ix === 0 ? "disabled" : ""} title="Previous ticket in this phase (k)">← prev</button><span class="pos">${ix + 1} of ${sib.length} in phase</span><button class="btn" id="kbNext" ${ix === sib.length - 1 ? "disabled" : ""} title="Next ticket in this phase (j)">next →</button></div>` : ""}
     ${c.type !== "epic" ? `<div class="kbform" style="margin:6px 0"><span class="hint2">Model for story:</span><select id="kbStoryAgent" ${c.active ? "disabled" : ""}>${(c.available_agents || [{ name: "default", model: c.assignee_model || "main" }]).map((a) => `<option value="${esc(a.name)}" ${(c.assignee ? c.assignee === a.name : a.name === "default") ? "selected" : ""}>${esc(a.name)} (${esc(a.model.split("/").pop())})${a.free ? " · free" : ""}</option>`).join("")}</select></div>` : ""}
     ${c.session_id ? `<div style="margin:8px 0"><button class="btn primary" id="kbWatch">Watch agent session</button></div>` : ""}
+    <div style="margin:8px 0"><button class="btn" id="kbTalk" title="Open a chat about this story: ask about it, change it, or split it">💬 Talk about this story</button></div>
     ${kbReviewBlock(c)}
     ${(c.waits_on || []).length ? `<div class="hint2" style="margin:6px 0">Waiting for: ${c.waits_on.map((k) => link(k)).join(", ")}</div>` : ""}
     ${act ? `<h5>What the agent is doing</h5>${act}` : ""}
@@ -1338,6 +1354,7 @@ async function kbDetail(key, quiet) {
   $("kbDetClose").onclick = kbCloseDetail;
   if ($("kbStoryAgent")) $("kbStoryAgent").onchange = () => kbCardPatch(c, { assignee: $("kbStoryAgent").value });
   kbReviewWire(c);
+  $("kbTalk").onclick = async () => { try { const r = await api("api/kanban/review", { method: "POST", body: JSON.stringify({ action: "talk", key: c.key }) }); kbCloseOverlay(); await refreshSessions(); await openSession(r.session); } catch (e) { alert(e.message); } };
   if ($("kbPrev")) $("kbPrev").onclick = () => kbGo(sib[ix - 1]);
   if ($("kbNext")) $("kbNext").onclick = () => kbGo(sib[ix + 1]);
   if ($("kbWatch")) $("kbWatch").onclick = () => { $("kb").classList.remove("on"); openSession(c.session_id); };
@@ -2723,6 +2740,7 @@ async function openSession(id) {
     }
   }
   growSteps(msgs.querySelectorAll(".st.ok").length, true);
+  { const at = d.messages.map((m) => m.role).lastIndexOf("user"), tc = d.messages.slice(at + 1).flatMap((m) => m.tool_calls || []).filter((t) => t.name === "next_steps").pop(); if (tc && !d.busy) try { const a = JSON.parse(tc.arguments); if (Array.isArray(a.choices) && a.choices.length > 1) nextCard({ question: String(a.question || ""), choices: a.choices.map(String).slice(0, 4) }); } catch { /* unreadable call */ } }
   for (const a of d.approvals) approvalCard(a);
   for (const q of d.clarify) clarifyCard(q);
   setBusy(d.busy);
