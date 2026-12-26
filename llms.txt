@@ -5,7 +5,8 @@
 ## Pages
 
 - [Install BuildBanyan on macOS, Windows and Linux](https://stitap.github.io/buildbanyan/install.html): Install BuildBanyan, a local AI agent, in three commands on macOS, Windows or Linux. Prerequisites, machine check, first start.
-- [Try a swarm of AI agents in your browser](https://stitap.github.io/buildbanyan/playground.html): Choose a team of AI agents, run it on a small project and watch the board, all in your browser. Nothing to install and no key needed.
+- [Set up your own AI key, free or paid](https://stitap.github.io/buildbanyan/api-keys.html): Connect BuildBanyan to an online AI model with your own key. Seven services with a free plan, how to get a key, and how to check that it works.
+- [Try a swarm of AI agents in your browser](https://stitap.github.io/buildbanyan/playground.html): Open the real BuildBanyan app in your browser, start a swarm of agents and watch them build a small project. Nothing to install and no key needed.
 - [How to load and run a GGUF file locally with an AI agent](https://stitap.github.io/buildbanyan/run-gguf.html): Download a GGUF model and run it with one command. BuildBanyan loads the file itself and gives it a real AI agent with tools, on macOS, Windows and Linux.
 - [Fine-tune a small LLM on your own documents, on your own computer](https://stitap.github.io/buildbanyan/fine-tune-lora.html): Turn a manual into a checked training set, train a LoRA adapter on your own CPU, and test it on questions it has never seen. All driven by BuildBanyan.
 - [Multi-agent AI swarm that builds software from a design document](https://stitap.github.io/buildbanyan/ai-agent-swarm.html): Run several AI models as one team. A manager assigns each card to the best model, each works in its own git worktree, and a card is done only when its tests pass.
