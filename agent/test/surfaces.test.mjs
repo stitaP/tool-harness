@@ -135,8 +135,7 @@ test("CLI: one-shot mode, --json, config set/get, sessions list", async () => {
 });
 
 test("browser tools drive a real page (skipped when Playwright/Chromium is absent)", async (tt) => {
-  const exe = process.env.STITAP_CHROMIUM || "/opt/pw-browsers/chromium";
-  const { existsSync } = await import("node:fs");
+  const { existsSync } = await import("node:fs"), { installedBrowser } = await import(new URL("../dist/util/launch.js", import.meta.url).href), own = process.env.STITAP_CHROMIUM || "/opt/pw-browsers/chromium", exe = existsSync(own) ? own : installedBrowser() ?? own;
   const t = await setup(`browser:\n  executable_path: ${JSON.stringify(exe)}\n`);
   try {
     if (t.rt.tools.get("browser_navigate").available(t.rt) !== true || !existsSync(exe)) { tt.skip("playwright or chromium not installed"); return; }

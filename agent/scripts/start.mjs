@@ -189,7 +189,7 @@ async function ask(question, choices) {
 
 // ── commands ──
 if (command === "check") process.exit((await checks({ forStart: false })) ? 1 : 0);
-if (["setup", "doctor", "chat", "github"].includes(command)) {
+if (["setup", "doctor", "chat", "github", "browser"].includes(command)) {
   if (command !== "github" && (await checks({ forStart: true })) && command !== "doctor") process.exit(1);
   hand(process.execPath, [HARNESS, ...P, ...(command === "chat" ? [] : [command]), ...argv.slice(1)]);
 } else if (command === "start") {

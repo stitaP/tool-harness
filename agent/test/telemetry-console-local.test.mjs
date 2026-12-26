@@ -8,8 +8,9 @@ import { createRequire } from "node:module";
 import { existsSync } from "node:fs";
 import { setup, dist, story } from "./helpers.mjs";
 
+const { launchChromium, hasChromium } = await import(new URL("../dist/util/launch.js", import.meta.url).href);
 let chromium = null;
-try { chromium = createRequire(import.meta.url)("playwright-core").chromium; if (!existsSync(process.env.TEST_CHROME ?? chromium.executablePath())) chromium = null; } catch { chromium = null; }
+try { chromium = createRequire(import.meta.url)("playwright-core").chromium; if (!hasChromium(chromium)) chromium = null; } catch { chromium = null; }
 
 async function withMockOpenAI(fn) {
   const srv = createServer((req, res) => {
@@ -200,7 +201,7 @@ test("Studio UI: exhaustive end-to-end click-through across every panel, Studio 
   story(t.rt.kanban, { title: "OpenRouter Swarm task", cwd: t.work });
   const { startServer } = await import(dist("server/http.js"));
   const h = await startServer(t.rt, { port: 0 });
-  const br = await chromium.launch({ headless: true, executablePath: process.env.TEST_CHROME });
+  const br = await launchChromium(chromium, { headless: true, executablePath: process.env.TEST_CHROME });
   try {
     await withMockOpenAI(async (mockV1, mockRoot) => {
       const pg = await br.newPage({ viewport: { width: 1440, height: 900 } });
@@ -425,7 +426,7 @@ test("per-board agent selection, free unassigned agent routing, and model-to-use
 
     // Verify /swarm interactive page renders KPIs, agent lanes, stories & telemetry table in Chromium without errors
     if (chromium) {
-      const br = await chromium.launch({ headless: true, executablePath: process.env.TEST_CHROME });
+      const br = await launchChromium(chromium, { headless: true, executablePath: process.env.TEST_CHROME });
       try {
         const pg = await br.newPage({ viewport: { width: 1440, height: 900 } });
         const errs = [];

@@ -35,3 +35,7 @@ export declare function resetBrowsers(): Promise<void>;
 /** Which detected browser the current config points at. */
 export declare function currentBrowserId(rt: Runtime): string;
 export declare const browserTools: Tool[];
+export declare const browserSessions: () => string[];
+/** What the page looks like now. `have` is the picture the panel already shows: an unchanged page costs no picture. */
+export declare function browserView(sid: string, have?: string): Promise<Record<string, any>>;
+export declare function browserAct(rt: Runtime, sid: string, a: Record<string, any>): Promise<void>;

@@ -101,3 +101,9 @@ test("the getting started page covers a session, a prompt, an agent and where th
   for (const f of [page, home]) assert.match(f, /<header[\s\S]*?class="gh" href="https:\/\/github\.com\/stitaP\/buildbanyan"[\s\S]*?<\/header>/);
   assert.doesNotMatch(home, /\b\d{3} tools/); assert.match(home, /Shared across your company/);
 });
+
+test("home page: four seasons, each with an AI step and a name for every part of the tree", () => {
+  const home = readFileSync(join(OUT, "index.html"), "utf8"), names = JSON.parse(/id="seasons">(.*?)<\/script>/s.exec(home)[1]);
+  assert.deepEqual([...home.matchAll(/<button type="button"><i>(\w+)<\/i><b>(\w+)<\/b>/g)].map((m) => `${m[1]} ${m[2]}`), ["Spring Plan", "Summer Build", "Autumn Test", "Monsoon Learn"]);
+  assert.equal(names.length, 4); for (const n of names) for (const part of ["leaves", "branches", "trunk", "roots"]) assert.equal(n[part].length, 2);
+});

@@ -339,6 +339,16 @@ export async function startServer(rt, opts = {}) {
                 res.end(html);
                 return;
             }
+            // workshop: cloud sessions, the agent's browser and the studio's pages, dashboards, videos and games
+            if (req.method === "GET" && (p === "/workshop" || p === "/workshop/")) {
+                const file = join(uiDir(), "workshop.html");
+                if (!existsSync(file)) {
+                    res.writeHead(404).end("workshop not found");
+                    return;
+                }
+                res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "DENY", "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; frame-src 'self'" });
+                return void res.end(uiPage(file).replace("<script>", `<script>window.__TOKEN=${JSON.stringify(token)};`));
+            }
             // "Add to Home Screen" on a phone: the app's name and picture (nothing private, so no token)
             if (req.method === "GET" && p === "/manifest.webmanifest") {
                 res.writeHead(200, { "content-type": "application/manifest+json", "cache-control": "max-age=3600" });
@@ -381,6 +391,8 @@ export async function startServer(rt, opts = {}) {
                     res.writeHead(403).end("outside the page's folder");
                     return;
                 }
+                if (basename(abs) === "data.js")
+                    (await import("../studio/studio.js")).refresh(rt, root); // a dashboard's Refresh button
                 if (!existsSync(abs) || statSync(abs).isDirectory() || viewBlocked(rt, abs)) {
                     res.writeHead(404).end("not found");
                     return;
@@ -392,6 +404,10 @@ export async function startServer(rt, opts = {}) {
             }
             if (!authed(req, url))
                 return json(res, 401, { error: "missing or invalid token" });
+            if (p.startsWith("/api/workshop/")) {
+                const [code, out] = await (await import("./workshop.js")).workshopApi(rt, p.slice(14), req.method ?? "GET", url.searchParams, () => body(req), siteKey);
+                return json(res, code, out);
+            }
             // ── OpenAI-compatible ──
             if (p === "/v1/models" && req.method === "GET")
                 return handleModels(rt, res);

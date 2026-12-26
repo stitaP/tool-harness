@@ -1,13 +1,16 @@
 ---
-short: Write an issue, get a pull request, with your computer off
-title: Build projects on GitHub with BuildBanyan
-nav: Build on GitHub
-description: Write an issue, add a label, and get a pull request. BuildBanyan does the work on GitHub's own machines, so your computer and phone can stay off.
+short: Open a cloud session on your repository, or write an issue and get a pull request
+title: Work from a GitHub repository in the cloud with BuildBanyan
+nav: Work on GitHub
+description: Open a cloud session on your GitHub repository and chat with the agents in a browser, or write an issue and get a pull request. GitHub's machines do the work.
 ---
 
 # Build on GitHub
 
-You write an issue. BuildBanyan builds it on GitHub's machines and opens a pull request. Your computer can be off. All you need is a browser, on any device.
+BuildBanyan can work on GitHub's machines while your computer is off. There are two ways, and one setup covers both:
+
+- **A cloud session.** The whole app opens in your browser, on your repository. You chat, watch and steer.
+- **A build from an issue.** You write what you want, go away, and come back to a pull request.
 
 ## What you need
 
@@ -27,7 +30,10 @@ You write an issue. BuildBanyan builds it on GitHub's machines and opens a pull 
 
 ```
 gh secret set BUILDBANYAN_KEY
+gh secret set BUILDBANYAN_KEY --app codespaces
 ```
+
+The first is for builds from issues, the second for cloud sessions.
 
 3. Create the label that starts a build:
 
@@ -35,8 +41,24 @@ gh secret set BUILDBANYAN_KEY
 gh label create buildbanyan
 ```
 
-4. Commit the new file `.github/workflows/buildbanyan.yml` and push it to your main branch.
+4. Commit the two new files, `.github/workflows/buildbanyan.yml` and `.devcontainer/devcontainer.json`, and push them to your main branch. If GitHub refuses the workflow file, run `gh auth refresh -s workflow` and push again.
 5. On GitHub, open your project's **Settings**, then **Actions**, then **General**. Tick **Allow GitHub Actions to create and approve pull requests**.
+
+## Open a cloud session
+
+1. Go to `https://codespaces.new/` followed by your repository, such as `https://codespaces.new/me/my-shop`. Choose **Create codespace**.
+2. Wait while GitHub prepares the machine. The first time takes a few minutes.
+3. BuildBanyan opens in a new tab. If it does not, open the **Ports** tab and choose **BuildBanyan**.
+4. Chat as you do at home. The agents work on your repository's files.
+5. When you like the result, ask the agent to commit it to a new branch and push it.
+
+Only you can open the app, because GitHub asks for your sign-in. Keep the port private: anyone who opens it can use your agents and your key.
+
+Stop the codespace on GitHub when you finish. It also stops by itself when you leave it.
+
+## Start and follow work from the app
+
+Open **Workshop** in BuildBanyan and choose **Cloud**. Write the repository's name. From there you can open a cloud session, start a build, see which ones are working or ready, and ask for changes. It uses your own GitHub sign-in on that computer.
 
 ## Ask for a build
 
@@ -75,4 +97,4 @@ The agent can read your project but cannot write to it. A second, separate step 
 | The branch is there but no pull request | Do step 5 of the setup |
 | It ran out of time | Ask for a smaller piece. A build stops after 50 minutes |
 
-GitHub gives public projects free build time. Private projects have a monthly allowance. Your AI service may charge for the model.
+GitHub gives public projects free build time. Private projects and cloud sessions have a monthly allowance. Your AI service may charge for the model.

@@ -3,7 +3,8 @@
  * `playwright` package and a Chromium are installed). One browser page per
  * agent session. Snapshots number interactive elements as [ref] for clicking.
  */
-import { launchChromium } from "../util/launch.js";
+import { installedBrowser, launchChromium } from "../util/launch.js";
+import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
@@ -54,7 +55,7 @@ export interface BrowserCfg { mode: "safari" | "launch" | "chrome" | "connect"; 
 export function browserCfg(rt: Runtime): BrowserCfg {
   const b = ((rt.cfg.data as any).browser ?? {}) as Partial<BrowserCfg>;
   const explicit = rt.cfg.userSet("browser.mode");
-  const mode = (process.env.STITAP_BROWSER_MODE as any) || (explicit ? b.mode : undefined) || (process.platform === "darwin" ? "safari" : "launch");
+  const mode = (process.env.STITAP_BROWSER_MODE as any) || (explicit ? b.mode : undefined) || (process.platform === "darwin" && !(installedBrowser() && playwrightAvailable()) ? "safari" : "launch");
   return {
     mode: ["safari", "launch", "chrome", "connect"].includes(mode) ? mode : "launch",
     headless: b.headless ?? mode === "launch",
@@ -319,3 +320,42 @@ export const browserTools: Tool[] = [
     },
   }),
 ];
+
+// ── the browser panel in the app: the same page the agent uses, watched and driven by the person ──
+const asCtx = (rt: Runtime, sid: string) => ({ rt, session: { id: sid } }) as unknown as ToolContext;
+export const browserSessions = (): string[] => [...sessions].filter(([, s]) => !s.page.isClosed()).map(([id]) => id);
+
+/** What the page looks like now. `have` is the picture the panel already shows: an unchanged page costs no picture. */
+export async function browserView(sid: string, have = ""): Promise<Record<string, any>> {
+  const s = sessions.get(sid); if (!s || s.page.isClosed()) return { open: false };
+  const shot: Buffer = await s.page.screenshot(s.mode === "safari" ? {} : { type: "jpeg", quality: 62, timeout: 8000, animations: "allow", caret: "initial" }), id = createHash("sha1").update(shot).digest("hex");
+  const pages = s.context.pages().filter((x: any) => !x.isClosed()), [title, tabs] = await Promise.all([s.page.title().catch(() => ""), Promise.all(pages.map(async (x: any) => ({ title: (await x.title().catch(() => "")) || x.url(), on: x === s.page })))]);
+  return { open: true, id, url: s.page.url(), title, tabs, ...(id === have ? {} : { image: `data:image/${s.mode === "safari" ? "png" : "jpeg"};base64,${shot.toString("base64")}` }) };
+}
+
+const KEY = /^(Enter|Tab|Backspace|Delete|Escape|Home|End|PageUp|PageDown|Arrow(Up|Down|Left|Right)|((Control|Meta|Shift|Alt)\+)+[A-Za-z0-9]|F5)$/;
+export async function browserAct(rt: Runtime, sid: string, a: Record<string, any>): Promise<void> {
+  if (a.action === "close") { const s = sessions.get(sid); if (s) { await closeSession(s); sessions.delete(sid); } return; }
+  if (a.action !== "goto" && !sessions.has(sid)) throw new Error("No page is open");
+  let to = "";
+  if (a.action === "goto") {
+    to = String(a.url ?? "").trim(); if (!to) throw new Error("Write an address");
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(to) || /^[\w.-]+:\d/.test(to)) to = `${/^(localhost|127\.|\[::1\])/.test(to) ? "http" : "https"}://${to}`;
+    if (!/^https?:/i.test(to)) throw new Error("Only web addresses can be opened");
+    await checkEgress(to, { allowPrivate: true, allowlist: rt.cfg.data.web.egress_allowlist });
+  }
+  const s = await open(asCtx(rt, sid)), p = s.page, n = (v: any) => Math.max(0, Math.min(10_000, Number(v) || 0));
+  switch (a.action) {
+    case "goto": await p.goto(to, { waitUntil: "domcontentloaded", timeout: 30_000 }); return;
+    case "click": await p.mouse.click(n(a.x), n(a.y), { button: a.button === "right" ? "right" : "left", clickCount: a.count === 2 ? 2 : 1 }); return;
+    case "type": await p.keyboard.insertText(String(a.text ?? "").slice(0, 10_000)); return;
+    case "key": if (!KEY.test(String(a.key))) throw new Error("That key is not supported"); await p.keyboard.press(String(a.key)); return;
+    case "scroll": await p.mouse.move(n(a.x), n(a.y)); await p.mouse.wheel(0, Math.max(-3000, Math.min(3000, Number(a.dy) || 0))); return;
+    case "back": await p.goBack({ timeout: 15_000 }).catch(() => undefined); return;
+    case "forward": await p.goForward({ timeout: 15_000 }).catch(() => undefined); return;
+    case "reload": await p.reload({ waitUntil: "domcontentloaded", timeout: 30_000 }); return;
+    case "size": await p.setViewportSize?.(a.phone ? { width: 390, height: 780 } : { width: 1280, height: 900 }); return;
+    case "tab": { const t = s.context.pages().filter((x: any) => !x.isClosed())[Number(a.index)]; if (!t) throw new Error("That tab is gone"); s.page = t; await t.bringToFront().catch(() => undefined); return; }
+    default: throw new Error("unknown action");
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "BuildBanyan",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:22",
+  "secrets": {
+    "BUILDBANYAN_KEY": { "description": "The key of your AI service. Only your own codespaces can read it.", "documentationUrl": "https://stitap.github.io/buildbanyan/api-keys.html" }
+  },
+  "containerEnv": { "BUILDBANYAN_URL": __URL__, "BUILDBANYAN_MODEL": __MODEL__ },
+  "forwardPorts": [7420],
+  "portsAttributes": { "7420": { "label": "BuildBanyan", "onAutoForward": "openBrowser" } },
+  "postCreateCommand": "git clone -q --depth 1 https://github.com/stitaP/buildbanyan.git $HOME/buildbanyan",
+  "postStartCommand": "node $HOME/buildbanyan/agent/scripts/cloud-start.mjs"
+}

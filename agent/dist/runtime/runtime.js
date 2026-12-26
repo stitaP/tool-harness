@@ -32,6 +32,7 @@ import { webSearchTool, webExtractTool } from "../tools/web.js";
 import { docsLookupTool } from "../tools/docs.js";
 import { officeTool } from "../tools/office.js";
 import { showDocumentTool } from "../tools/show-document.js";
+import { studioTool } from "../tools/studio.js";
 import { convertDocumentTool } from "../tools/convert.js";
 import { captureTools } from "../tools/capture.js";
 import { webtestTool } from "../tools/webtest.js";
@@ -270,7 +271,7 @@ export class Runtime extends EventEmitter {
     }
     registerBuiltinTools() {
         for (const t of [
-            terminalTool, processTool, runTestsTool, gitTool, githubTool, codeSearchTool, lspTool, fileHistoryTool, pageCheckTool, siteTemplateTool, siteContentTool, siteBuildTool, financeTool, strapiTool, readFileTool, writeFileTool, patchTool, searchFilesTool, listDirTool, officeTool, showDocumentTool, convertDocumentTool,
+            terminalTool, processTool, runTestsTool, gitTool, githubTool, codeSearchTool, lspTool, fileHistoryTool, pageCheckTool, siteTemplateTool, siteContentTool, siteBuildTool, financeTool, strapiTool, readFileTool, writeFileTool, patchTool, searchFilesTool, listDirTool, officeTool, showDocumentTool, studioTool, convertDocumentTool,
             webSearchTool, webExtractTool, docsLookupTool, todoTool, memoryTool, skillsListTool, skillViewTool, skillManageTool,
             sessionSearchTool, clarifyTool, nextStepsTool, toolSearchTool, useToolTool, delegateTool, executeCodeTool, visionTool,
             cronTool, pipelineTool, kanbanTool, capabilityTool, adoptTool, ragSearchTool, ...browserTools, desktopTool, ...captureTools, webtestTool,
@@ -406,7 +407,8 @@ export class Runtime extends EventEmitter {
             else {
                 list = this.tools.active(this, { profile: s?.meta?.tool_profile });
                 // planner-selected tools (loop/toolselect.ts) come on top of the compact core
-                const extras = s?.meta?.tool_extras ?? [];
+                // the studio costs little in a roomy window; small ones reach it through tool_search and the planner
+                const extras = [...(s?.meta?.tool_extras ?? []), ...(!s?.meta?.tool_profile && this.cfg.data.agent.tool_profile === "standard" && this.providerFor(sid).contextWindow >= 60_000 ? ["studio"] : [])];
                 if (extras.length) {
                     const have = new Set(list.map((t) => t.name));
                     for (const n of extras) {

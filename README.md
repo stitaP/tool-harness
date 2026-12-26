@@ -80,6 +80,15 @@ On Windows, use `.\start.ps1` in place of `./start.sh`.
 
 [Step-by-step installation for Mac, Windows and Linux](https://stitap.github.io/buildbanyan/install.html)
 
+## Work from GitHub, in the cloud
+
+Open BuildBanyan on your own repository in a browser, or write an issue and get a pull request, with your computer off.
+[Set it up once](https://stitap.github.io/buildbanyan/github-builds.html).
+
+## Make pages, dashboards, videos and games
+
+Ask in a chat. Each one is checked in a real browser before you see it. [The Workshop](https://stitap.github.io/buildbanyan/workshop.html)
+
 ## Load and run a GGUF file
 
 A GGUF file is an AI model in a single file. Download one, and it runs on your computer.

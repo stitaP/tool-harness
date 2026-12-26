@@ -10,6 +10,7 @@ await build({ stdin: { contents: `export { Runtime } from "./dist/index.js"; exp
   banner: { js: 'import{createRequire as __r}from"node:module";const require=__r(import.meta.url);' }, external: ["playwright", "playwright-core", "@huggingface/transformers", "tesseract.js", "@wllama/wllama", "convex", "convex/*"], logLevel: "error", legalComments: "none" });
 for (const f of ["server.mjs", "practice.mjs"]) copyFileSync(join(HERE, f), join(OUT, f));
 for (const d of ["ui", "skills"]) cpSync(join(A, d), join(OUT, d), { recursive: true });   // the app's own screens and skills, unchanged
+cpSync(join(A, "templates", "studio"), join(OUT, "templates", "studio"), { recursive: true });   // what pages, dashboards, videos and games are made from
 cpSync(join(HERE, "jobs"), join(OUT, "jobs"), { recursive: true }); copyFileSync(join(ROOT, "LICENSE"), join(OUT, "LICENSE"));
 writeFileSync(join(OUT, "package.json"), JSON.stringify({ name: "buildbanyan-playground", private: true, type: "module", license: "PolyForm-Noncommercial-1.0.0", scripts: { start: "node server.mjs" }, engines: { node: ">=20.3" }, stackblitz: { installDependencies: false, startCommand: "npm start" } }, null, 2) + "\n");
 writeFileSync(join(OUT, ".gitignore"), "my-project/\n");

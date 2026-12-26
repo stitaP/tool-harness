@@ -4,6 +4,7 @@
  *  t.count(83, 153)           one leaf per finished item: 83 leaves on a tree with room for 153 (under 75 items, a few leaves each)
  *  t.gust(1)  t.shed(12)  t.bloom(true)  t.at(x, y) -> number of the leaf under a point, or -1
  *  t.year(true)              after growing, go round the seasons: new leaves, red figs, leaf fall, monsoon rain
+ *  t.go(2)                   jump to a season (0-3); with reduced motion it shows that season as a still picture
  *  It draws only while something moves and the canvas is on screen; with "reduce motion" on, it shows the result at once. */
 (function () {
   const less = matchMedia("(prefers-reduced-motion: reduce)"), calm = { get matches() { return less.matches || document.documentElement.hasAttribute("data-still"); } }, night = matchMedia("(prefers-color-scheme: dark)");
@@ -40,7 +41,7 @@
 
   window.StitapTree = function (canvas, o = {}) {
     const c = canvas.getContext("2d"), { limbs, leaves, crown, props } = plan(o.seed ?? 7, o.detail ?? 3), pos = limbs.map(() => ({}));
-    let W = 0, H = 0, dpr = 1, fit = null, p = 0, from = 0, to = 0, t0 = 0, ms = 0, wind = 0, seen = true, raf = 0, last = 0, bloom = 0, bloomTo = 0, counted = null, col = {}, falling = [], year = false, sea = 0, wood = 0, mx = -1e4, my = -1e4, skip = false;
+    let W = 0, H = 0, dpr = 1, fit = null, p = 0, from = 0, to = 0, t0 = 0, ms = 0, wind = 0, seen = true, raf = 0, last = 0, bloom = 0, bloomTo = 0, counted = null, col = {}, falling = [], year = false, still = false, sea = 0, wood = 0, mx = -1e4, my = -1e4, skip = false;
     const ground = o.ground ?? 0.006, sway = o.sway ?? true;
     const paint = () => { const s = getComputedStyle(canvas), v = (n) => s.getPropertyValue(n).trim(); col = { l: [v("--leaf-1"), v("--leaf-2"), v("--leaf-3")], fresh: v("--leaf-new"), bark: v("--bark"), bloom: v("--bloom"), fall: [v("--fall-1"), v("--fall-2"), v("--fall-3")], fruit: v("--fruit"), snow: v("--snow"), water: v("--water") }; };
     const along = (q, t) => { const u = 1 - t; return [u * u * q.x + 2 * u * t * q.cx + t * t * q.ex, u * u * q.y + 2 * u * t * q.cy + t * t * q.ey, Math.atan2(u * (q.cy - q.y) + t * (q.ey - q.cy), u * (q.cx - q.x) + t * (q.ex - q.cx))]; };
@@ -73,8 +74,8 @@
       wind *= Math.pow(0.985, dt / 16); if (Math.abs(wind) > 0.01) busy = true; else wind = 0;
       if (bloom !== bloomTo) { bloom = calm.matches ? bloomTo : clamp(bloom + Math.sign(bloomTo - bloom) * dt / 900); busy = true; }
       const idle = sway && !calm.matches; if (!busy && idle && !falling.length) { skip = !skip; if (skip) return void (raf = requestAnimationFrame(frame)); }   // half the frames are enough for a gentle sway
-      if (year && !ms && !calm.matches) { sea += dt / 5200; if (sea >= 4) sea -= 4; }   // 0 new leaves, 1 figs, 2 leaf fall, 3 rain
-      const live = year && !ms && !calm.matches; if (live) bloomTo = 0;
+      if (year && !ms && !calm.matches) { sea += dt / (o.season ?? 5200); if (sea >= 4) sea -= 4; }   // 0 new leaves, 1 figs, 2 leaf fall, 3 rain
+      const live = year && !ms && (still || !calm.matches); if (live) bloomTo = 0;
       const S = fit.scale; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); place(p, now, S, fit.x, fit.y);
       const born = 1 - smooth(0.1, 0.2, p); if (born > 0) { c.globalAlpha = born; c.fillStyle = col.bark; c.beginPath(); c.ellipse(fit.x, fit.y - S * 0.008, S * 0.034, S * 0.022, -0.35, 0, 7); c.fill(); c.globalAlpha = 1; }
       c.strokeStyle = col.bark; c.lineCap = "round"; const thick = 0.25 + 0.75 * p;
@@ -85,7 +86,7 @@
       const big = (o.leaf ?? 1) * (counted ? counted.big : 1);
       for (const l of leaves) {
         const gone = live && l.tone < 0.4 && (sea > 2.1 + l.tone || sea < wood - l.tone);   // it never stands bare: only the oldest leaves fall
-        if (gone && l.s > 0.6 && sea > 2) { if (Math.random() < 0.5) drop(l, now - 3e3, tint(l)); else l.s = 0.5; }
+        if (gone && l.s > 0.6 && sea > 2 && !calm.matches) { if (Math.random() < 0.5) drop(l, now - 3e3, tint(l)); else l.s = 0.5; }
         const want = gone ? 0 : l.hold > now ? 0 : counted ? (l.slot !== undefined && l.slot < counted.done ? 1 : 0) : p >= l.birth && !(p > l.until) ? 1 : 0;
         if (calm.matches || o.instant) l.s = want; else if (l.s !== want || l.v) { const f = (want - l.s) * 0.00016 - l.v * 0.016; l.v += f * dt; l.s += l.v * dt; if (Math.abs(want - l.s) < 0.004 && Math.abs(l.v) < 0.0004) { l.s = want; l.v = 0; } else busy = true; } if (l.hold > now) busy = true;
         if (l.s <= 0.02) continue; const [x, y, a] = spot(l), near = Math.max(0, 1 - Math.hypot(x - mx, y - my) / 60);
@@ -116,7 +117,8 @@
       },
       gust(v = 1) { if (!calm.matches) { wind = clamp(wind + v, -2.2, 2.2); wake(); } return api; },
       shed(n = 10) { if (calm.matches || !fit) return api; const on = leaves.filter((l) => l.s > 0.6), now = performance.now(); for (let i = 0; i < n && on.length; i++) drop(on.splice((Math.random() * on.length) | 0, 1)[0], now); wake(); return api; },
-      year(v = true) { if (v && !year) { sea = 0; wood = 0; setTimeout(() => { wood = 0.75; }, 9000); } if (!v) bloomTo = 0; year = v; wake(); return api; },
+      year(v = true) { if (v && !year) { sea = 0; wood = 0; setTimeout(() => { wood = 0.75; }, 9000); } if (!v) { bloomTo = 0; still = false; } year = v; wake(); return api; },
+      go(i) { api.year(true); still = true; sea = [0.02, 1.3, 2.05, 3][i]; if (calm.matches) { sea = [0.8, 1.6, 2.1, 3.5][i]; wood = 0.75; } wake(); return api; },
       get season() { return year ? sea : -1; },
       bloom(v) { bloomTo = v ? 1 : 0; wake(); return api; },
       at(x, y) { const l = nearest(x, y, 22); if (l !== hot) { hot = l; wake(); } return l && l.slot !== undefined ? l.slot : -1; },

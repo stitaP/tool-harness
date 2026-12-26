@@ -2,6 +2,7 @@
 # GitHub's machine does the work and opens a draft pull request. Nothing runs on your computer or phone.
 # Needs one secret in this repository: BUILDBANYAN_KEY, the key of your AI service.
 name: BuildBanyan
+run-name: "BuildBanyan #${{ github.event.issue.number }}"
 on:
   issues:
     types: [labeled]

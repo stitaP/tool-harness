@@ -5,7 +5,7 @@ import { tools } from "./tools.js";
 import { share } from "./share.js";
 import { FRUIT_COLORS, still } from "./life.js";
 const $ = (s) => document.querySelector(s);
-const tree = window.StitapTree($("#tree"), { seed: 7 }), stage = $("#demo"), slider = $("#growth"), list = $("#steps"), site = builder($("#site"));
+const tree = window.StitapTree($("#tree"), { seed: 7, season: 8000 }), stage = $("#demo"), slider = $("#growth"), list = $("#steps"), site = builder($("#site"));
 const parts = document.querySelectorAll(".parts li");   // each part of the tree is named as a part of a program while it grows
 const JOBS = {
   shop: ["Plan the shop. You approve the plan", "Build the product pages and the cart", "Test: the Pay button does nothing. Sent back", "Fix the button and test again", "Check that everything built earlier still works", "Save the work. The shop is done"],
@@ -14,7 +14,7 @@ const JOBS = {
 };
 const AT = [0.2, 0.42, 0.52, 0.72, 0.88, 1], FAIL = 2; let timer = 0, step = -1, year = 0;   // when the job is done, the tree goes on through the seasons
 function show(g) {
-  stage.style.setProperty("--g", g); for (const l of parts) l.classList.toggle("in", !l.classList.contains("rain") && g >= +l.dataset.from); slider.value = Math.round(g * 100); const now = AT.findIndex((a) => g < a - 0.004), n = now < 0 ? AT.length : now;
+  stage.style.setProperty("--g", g); for (const l of parts) l.classList.toggle("in", g >= +l.dataset.from); slider.value = Math.round(g * 100); const now = AT.findIndex((a) => g < a - 0.004), n = now < 0 ? AT.length : now;
   site.stage(n); [...list.children].forEach((li, i) => { li.className = i < n ? (i === FAIL && n === FAIL + 1 ? "no" : "ok") : i === n && g > 0 ? "now" : ""; });
   slider.setAttribute("aria-valuetext", n === AT.length ? "Full tree: the job is done" : `${Math.round(g * 100)} percent grown. ${n ? "Finished: " + list.children[n - 1].textContent : "A seed"}`); if (g >= 1) { if (still()) tree.bloom(true); else clearTimeout(year), year = setTimeout(() => tree.year(true), 1700); } else { clearTimeout(year); tree.year(false).bloom(false); }
 }
@@ -43,5 +43,10 @@ if (!still()) { let due = false; const stem = () => { due = false; const r = way
   kinds.forEach((k, i) => { k.style.setProperty("--hue", FRUIT_COLORS[i]); k.onpointerenter = () => { held = true; lit(i); }; k.onpointerleave = () => { held = false; }; }); c.addEventListener("fruit", (e) => { held = e.detail >= 0; if (held) lit(e.detail); });
   new IntersectionObserver((e) => { clearInterval(turn); if (e[e.length - 1].isIntersecting) turn = setInterval(() => { if (!held && !still()) lit((on + 1) % kinds.length); }, 2600); }, { threshold: 0.4 }).observe(c); document.addEventListener("stillness", () => { if (still()) lit(-1); }); }
 
-/* the year of a project: the step lights up with the season the tree is in, and the rain is named while it falls */
-{ const steps = document.querySelectorAll(".year li"), rain = $(".parts .rain"); let was = -2; setInterval(() => { if (document.hidden) return; const s = still() ? -1 : Math.floor(tree.season); if (s === was) return; was = s; steps.forEach((e, i) => e.classList.toggle("on", i === s)); rain.classList.toggle("in", s === 3); }, 300); }
+/* the year of a project: the sky, the names on the tree and the step below it follow the season. Click a season to go there */
+{ const steps = [...document.querySelectorAll(".year button")], told = [...document.querySelectorAll(".told p")], names = JSON.parse($("#seasons").textContent), usual = [...parts].map((l) => [l.children[0].textContent, l.children[1].textContent]); let was = -2, swap = 0;
+  const name = (s) => [...parts].forEach((l, i) => { const [b, t] = s < 0 ? usual[i] : names[s][l.classList[0]]; l.children[0].textContent = b; l.children[1].textContent = t; });
+  const follow = () => { const s = Math.floor(tree.season); if (s === was) return; const first = was === -2; was = s; steps.forEach((e, i) => e.setAttribute("aria-pressed", i === s)); told.forEach((e, i) => e.classList.toggle("on", i === Math.max(0, s))); if (s < 0) delete stage.dataset.season; else stage.dataset.season = s;
+    clearTimeout(swap); if (first || still()) return name(s); stage.classList.add("turning"); swap = setTimeout(() => { name(s); stage.classList.remove("turning"); }, 320); };
+  steps.forEach((e, i) => { e.onclick = () => { clearTimeout(timer); clearTimeout(year); step = AT.length; if (tree.p < 1) { tree.grow(1, 900); show(1); clearTimeout(year); } tree.bloom(false).go(i); follow(); }; });
+  setInterval(() => { if (!document.hidden) follow(); }, 200); follow(); }
