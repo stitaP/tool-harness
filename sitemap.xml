@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<url><loc>https://stitap.github.io/tool-harness/</loc></url>
+<url><loc>https://stitap.github.io/tool-harness/ai-agent-swarm.html</loc></url>
+<url><loc>https://stitap.github.io/tool-harness/faq.html</loc></url>
+<url><loc>https://stitap.github.io/tool-harness/fine-tune-lora.html</loc></url>
+<url><loc>https://stitap.github.io/tool-harness/install.html</loc></url>
+<url><loc>https://stitap.github.io/tool-harness/privacy.html</loc></url>
+<url><loc>https://stitap.github.io/tool-harness/run-gguf.html</loc></url>
+<url><loc>https://stitap.github.io/tool-harness/rust-inference-engine.html</loc></url>
+<url><loc>https://stitap.github.io/tool-harness/guides/</loc></url>
+</urlset>

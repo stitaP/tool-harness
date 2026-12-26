@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How to load and run a GGUF file locally with an AI agent | stitaP</title>
+<meta name="description" content="Download a GGUF model, load it with llama.cpp or a Rust inference engine, and give it a real AI agent with tools. Step-by-step commands for macOS, Windows and Linux.">
+<link rel="canonical" href="https://stitap.github.io/tool-harness/run-gguf.html">
+<meta property="og:type" content="website"><meta property="og:site_name" content="stitaP Tool Harness"><meta property="og:title" content="How to load and run a GGUF file locally with an AI agent"><meta property="og:description" content="Download a GGUF model, load it with llama.cpp or a Rust inference engine, and give it a real AI agent with tools. Step-by-step commands for macOS, Windows and Linux."><meta property="og:url" content="https://stitap.github.io/tool-harness/run-gguf.html"><meta property="og:image" content="https://stitap.github.io/tool-harness/assets/social.png"><meta property="og:image:alt" content="stitaP Tool Harness: run AI agents on local models"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="assets/style.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"stitaP Tool Harness","item":"https://stitap.github.io/tool-harness/"},{"@type":"ListItem","position":2,"name":"Run a GGUF file","item":"https://stitap.github.io/tool-harness/run-gguf.html"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"How to load and run a GGUF file locally with an AI agent","description":"Download a GGUF model, load it with llama.cpp or a Rust inference engine, and give it a real AI agent with tools. Step-by-step commands for macOS, Windows and Linux.","url":"https://stitap.github.io/tool-harness/run-gguf.html"}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap"><a class="brand" href="./">stitaP Tool Harness</a>
+<nav aria-label="Main"><a href="install.html">Install</a><a href="run-gguf.html" aria-current="page">Run a GGUF file</a><a href="rust-inference-engine.html">Rust engine</a><a href="fine-tune-lora.html">Fine-tuning</a><a href="ai-agent-swarm.html">Agent swarm</a><a href="faq.html">FAQ</a><a href="https://github.com/stitaP/tool-harness">GitHub</a></nav>
+<a class="btn" href="guides/">Guides</a></div></header>
+<main id="main" class="wrap doc"><h1 id="how-to-load-and-run-a-gguf-file">How to load and run a GGUF file</h1>
+<p>A GGUF file holds a language model's weights, tokenizer and settings in one file. The tool harness loads it, starts a local model server and connects an AI agent to it. Nothing leaves your computer.</p>
+<h2 id="1-pick-a-file-that-fits">1. Pick a file that fits</h2>
+<p>The whole model and its working memory must fit in RAM (or GPU memory). A good first choice is a 4-bit file, marked <code>Q4_0</code> or <code>Q4_K_M</code>.</p>
+<div class="table" tabindex="0"><table><thead><tr><th scope="col">Memory</th><th scope="col">Model size to look for</th><th scope="col">Example</th></tr></thead><tbody><tr><td>8 GB</td><td>up to about 3 GB</td><td>Qwen3-4B-Instruct-2507 <code>Q4_0</code>, 2.4 GB</td></tr><tr><td>16 GB</td><td>up to about 9 GB</td><td>an 8B model at <code>Q4_K_M</code></td></tr><tr><td>32 GB</td><td>up to about 20 GB</td><td>Qwen3-Coder-30B-A3B <code>Q4_K_M</code></td></tr></tbody></table></div>
+<h2 id="2-download-it">2. Download it</h2>
+<pre tabindex="0" data-lang="bash"><code>mkdir -p ~/models
+curl -L -C - -o ~/models/Qwen3-4B-Instruct-2507-Q4_0.gguf \
+  https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_0.gguf</code></pre>
+<p>If the download stops, run the same command again to continue. The starter also finds any <code>.gguf</code> file you already keep in <code>~/models</code>.</p>
+<h2 id="3-load-it-and-start-the-agent">3. Load it and start the agent</h2>
+<p>With llama.cpp:</p>
+<pre tabindex="0" data-lang="bash"><code>./start.sh --model ~/models/Qwen3-4B-Instruct-2507-Q4_0.gguf</code></pre>
+<p>With the <a href="rust-inference-engine.html">stitaP Rust engine</a>:</p>
+<pre tabindex="0" data-lang="bash"><code>./start.sh engine setup
+./start.sh --model ~/models/Qwen3-4B-Instruct-2507-Q4_0.gguf --engine rie</code></pre>
+<p>Both commands start the model server, measure its speed, connect the agent and open the chat at <code>http://127.0.0.1:7420</code>.</p>
+<h2 id="4-or-ask-the-file-one-question">4. Or ask the file one question</h2>
+<p>This runs the model without the agent:</p>
+<pre tabindex="0" data-lang="bash"><code>./start.sh engine run ~/models/Qwen3-4B-Instruct-2507-Q4_0.gguf &quot;Explain what a GGUF file is&quot;</code></pre>
+<h2 id="5-use-the-same-model-from-other-apps">5. Use the same model from other apps</h2>
+<p>While it runs, the model server speaks the OpenAI API at <code>http://127.0.0.1:8081/v1</code>:</p>
+<pre tabindex="0" data-lang="bash"><code>curl http://127.0.0.1:8081/v1/chat/completions -H &quot;content-type: application/json&quot; \
+  -d '{&quot;messages&quot;:[{&quot;role&quot;:&quot;user&quot;,&quot;content&quot;:&quot;Hello&quot;}]}'</code></pre>
+<h2 id="settings-worth-knowing">Settings worth knowing</h2>
+<div class="table" tabindex="0"><table><thead><tr><th scope="col">Setting</th><th scope="col">What it does</th></tr></thead><tbody><tr><td><code>CTX=8192</code></td><td>Smaller context, less memory. Example: <code>CTX=8192 ./start.sh --model file.gguf</code></td></tr><tr><td><code>KV=q4_0</code></td><td>Halves the memory used by the context, with a small loss of accuracy</td></tr><tr><td><code>THREADS=4</code></td><td>Number of CPU threads</td></tr><tr><td><code>PORT=8082</code></td><td>Port of the model server</td></tr></tbody></table></div>
+<h2 id="common-problems">Common problems</h2>
+<div class="table" tabindex="0"><table><thead><tr><th scope="col">Problem</th><th scope="col">Fix</th></tr></thead><tbody><tr><td>The model server stops right after starting</td><td>Not enough memory: choose a smaller file or set <code>CTX=8192</code></td></tr><tr><td>The file is larger than your RAM</td><td>The starter refuses it, because it would run at about 1 token per second. Choose a smaller file</td></tr><tr><td>Replies are slow</td><td>Use a smaller model, close other apps, or type <code>/compact</code> in a long chat</td></tr><tr><td>The Rust engine rejects the file</td><td>Some formats, such as <code>IQ</code> quantizations, are not supported. Use <code>Q4_0</code> or <code>Q4_K_M</code>, or llama.cpp</td></tr></tbody></table></div>
+</main>
+<footer><div class="wrap"><nav aria-label="Footer"><a href="install.html">Install</a><a href="run-gguf.html">Run a GGUF file</a><a href="rust-inference-engine.html">Rust engine</a><a href="fine-tune-lora.html">Fine-tuning</a><a href="ai-agent-swarm.html">Agent swarm</a><a href="faq.html">FAQ</a><a href="privacy.html">Privacy</a><a href="https://github.com/stitaP/tool-harness/issues">Report a problem</a></nav>
+Free for noncommercial use under the PolyForm Noncommercial license. Commercial use needs a separate license.</div></footer>
+<script type="module" src="assets/site.js"></script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tool harness questions and answers | stitaP</title>
+<meta name="description" content="What is a tool harness? Can small local LLMs use tools? Is it free? Short answers about the stitaP Tool Harness.">
+<link rel="canonical" href="https://stitap.github.io/tool-harness/faq.html">
+<meta property="og:type" content="website"><meta property="og:site_name" content="stitaP Tool Harness"><meta property="og:title" content="Tool harness questions and answers"><meta property="og:description" content="What is a tool harness? Can small local LLMs use tools? Is it free? Short answers about the stitaP Tool Harness."><meta property="og:url" content="https://stitap.github.io/tool-harness/faq.html"><meta property="og:image" content="https://stitap.github.io/tool-harness/assets/social.png"><meta property="og:image:alt" content="stitaP Tool Harness: run AI agents on local models"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="assets/style.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"stitaP Tool Harness","item":"https://stitap.github.io/tool-harness/"},{"@type":"ListItem","position":2,"name":"FAQ","item":"https://stitap.github.io/tool-harness/faq.html"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What is a tool harness?","acceptedAnswer":{"@type":"Answer","text":"\u003cp>A tool harness is the software around a language model that lets it act. It gives the model tools such as a terminal, files and a browser, runs the calls it makes, checks the results and keeps it working until the task is done.\u003c/p>\n"}},{"@type":"Question","name":"Can small local models really use tools?","acceptedAnswer":{"@type":"Answer","text":"\u003cp>Yes, with help. The harness offers a small model only the tools it needs, repairs common mistakes in tool calls, and checks the work itself instead of trusting the model's word. It works with models from about 4B parameters up.\u003c/p>\n"}},{"@type":"Question","name":"Does it work offline?","acceptedAnswer":{"@type":"Answer","text":"\u003cp>Yes, with a GGUF file on your machine. Web search, cloud models and downloads need a connection.\u003c/p>\n"}},{"@type":"Question","name":"Which models can I use?","acceptedAnswer":{"@type":"Answer","text":"\u003cp>Any GGUF file that llama.cpp or the Rust engine supports, and any server that speaks the OpenAI API: Ollama, LM Studio, vLLM and others. Anthropic's API works too.\u003c/p>\n"}},{"@type":"Question","name":"Is it free?","acceptedAnswer":{"@type":"Answer","text":"\u003cp>It is free for personal, research, education and other noncommercial use under the PolyForm Noncommercial license. Commercial use needs a separate license.\u003c/p>\n"}},{"@type":"Question","name":"Is it safe to let an agent run commands?","acceptedAnswer":{"@type":"Answer","text":"\u003cp>The agent asks before dangerous commands and keeps checkpoints you can roll back. For unattended work, use the Docker or macOS sandbox and set approvals to \u003ccode>deny\u003c/code>.\u003c/p>\n"}},{"@type":"Question","name":"Why do the full guides need a sign-up?","acceptedAnswer":{"@type":"Answer","text":"\u003cp>It tells us who uses the harness. An email address and a password are enough. Installing it, running a model and everything in the public pages need no account.\u003c/p>\n"}},{"@type":"Question","name":"Where are my chats and keys kept?","acceptedAnswer":{"@type":"Answer","text":"\u003cp>On your computer, in \u003ccode>~/.stitap\u003c/code>. Keys go in the \u003ccode>.env\u003c/code> file there and are never part of a project.\u003c/p>\n"}}]}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap"><a class="brand" href="./">stitaP Tool Harness</a>
+<nav aria-label="Main"><a href="install.html">Install</a><a href="run-gguf.html">Run a GGUF file</a><a href="rust-inference-engine.html">Rust engine</a><a href="fine-tune-lora.html">Fine-tuning</a><a href="ai-agent-swarm.html">Agent swarm</a><a href="faq.html" aria-current="page">FAQ</a><a href="https://github.com/stitaP/tool-harness">GitHub</a></nav>
+<a class="btn" href="guides/">Guides</a></div></header>
+<main id="main" class="wrap doc"><h1 id="questions-and-answers">Questions and answers</h1>
+<h2 id="what-is-a-tool-harness">What is a tool harness?</h2>
+<p>A tool harness is the software around a language model that lets it act. It gives the model tools such as a terminal, files and a browser, runs the calls it makes, checks the results and keeps it working until the task is done.</p>
+<h2 id="can-small-local-models-really-use-tools">Can small local models really use tools?</h2>
+<p>Yes, with help. The harness offers a small model only the tools it needs, repairs common mistakes in tool calls, and checks the work itself instead of trusting the model's word. It works with models from about 4B parameters up.</p>
+<h2 id="does-it-work-offline">Does it work offline?</h2>
+<p>Yes, with a GGUF file on your machine. Web search, cloud models and downloads need a connection.</p>
+<h2 id="which-models-can-i-use">Which models can I use?</h2>
+<p>Any GGUF file that llama.cpp or the Rust engine supports, and any server that speaks the OpenAI API: Ollama, LM Studio, vLLM and others. Anthropic's API works too.</p>
+<h2 id="is-it-free">Is it free?</h2>
+<p>It is free for personal, research, education and other noncommercial use under the PolyForm Noncommercial license. Commercial use needs a separate license.</p>
+<h2 id="is-it-safe-to-let-an-agent-run-commands">Is it safe to let an agent run commands?</h2>
+<p>The agent asks before dangerous commands and keeps checkpoints you can roll back. For unattended work, use the Docker or macOS sandbox and set approvals to <code>deny</code>.</p>
+<h2 id="why-do-the-full-guides-need-a-sign-up">Why do the full guides need a sign-up?</h2>
+<p>It tells us who uses the harness. An email address and a password are enough. Installing it, running a model and everything in the public pages need no account.</p>
+<h2 id="where-are-my-chats-and-keys-kept">Where are my chats and keys kept?</h2>
+<p>On your computer, in <code>~/.stitap</code>. Keys go in the <code>.env</code> file there and are never part of a project.</p>
+</main>
+<footer><div class="wrap"><nav aria-label="Footer"><a href="install.html">Install</a><a href="run-gguf.html">Run a GGUF file</a><a href="rust-inference-engine.html">Rust engine</a><a href="fine-tune-lora.html">Fine-tuning</a><a href="ai-agent-swarm.html">Agent swarm</a><a href="faq.html">FAQ</a><a href="privacy.html">Privacy</a><a href="https://github.com/stitaP/tool-harness/issues">Report a problem</a></nav>
+Free for noncommercial use under the PolyForm Noncommercial license. Commercial use needs a separate license.</div></footer>
+<script type="module" src="assets/site.js"></script>
+</body>
+</html>

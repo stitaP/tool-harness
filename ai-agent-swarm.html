@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Multi-agent AI swarm that builds software from a design document | stitaP</title>
+<meta name="description" content="Run several AI models as one team. A manager assigns each card to the best model, each works in its own git worktree, and a card is done only when its tests pass.">
+<link rel="canonical" href="https://stitap.github.io/tool-harness/ai-agent-swarm.html">
+<meta property="og:type" content="website"><meta property="og:site_name" content="stitaP Tool Harness"><meta property="og:title" content="Multi-agent AI swarm that builds software from a design document"><meta property="og:description" content="Run several AI models as one team. A manager assigns each card to the best model, each works in its own git worktree, and a card is done only when its tests pass."><meta property="og:url" content="https://stitap.github.io/tool-harness/ai-agent-swarm.html"><meta property="og:image" content="https://stitap.github.io/tool-harness/assets/social.png"><meta property="og:image:alt" content="stitaP Tool Harness: run AI agents on local models"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="assets/style.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"stitaP Tool Harness","item":"https://stitap.github.io/tool-harness/"},{"@type":"ListItem","position":2,"name":"Agent swarm","item":"https://stitap.github.io/tool-harness/ai-agent-swarm.html"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Multi-agent AI swarm that builds software from a design document","description":"Run several AI models as one team. A manager assigns each card to the best model, each works in its own git worktree, and a card is done only when its tests pass.","url":"https://stitap.github.io/tool-harness/ai-agent-swarm.html"}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap"><a class="brand" href="./">stitaP Tool Harness</a>
+<nav aria-label="Main"><a href="install.html">Install</a><a href="run-gguf.html">Run a GGUF file</a><a href="rust-inference-engine.html">Rust engine</a><a href="fine-tune-lora.html">Fine-tuning</a><a href="ai-agent-swarm.html" aria-current="page">Agent swarm</a><a href="faq.html">FAQ</a><a href="https://github.com/stitaP/tool-harness">GitHub</a></nav>
+<a class="btn" href="guides/">Guides</a></div></header>
+<main id="main" class="wrap doc"><h1 id="several-ai-models-one-project">Several AI models, one project</h1>
+<p>Give the harness a design document. It plans the work as cards on a board, you approve the plan, and a team of models builds it. Each card goes to the model with the best record for that kind of work.</p>
+<pre tabindex="0" data-lang="bash"><code>harness -p swarm kanban design spec.md --project ~/work/my-app
+harness -p swarm kanban approve &quot;&lt;board name&gt;&quot;
+harness -p swarm kanban swarm
+harness -p swarm serve          # then open http://127.0.0.1:7420/swarm to watch</code></pre>
+<h2 id="what-keeps-the-work-honest">What keeps the work honest</h2>
+<ul><li><strong>A card is done only when its own test passes</strong> and the tests of every finished card still pass.</li><li><strong>Empty tests are refused.</strong> A test that only checks that a file exists does not count.</li><li><strong>Every card works in its own git worktree</strong>, so two models never overwrite each other.</li><li><strong>Finished modules are reused.</strong> The next card sees what already exists before it writes anything new.</li><li><strong>A model that keeps failing is benched</strong>, and its cards move to others.</li></ul>
+<h2 id="what-it-has-built">What it has built</h2>
+<ul><li>Two complete web applications, finished on their boards: one of 153 tickets and one of 80.</li><li>A cookie company's system: an owner console, team apps, a customer shop, payments and delivery routes. The code is in <a href="https://github.com/stitaP/tool-harness/tree/main/examples/oat-and-ember-bakes">examples</a>, with fictional names and details.</li></ul>
+<p>These builds still needed a person at times, for example to correct a card that could not be completed as written.</p>
+<h2 id="reuse-saves-real-work">Reuse saves real work</h2>
+<p>We gave a local 30B model the same four tasks with and without short how-to pages about existing modules. With them it made <strong>28% fewer model calls</strong> and read <strong>30% fewer prompt tokens</strong>. This was one run of each, so treat it as a signal. The numbers are in <a href="https://github.com/stitaP/tool-harness/tree/main/bench/models">bench/models</a>.</p>
+<p>You can use local models, cloud APIs or both. Each agent has its own key, stored outside the repository.</p>
+</main>
+<footer><div class="wrap"><nav aria-label="Footer"><a href="install.html">Install</a><a href="run-gguf.html">Run a GGUF file</a><a href="rust-inference-engine.html">Rust engine</a><a href="fine-tune-lora.html">Fine-tuning</a><a href="ai-agent-swarm.html">Agent swarm</a><a href="faq.html">FAQ</a><a href="privacy.html">Privacy</a><a href="https://github.com/stitaP/tool-harness/issues">Report a problem</a></nav>
+Free for noncommercial use under the PolyForm Noncommercial license. Commercial use needs a separate license.</div></footer>
+<script type="module" src="assets/site.js"></script>
+</body>
+</html>

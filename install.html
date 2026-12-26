@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Install the stitaP Tool Harness on macOS, Windows and Linux</title>
+<meta name="description" content="Install the stitaP Tool Harness, a local AI agent, in three commands on macOS, Windows or Linux. Prerequisites, machine check, first start.">
+<link rel="canonical" href="https://stitap.github.io/tool-harness/install.html">
+<meta property="og:type" content="website"><meta property="og:site_name" content="stitaP Tool Harness"><meta property="og:title" content="Install the stitaP Tool Harness on macOS, Windows and Linux"><meta property="og:description" content="Install the stitaP Tool Harness, a local AI agent, in three commands on macOS, Windows or Linux. Prerequisites, machine check, first start."><meta property="og:url" content="https://stitap.github.io/tool-harness/install.html"><meta property="og:image" content="https://stitap.github.io/tool-harness/assets/social.png"><meta property="og:image:alt" content="stitaP Tool Harness: run AI agents on local models"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="assets/style.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"stitaP Tool Harness","item":"https://stitap.github.io/tool-harness/"},{"@type":"ListItem","position":2,"name":"Install","item":"https://stitap.github.io/tool-harness/install.html"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Install the stitaP Tool Harness on macOS, Windows and Linux","description":"Install the stitaP Tool Harness, a local AI agent, in three commands on macOS, Windows or Linux. Prerequisites, machine check, first start.","url":"https://stitap.github.io/tool-harness/install.html"}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap"><a class="brand" href="./">stitaP Tool Harness</a>
+<nav aria-label="Main"><a href="install.html" aria-current="page">Install</a><a href="run-gguf.html">Run a GGUF file</a><a href="rust-inference-engine.html">Rust engine</a><a href="fine-tune-lora.html">Fine-tuning</a><a href="ai-agent-swarm.html">Agent swarm</a><a href="faq.html">FAQ</a><a href="https://github.com/stitaP/tool-harness">GitHub</a></nav>
+<a class="btn" href="guides/">Guides</a></div></header>
+<main id="main" class="wrap doc"><h1 id="install-the-tool-harness">Install the tool harness</h1>
+<p>You need Node.js 20.3 or newer (22 LTS recommended) and git. Everything else is optional.</p>
+<h2 id="1-install-the-prerequisites">1. Install the prerequisites</h2>
+<div class="table" tabindex="0"><table><thead><tr><th scope="col">System</th><th scope="col">Command</th></tr></thead><tbody><tr><td>macOS</td><td><code>brew install node git llama.cpp</code></td></tr><tr><td>Windows (PowerShell)</td><td><code>winget install OpenJS.NodeJS.LTS</code>, <code>winget install Git.Git</code>, <code>winget install llama.cpp</code></td></tr><tr><td>Linux</td><td>Node.js 22 from <a href="https://nodejs.org/en/download">nodejs.org</a>, <code>git</code>, and <a href="https://github.com/ggml-org/llama.cpp/releases">llama.cpp</a></td></tr></tbody></table></div>
+<p>llama.cpp is only needed to run a model file on your own machine. Skip it if you use Ollama, LM Studio, a cloud API or the <a href="rust-inference-engine.html">stitaP Rust engine</a>.</p>
+<h2 id="2-get-the-code">2. Get the code</h2>
+<pre tabindex="0" data-lang="bash"><code>git clone https://github.com/stitaP/tool-harness.git
+cd tool-harness</code></pre>
+<p>The compiled agent is included, so there is nothing to build before the first start.</p>
+<h2 id="3-check-your-machine">3. Check your machine</h2>
+<pre tabindex="0" data-lang="bash"><code>./start.sh check</code></pre>
+<p>On Windows, run <code>.\start.ps1 check</code>. Each line shows ✔ (fine), ! (optional, or needs a choice) or ✖ (must be fixed).</p>
+<h2 id="4-give-it-a-model-and-start">4. Give it a model and start</h2>
+<p>Use a model file on your machine:</p>
+<pre tabindex="0" data-lang="bash"><code>./start.sh --model ~/models/Qwen3-4B-Instruct-2507-Q4_0.gguf</code></pre>
+<p>Or connect a model server or cloud API, then start:</p>
+<pre tabindex="0" data-lang="bash"><code>./start.sh setup
+./start.sh</code></pre>
+<p>The web chat opens at <code>http://127.0.0.1:7420</code>. Press Ctrl-C in the terminal to stop it.</p>
+<h2 id="5-try-a-first-task">5. Try a first task</h2>
+<p>Click <strong>📁</strong>, choose a project folder, then type:</p>
+<blockquote><p>Create a small Express app with a /health route and a test, then run the test.</p>
+</blockquote>
+<h2 id="if-something-fails">If something fails</h2>
+<div class="table" tabindex="0"><table><thead><tr><th scope="col">Message</th><th scope="col">Fix</th></tr></thead><tbody><tr><td><code>Node.js is not installed</code></td><td>Install Node.js, then open a new terminal</td></tr><tr><td><code>llama-server not found</code></td><td>Install llama.cpp, or use <code>--engine rie</code></td></tr><tr><td><code>port 7420 is in use</code></td><td>Stop the other copy, or add <code>--port 7421</code></td></tr><tr><td>PowerShell says scripts are disabled</td><td><code>powershell -ExecutionPolicy Bypass -File .\start.ps1</code></td></tr></tbody></table></div>
+<p>Next: <a href="run-gguf.html">run a GGUF file</a>, or <a href="guides/">sign up free</a> for the configuration reference and the full troubleshooting guide.</p>
+</main>
+<footer><div class="wrap"><nav aria-label="Footer"><a href="install.html">Install</a><a href="run-gguf.html">Run a GGUF file</a><a href="rust-inference-engine.html">Rust engine</a><a href="fine-tune-lora.html">Fine-tuning</a><a href="ai-agent-swarm.html">Agent swarm</a><a href="faq.html">FAQ</a><a href="privacy.html">Privacy</a><a href="https://github.com/stitaP/tool-harness/issues">Report a problem</a></nav>
+Free for noncommercial use under the PolyForm Noncommercial license. Commercial use needs a separate license.</div></footer>
+<script type="module" src="assets/site.js"></script>
+</body>
+</html>

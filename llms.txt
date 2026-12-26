@@ -1,0 +1,17 @@
+# stitaP Tool Harness
+
+> An AI tool harness that does the work on your own computer: it plans, builds, tests and fixes its mistakes. Run AI agents on local LLMs and GGUF files, with our own Rust engine.
+
+## Pages
+
+- [Install the stitaP Tool Harness on macOS, Windows and Linux](https://stitap.github.io/tool-harness/install.html): Install the stitaP Tool Harness, a local AI agent, in three commands on macOS, Windows or Linux. Prerequisites, machine check, first start.
+- [How to load and run a GGUF file locally with an AI agent](https://stitap.github.io/tool-harness/run-gguf.html): Download a GGUF model, load it with llama.cpp or a Rust inference engine, and give it a real AI agent with tools. Step-by-step commands for macOS, Windows and Linux.
+- [Rust inference engine for GGUF models, with an OpenAI-compatible server](https://stitap.github.io/tool-harness/rust-inference-engine.html): RIE is a from-scratch Rust inference engine for GGUF models. CPU kernels for ARM and x86, an OpenAI-compatible server, valid tool calls and LoRA adapters. Built into the stitaP Tool Harness.
+- [Fine-tune a small LLM on your own documents, on your own computer](https://stitap.github.io/tool-harness/fine-tune-lora.html): Turn a manual into a checked training set, train a LoRA adapter on your CPU with a Rust trainer, and test it on questions it has never seen. All driven by the stitaP Tool Harness.
+- [Multi-agent AI swarm that builds software from a design document](https://stitap.github.io/tool-harness/ai-agent-swarm.html): Run several AI models as one team. A manager assigns each card to the best model, each works in its own git worktree, and a card is done only when its tests pass.
+- [Tool harness questions and answers](https://stitap.github.io/tool-harness/faq.html): What is a tool harness? Can small local LLMs use tools? Is it free? Short answers about the stitaP Tool Harness.
+
+## Source
+
+- [Tool harness](https://github.com/stitaP/tool-harness)
+- [Rust inference engine](https://github.com/olapwriter-prog/Rust_Interference_engine)

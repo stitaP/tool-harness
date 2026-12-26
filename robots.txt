@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://stitap.github.io/tool-harness/sitemap.xml

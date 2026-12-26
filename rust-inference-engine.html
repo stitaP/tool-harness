@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rust inference engine for GGUF models, with an OpenAI-compatible server | stitaP</title>
+<meta name="description" content="RIE is a from-scratch Rust inference engine for GGUF models. CPU kernels for ARM and x86, an OpenAI-compatible server, valid tool calls and LoRA adapters. Built into the stitaP Tool Harness.">
+<link rel="canonical" href="https://stitap.github.io/tool-harness/rust-inference-engine.html">
+<meta property="og:type" content="website"><meta property="og:site_name" content="stitaP Tool Harness"><meta property="og:title" content="Rust inference engine for GGUF models, with an OpenAI-compatible server"><meta property="og:description" content="RIE is a from-scratch Rust inference engine for GGUF models. CPU kernels for ARM and x86, an OpenAI-compatible server, valid tool calls and LoRA adapters. Built into the stitaP Tool Harness."><meta property="og:url" content="https://stitap.github.io/tool-harness/rust-inference-engine.html"><meta property="og:image" content="https://stitap.github.io/tool-harness/assets/social.png"><meta property="og:image:alt" content="stitaP Tool Harness: run AI agents on local models"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="assets/style.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"stitaP Tool Harness","item":"https://stitap.github.io/tool-harness/"},{"@type":"ListItem","position":2,"name":"Rust engine","item":"https://stitap.github.io/tool-harness/rust-inference-engine.html"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Rust inference engine for GGUF models, with an OpenAI-compatible server","description":"RIE is a from-scratch Rust inference engine for GGUF models. CPU kernels for ARM and x86, an OpenAI-compatible server, valid tool calls and LoRA adapters. Built into the stitaP Tool Harness.","url":"https://stitap.github.io/tool-harness/rust-inference-engine.html"}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap"><a class="brand" href="./">stitaP Tool Harness</a>
+<nav aria-label="Main"><a href="install.html">Install</a><a href="run-gguf.html">Run a GGUF file</a><a href="rust-inference-engine.html" aria-current="page">Rust engine</a><a href="fine-tune-lora.html">Fine-tuning</a><a href="ai-agent-swarm.html">Agent swarm</a><a href="faq.html">FAQ</a><a href="https://github.com/stitaP/tool-harness">GitHub</a></nav>
+<a class="btn" href="guides/">Guides</a></div></header>
+<main id="main" class="wrap doc"><h1 id="the-stitap-rust-inference-engine">The stitaP Rust inference engine</h1>
+<p>RIE is our own LLM inference engine, written from scratch in Rust. It loads standard GGUF files and serves them through an OpenAI-compatible API, so the harness can use it in place of llama.cpp. The source is on <a href="https://github.com/olapwriter-prog/Rust_Interference_engine">GitHub</a>.</p>
+<h2 id="install-it-from-the-harness">Install it from the harness</h2>
+<p>You need <a href="https://rustup.rs">Rust</a> and git. The command downloads a fixed version of the source, builds it and puts the programs in <code>~/.stitap/engine/bin</code>.</p>
+<pre tabindex="0" data-lang="bash"><code>./start.sh engine setup
+./start.sh engine status</code></pre>
+<h2 id="use-it">Use it</h2>
+<pre tabindex="0" data-lang="bash"><code>./start.sh --model model.gguf --engine rie          # agent and web chat on the Rust engine
+./start.sh engine run model.gguf &quot;Your question&quot;    # one answer, no agent</code></pre>
+<p>Or run the server yourself:</p>
+<pre tabindex="0" data-lang="bash"><code>~/.stitap/engine/bin/rie-server -m model.gguf -c 8192 --port 8080</code></pre>
+<h2 id="what-it-does">What it does</h2>
+<ul><li><strong>Reads GGUF directly.</strong> Llama, Qwen2.5, Qwen3, Gemma, Phi, Granite, Mistral and SmolLM families, including several mixture-of-experts models.</li><li><strong>Picks the fastest CPU path at run time.</strong> NEON, dotprod and i8mm on ARM; AVX2 on x86.</li><li><strong>Keeps tool calls valid.</strong> The server restricts the model's output to the grammar of the tools on offer, so a small model cannot produce broken JSON or an unknown tool name.</li><li><strong>Uses less memory for long chats.</strong> The context can be stored in 8-bit or 4-bit form.</li><li><strong>Loads LoRA adapters.</strong> Add <code>--lora adapter.gguf</code> to serve a <a href="fine-tune-lora.html">fine-tuned model</a>.</li></ul>
+<h2 id="speed">Speed</h2>
+<p>Measured on an Apple M4 with 4 CPU threads, using <code>rie bench</code> and SmolLM2-360M-Instruct Q4_K_M: <strong>260 tokens/s</strong> reading a prompt and <strong>174 tokens/s</strong> writing. Larger models are slower. Measure your own file:</p>
+<pre tabindex="0" data-lang="bash"><code>~/.stitap/engine/bin/rie bench -m model.gguf</code></pre>
+<h2 id="rust-engine-or-llamacpp">Rust engine or llama.cpp?</h2>
+<div class="table" tabindex="0"><table><thead><tr><th scope="col"></th><th scope="col">Rust engine</th><th scope="col">llama.cpp</th></tr></thead><tbody><tr><td>Runs on</td><td>CPU by default; GPU support is an optional build</td><td>CPU and GPU</td></tr><tr><td>Context size</td><td>16,384 tokens or the model's limit, whichever is lower</td><td>Fitted to free memory</td></tr><tr><td>Model support</td><td>The families listed above</td><td>Wider</td></tr><tr><td>Best for</td><td>Small models, valid tool calls, serving your own adapters</td><td>Large models on a GPU</td></tr></tbody></table></div>
+<p>llama.cpp stays the default in the harness. Choose the Rust engine with <code>--engine rie</code>.</p>
+</main>
+<footer><div class="wrap"><nav aria-label="Footer"><a href="install.html">Install</a><a href="run-gguf.html">Run a GGUF file</a><a href="rust-inference-engine.html">Rust engine</a><a href="fine-tune-lora.html">Fine-tuning</a><a href="ai-agent-swarm.html">Agent swarm</a><a href="faq.html">FAQ</a><a href="privacy.html">Privacy</a><a href="https://github.com/stitaP/tool-harness/issues">Report a problem</a></nav>
+Free for noncommercial use under the PolyForm Noncommercial license. Commercial use needs a separate license.</div></footer>
+<script type="module" src="assets/site.js"></script>
+</body>
+</html>
