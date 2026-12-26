@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * The stitaP Rust engine and trainer: install, check, seal.
+ * The programs that run and train models (Rust): install, check, seal.
  *
  *   ./start.sh engine setup [--gpu] [--with-trainer]   download and build rie + rie-server (and the trainer when you have its key)
  *   ./start.sh engine status                           which binaries the harness will use
@@ -79,9 +79,9 @@ function build(src, args, names) {
 }
 
 function setup(args) {
-  for (const [c, how] of [["git", "https://git-scm.com"], ["cargo", "https://rustup.rs"]]) if (!has(c)) throw new Error(`${c} was not found. Install it from ${how}, open a new terminal and try again.`);
+  for (const [c, how] of [["git", "https://git-scm.com"], ["cargo", "https://rustup.rs"]]) if (!has(c)) throw new Error(`${c === "cargo" ? "Rust" : c} was not found. Install it from ${how}, open a new terminal and try again.`);
   const src = join(engineDir(), "src", "inference"); mkdirSync(src, { recursive: true });
-  say(`Rust inference engine: ${ENGINE_REPO} @ ${ENGINE_COMMIT.slice(0, 7)}`);
+  say(`Model runner: ${ENGINE_REPO} @ ${ENGINE_COMMIT.slice(0, 7)}`);
   if (!existsSync(join(src, ".git"))) must("git", ["init", "-q"], { cwd: src });
   must("git", ["fetch", "-q", "--depth", "1", ENGINE_REPO, ENGINE_COMMIT], { cwd: src });
   must("git", ["checkout", "-q", "--detach", ENGINE_COMMIT], { cwd: src });
@@ -89,9 +89,9 @@ function setup(args) {
 
   const key = readKey();
   if (!args.includes("--with-trainer")) { say(key ? "Add --with-trainer to build the trainer too." : "Trainer: not built (it needs an access key; ask the maintainers)."); return; }
-  if (!key) throw new Error(`the trainer needs its access key in ${keyFile()} or STITAP_TRAINER_KEY. The engine itself is ready.`);
+  if (!key) throw new Error(`the trainer needs its access key in ${keyFile()} or STITAP_TRAINER_KEY. Running models already works.`);
   if (!existsSync(SEALED)) throw new Error(`missing ${SEALED}`);
-  say("Rust trainer: opening the sealed sources");
+  say("Trainer: opening the sealed sources");
   const tar = unseal(readFileSync(SEALED), key);
   const tsrc = join(engineDir(), "src", "trainer"); mkdirSync(tsrc, { recursive: true });
   must("tar", ["-xzf", "-", "-C", tsrc], { input: tar, stdio: ["pipe", "inherit", "inherit"] });
@@ -127,8 +127,8 @@ export function engineCommand(args) {
   if (cmd === "status") return status();
   if (cmd === "seal") return sealTrainer(rest[0]);
   if (cmd === "run") {
+    if (rest.length >= 2 && !engineBinary("rie")) { say("First run: preparing the harness to run model files. This takes a few minutes and happens once."); setup([]); }
     const rie = engineBinary("rie");
-    if (!rie) throw new Error("the engine is not installed yet: ./start.sh engine setup");
     if (rest.length < 2) throw new Error('usage: ./start.sh engine run <model.gguf> "prompt"');
     return must(rie, ["run", "-m", resolve(rest[0]), "--chat", "-p", rest[1], ...rest.slice(2)]);
   }

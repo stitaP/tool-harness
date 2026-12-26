@@ -4,7 +4,7 @@ import { truncateMiddle } from "../util/misc.js";
 import type { Runtime } from "../runtime/runtime.js";
 import { type Tool, obj, str, int, arr } from "./types.js";
 
-const UA = "Mozilla/5.0 (compatible; stitaP-agent/0.1; +https://github.com/stitaP/tool-harness)";
+const UA = "Mozilla/5.0 (compatible; stitaP-agent/0.1; +https://github.com/stitaP/buildbanyan)";
 
 export async function guardedFetch(rt: Runtime, url: string, init: RequestInit = {}, signal?: AbortSignal): Promise<Response> {
   const w = rt.cfg.data.web;

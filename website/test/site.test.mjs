@@ -26,19 +26,20 @@ test("markdown: text is escaped, unsafe links are dropped, pipes in code stay in
 test("every public link and anchor points at something that exists", () => {
   for (const f of html()) for (const [, h] of readFileSync(f, "utf8").replace(/<script[\s\S]*?<\/script>/g, "").matchAll(/(?:href|src)="([^"]+)"/g)) {
     if (/^(https?:|mailto:)/.test(h) || f.endsWith("404.html")) continue;
-    const [p, at] = h.split("#"); if (at && guideIds.has(at)) { assert.ok(f.includes("guides") || p === "guides/", h); continue; }
+    const [p, at] = h.split("#"); if (at && guideIds.has(at.split("/")[0])) { assert.ok(f.includes("guides") || p === "guides/", h); continue; }
     const t = p ? normalize(join(dirname(f), p)) : f; assert.ok(existsSync(t), `${f}: ${h}`); if (at) assert.ok(readFileSync(t, "utf8").includes(`id="${at}"`), `${f}: #${at}`);
   }
 });
 test("search basics: one h1, a unique title and description, canonical, valid structured data, sitemap", () => {
   const titles = new Set(), map = readFileSync(join(OUT, "sitemap.xml"), "utf8");
   for (const f of html()) {
-    const s = readFileSync(f, "utf8"), t = s.match(/<title>(.*?)<\/title>/)[1], d = s.match(/name="description" content="(.*?)"/)[1];
+    const s = readFileSync(f, "utf8"); if (s.includes('http-equiv="refresh"')) continue;   // an old address that sends visitors on
+    const t = s.match(/<title>(.*?)<\/title>/)[1], d = s.match(/name="description" content="(.*?)"/)[1];
     assert.ok(!titles.has(t), t); titles.add(t); assert.ok(d.length > 20 && d.length < 215, `${f} description ${d.length}`); assert.equal(s.match(/<h1/g).length, 1, f);
     for (const [, j] of s.matchAll(/ld\+json">([\s\S]*?)<\/script>/g)) assert.ok(JSON.parse(j)["@type"]);
     if (!f.endsWith("404.html")) assert.ok(map.includes(`<loc>${s.match(/canonical" href="(.*?)"/)[1]}</loc>`), f);
   }
-  const faq = JSON.parse(readFileSync(join(OUT, "faq.html"), "utf8").match(/ld\+json">(.*FAQPage[\s\S]*?)<\/script>/)[1]); assert.equal(faq.mainEntity.length, 8); assert.ok(faq.mainEntity.every((q) => q.acceptedAnswer.text.length > 30));
+  const faq = JSON.parse(readFileSync(join(OUT, "faq.html"), "utf8").match(/ld\+json">(.*FAQPage[\s\S]*?)<\/script>/)[1]); assert.equal(faq.mainEntity.length, 9); assert.ok(faq.mainEntity.every((q) => q.acceptedAnswer.text.length > 30));
 });
 test("no guide text reaches the public site", () => {
   const all = walk(OUT).filter((f) => !f.endsWith(".png")).map((f) => readFileSync(f, "utf8")).join("\n");
@@ -50,7 +51,7 @@ test("guides render cleanly, fit in one Firestore document, and link to each oth
     assert.ok(!/```|\u0001/.test(h.replace(/<code>[\s\S]*?<\/code>/g, "")), id);
     for (const [, x] of h.matchAll(/href="([^"]+)"/g)) assert.match(x, /^(https?:|mailto:|#)/, `${id}: ${x}`);
   }
-  assert.equal(link("agent-runtime.md#4-automation"), "#agent-runtime/4-automation"); assert.equal(link("../examples/README.md"), "https://github.com/stitaP/tool-harness/blob/main/examples/README.md");
+  assert.equal(link("agent-runtime.md#4-automation"), "#agent-runtime/4-automation"); assert.equal(link("../examples/README.md"), "https://github.com/stitaP/buildbanyan/blob/main/examples/README.md");
 });
 test("publishing: stored guides are closed to visitors and open to a signed-up reader", async () => {
   const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048, privateKeyEncoding: { type: "pkcs8", format: "pem" }, publicKeyEncoding: { type: "spki", format: "pem" } });
@@ -66,4 +67,9 @@ test("publishing: stored guides are closed to visitors and open to a signed-up r
 });
 test("the access rules in the repository allow signed-in reads only", () => {
   const r = readFileSync(join(ROOT, "website", "firestore.rules"), "utf8"); assert.match(r, /allow read: if request\.auth != null/); assert.match(r, /allow write: if false/); assert.equal(r.match(/\ballow\b/g).length, 2);
+});
+test("every guide has a moving picture with four to six short steps", async () => {
+  const { FLOWS } = await import("../assets/flow.js");
+  assert.deepEqual(Object.keys(FLOWS).sort(), [...guideIds].sort());
+  for (const [id, steps] of Object.entries(FLOWS)) { assert.ok(steps.length >= 4 && steps.length <= 6, id); for (const s of steps) assert.match(s, /^!?(doc|chat|check|cross|cards|team|tool|loop|find|chip|lock|screen|chart|save|hand|dial):.{3,50}$/, `${id}: ${s}`); }
 });

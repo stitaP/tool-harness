@@ -15,11 +15,13 @@ const pages = readdirSync(join(HERE, "pages")).filter((f) => f.endsWith(".md")).
   const [, fm, body] = readFileSync(join(HERE, "pages", f), "utf8").match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
   return { file: f.replace(".md", ".html"), body, ...Object.fromEntries(fm.split("\n").map((l) => [l.slice(0, l.indexOf(":")), l.slice(l.indexOf(":") + 1).trim()])) };
 });
-const order = ["install", "run-gguf", "rust-inference-engine", "fine-tune-lora", "ai-agent-swarm", "faq"];
+const order = ["install", "run-gguf", "fine-tune-lora", "ai-agent-swarm", "faq"];
 const nav = order.map((o) => pages.find((p) => p.file === `${o}.html`));
 
+const SPROUT = `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 29V14" stroke="var(--leaf-3)" stroke-width="3" stroke-linecap="round"/><path class="lf a" d="M16 17C5 18 2 11 3 4c8 0 13 4 13 13Z" fill="var(--leaf-1)"/><path class="lf b" d="M16 14c0-7 5-11 13-11 0 8-4 12-13 11Z" fill="var(--leaf-2)"/></svg>`;
+const LEAF = `<svg viewBox="0 0 34 26" aria-hidden="true"><path d="M0 21C5 4 18 0 34 3 31 20 17 27 0 21Z" fill="currentColor"/><path d="M0 21Q14 17 26 8" fill="none" stroke="var(--bg)" stroke-width="1.4" stroke-linecap="round" opacity=".7"/></svg>`;
 function layout({ title, description, path, body, ld = [], index = true, up = "" }) {
-  const url = `${site.url}/${path}`, full = title.includes("stitaP") ? title : `${title} | stitaP`;
+  const url = `${site.url}/${path}`, full = title.includes(site.name) ? title : `${title} | ${site.name}`;
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -27,76 +29,118 @@ function layout({ title, description, path, body, ld = [], index = true, up = ""
 <title>${esc(full)}</title>
 <meta name="description" content="${esc(description)}">
 ${index ? `<link rel="canonical" href="${url}">` : `<meta name="robots" content="noindex">`}
-<meta property="og:type" content="website"><meta property="og:site_name" content="${site.name}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${url}"><meta property="og:image" content="${site.url}/assets/social.png"><meta property="og:image:alt" content="stitaP Tool Harness: run AI agents on local models"><meta name="twitter:card" content="summary_large_image">
+<meta property="og:type" content="website"><meta property="og:site_name" content="${site.name}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${url}"><meta property="og:image" content="${site.url}/assets/social.png"><meta property="og:image:alt" content="BuildBanyan: a swarm of AI agents"><meta name="twitter:card" content="summary_large_image">
 ${site.googleVerification ? `<meta name="google-site-verification" content="${esc(site.googleVerification)}">` : ""}
 <link rel="icon" href="${up}assets/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="${up}assets/style.css">
 ${ld.map((x) => `<script type="application/ld+json">${json({ "@context": "https://schema.org", ...x })}</script>`).join("\n")}
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="top"><div class="wrap"><a class="brand" href="${up || "./"}">${site.name}</a>
-<nav aria-label="Main">${nav.map((p) => `<a href="${up}${p.file}"${p.file === path ? ' aria-current="page"' : ""}>${p.nav}</a>`).join("")}<a href="${site.repo}">GitHub</a></nav>
-<a class="btn" href="${up}guides/">Guides</a></div></header>
+<header class="top"><div class="wrap"><a class="brand" href="${up || "./"}">${SPROUT}${site.name}</a>
+<nav aria-label="Main"><a href="${up}guides/"${path && !/^(privacy|404)/.test(path) ? ' aria-current="page"' : ""}>Documentation</a></nav></div></header>
 ${body}
-<footer><div class="wrap"><nav aria-label="Footer">${nav.map((p) => `<a href="${up}${p.file}">${p.nav}</a>`).join("")}<a href="${up}privacy.html">Privacy</a><a href="${site.repo}/issues">Report a problem</a></nav>
+<footer><canvas class="meadow" id="meadow" aria-hidden="true"></canvas><div class="wrap"><nav aria-label="Footer"><a href="${up}guides/">Documentation</a><a href="${site.repo}">GitHub</a><a href="${up}privacy.html">Privacy</a><a href="${site.repo}/issues">Report a problem</a><button class="link" type="button" id="still" hidden>Stop the motion</button></nav>
 Free for noncommercial use under the PolyForm Noncommercial license. Commercial use needs a separate license.</div></footer>
-<script type="module" src="${up}assets/${path === "guides/" ? "guides" : "site"}.js"></script>
+${path === "guides/" || path === "" || body.includes('data-scene="seasons"') ? `<script src="${up}assets/tree.js"></script>\n` : ""}<script type="module" src="${up}assets/${path === "guides/" ? "guides" : "site"}.js"></script>${path === "" ? `<script type="module" src="assets/home.js"></script>` : ""}
 </body>
 </html>
 `.replace(/\n{2,}/g, "\n");
 }
-const guideList = (up = "") => `<ul class="guidelist">${guides.map((g) => `<li><h3>${g.group}</h3><ul>${g.list.map((x) => `<li><a href="${up}guides/#${x.id}">${esc(x.title)}</a></li>`).join("")}</ul></li>`).join("")}</ul>`;
+/** The picture at the top of a page: one part of a tree's life, with the page's title beside it. */
+const SCENE = {
+  "install.html": ["seed", "A seed needs water and a little time. So does the first start."],
+  "run-gguf.html": ["leaf", "A leaf turns light into food. Your computer turns a model file into finished work."],
+  "fine-tune-lora.html": ["rings", "A tree adds a ring for every year. Your model adds one for every round of learning."],
+  "ai-agent-swarm.html": ["roots", "A banyan sends down root after root. Each one becomes a trunk, and it is still one tree."],
+  "faq.html": ["fruit", "Open one small fig and hundreds of seeds are inside."],
+  "privacy.html": ["roots", "Roots take only what the tree needs. So does this website."],
+  "404.html": ["seasons", "This leaf has fallen. The tree is still here."],
+};
+const band = (kind, cap, say) => `<section class="scene ${kind}"><div class="wrap"><div class="say">${say}</div><canvas data-scene="${kind}" role="img" aria-label="${esc(cap)}"></canvas><p class="cap"><span>${esc(cap)}</span></p></div></section>`;
+/** The documentation menu: open pages first, then the guides that need the free account. The same on every documentation page. */
+const docsNav = (up, path, tree = "") => `<nav class="side" aria-label="Documentation">${tree}<details id="menu" open><summary>All documentation</summary><h2>Start here</h2><ul>${nav.map((p) => `<li><a href="${up}${p.file}"${p.file === path ? ' aria-current="page"' : ""}>${p.nav}</a></li>`).join("")}</ul>${guides.map((g) => `<h2>${g.group}</h2><ul>${g.list.map((x) => `<li><a data-id="${x.id}" data-sum="${esc(x.summary)}" href="${path ? "guides/" : ""}#${x.id}">${esc(x.title)}</a></li>`).join("")}</ul>`).join("")}</details></nav>`;
 
-const home = `<main id="main"><div class="wrap hero"><div>
-<h1>An AI team that works on your own computer</h1>
-<p class="lead">Chatbots tell you how to do the work. This one does it. Describe what you want, and it plans, builds, tests and fixes its own mistakes, with no bill for every question.</p>
-<pre tabindex="0"><code>git clone https://github.com/stitaP/tool-harness.git
-cd tool-harness
+/** The most useful tools, by what they are for: [short name on the branch, heading, tools] */
+const KINDS = [
+  ["Recording", "Sound and video", ["Records your screen, with your voice if you like", "Makes how-to videos with spoken steps and captions", "Turns text into speech and mixes sound"]],
+  ["Papers", "Papers", ["Reads and converts PDF, Word and Excel", "Reads scanned pages in Indian languages", "Saves reports as PDF, Word or Excel"]],
+  ["Numbers", "Numbers", ["Brings in tables and sums them up", "Draws charts", "Forecasts the months ahead"]],
+  ["Web", "Web", ["Searches the web and reads pages", "Clicks and fills in forms like a person", "Takes screenshots to check a page"]],
+  ["Building", "Building", ["Writes and changes code", "Runs the tests and reports what failed", "Shows past file versions and brings one back"]],
+  ["Context", "Shared context", ["Remembers you and your projects between chats", "Finds what was said and decided in earlier chats", "Gives every agent the lessons the others learned"]],
+];
+
+/** The swarm that built PortalForge: finished pieces per AI model, from its own planning board (70 pieces, 26 of them sent back at least once). */
+const CREW = [["Inkling", 1], ["GLM", 4], ["Mistral", 7], ["Laguna", 25], ["MiniMax", 19], ["Kimi", 6], ["Nemotron", 6], ["Lightning", 2]];
+
+/** What it can do: [part of the tree, heading, text, points, link text, link] */
+const CAN = [
+  ["seed", "Say what you want. It finishes the job.", "Describe the result in your own words. It works out the steps, does them, and keeps going until the job is done.", ["Makes a plan before it starts", "Tests its own work and fixes what fails", "Keeps going on long jobs without you watching"], "Try a first task", "install.html"],
+  ["leaf", "Maybe not the fastest. Always yours.", "An online service may answer sooner. Here you still get the same kind of finished, tested result, with your privacy kept and your product in your own hands.", ["Private: with your own model, your files stay on your laptop or server", "In control: you approve the plan, and you can undo file changes", "In the open: the agents' planning board shows every piece of work"], "Run it with your own model", "run-gguf.html"],
+  ["tools", "Tools that catch an agent's mistakes", "Every AI model slips. These six slips are real. They come from the records of six projects, and each one was caught by a tool before it did harm.", ["Agents asked to read or search files about 38,000 times", "They wrote or changed files about 10,600 times", "They ran tests about 6,500 times"], "Read common questions", "faq.html"],
+  ["share", "Builds on what it already made", "Before an agent writes anything new, BuildBanyan looks through your earlier projects for a part that already works. The part moves over with its notes, so the next agent starts with what the last one learned.", ["Finds a matching part for each piece of work", "Shares the notes: what it does, how to use it, what to watch for", "Sends work back when it ignores a part you already have"], "See how the agents work together", "ai-agent-swarm.html"],
+  ["orchard", "367 tools, ready to pick", "One branch, many kinds of fruit. You say what you need, and the agents pick the tool.", KINDS, "Browse the documentation", "guides/"],
+];
+
+const home = `<main id="main"><div id="demo"><div class="hero"><div class="wrap"><div class="say">
+<h1>A swarm of AI agents that builds your project</h1>
+<p class="lead">Chatbots tell you how to do the work. This one does it. Describe what you want, and the agents plan it, build it together, test it and fix their own mistakes. Run them on your laptop or on your own server.</p>
+<pre tabindex="0"><code>git clone https://github.com/stitaP/buildbanyan.git
+cd buildbanyan
 ./start.sh</code></pre>
-<div class="acts"><a class="btn" href="install.html">Install it</a><a class="btn plain" href="run-gguf.html">Run a GGUF file</a></div></div>
-<aside class="ticket" aria-label="Example: how a card is checked"><h2>Task: add a contact form</h2><p>The AI says it is finished. The harness checks for itself.</p>
-<ul><li class="no">First try: the form did not send. Sent back.</li><li>Second try: the form works</li><li>Everything built earlier still works</li><li>The work is saved</li><li><strong>Task done</strong></li></ul></aside></div>
-<div class="wrap"><h2>What it can do for you</h2><div class="ways">
-<div><h3>It finishes the job</h3><p>Give it a goal and it keeps working until the goal is met. It asks before anything risky, and you can undo its changes.</p><a href="install.html">Install and try a first task</a></div>
-<div><h3>Turn an idea into an app</h3><p>Describe it, approve the plan, and several AI models build it together. Each takes the work it does best.</p><a href="ai-agent-swarm.html">See how the team works</a></div>
-<div><h3>Keep your work with you</h3><p>Run a free AI model on your own computer. Your files stay there unless you ask it to use an online service.</p><a href="run-gguf.html">Load and run a GGUF file</a></div>
-<div><h3>Our own engine, built in Rust</h3><p>Made from scratch to help small models use their tools without mistakes that stop the work.</p><a href="rust-inference-engine.html">Meet the Rust engine</a></div>
-<div><h3>An AI that knows your business</h3><p>Teach a small model from your own manual, then test it on questions it has never seen. No graphics card needed.</p><a href="fine-tune-lora.html">See how training works</a></div>
-<div><h3>367 ready-made tools</h3><p>Documents, finance, reports, scanned pages, web browsing and more, plus links to the apps you already use.</p><a href="guides/#agent-runtime">Read the guide</a></div>
-</div><h2>What it has already built</h2><p class="lead">Two complete web applications, delivered in 153 and 80 separately tested pieces, and a whole business system for a cookie company: owner's dashboard, team apps, online shop, payments and delivery routes. A person still helped at times.</p></div>
-<div class="band"><div class="wrap"><h2>Full guides, free with an account</h2><p class="lead">Step-by-step help for setting up, solving problems and getting more done. Sign up with an email address.</p>${guideList()}<a class="btn" href="guides/">Sign up free</a></div></div></main>`;
+<div class="acts"><a class="btn" href="install.html">Get started</a><a class="btn plain" href="#can">See what it can do</a></div></div>
+<div class="stage"><div class="sun"></div><canvas id="tree" role="img" aria-label="A tree that grows from a seed as the sample job gets done"></canvas></div></div></div>
+<section class="soil" aria-label="Sample job"><div class="wrap"><div class="jobs"><h2>Watch a job grow</h2><div class="pick" id="pick"><button data-job="shop">An online shop</button><button data-job="form">A contact form</button><button data-job="report">A sales report</button></div><span class="note">A sample. <a href="guides/#project-builder/real-projects">See real projects</a></span></div>
+<div class="work"><ol class="steps" id="steps"></ol><div class="browser" id="site" role="img"></div></div><div class="scrub"><label for="growth">Drag to grow</label><input type="range" id="growth" min="0" max="100" value="0"><button class="again" id="again">Play again</button></div></div></section></div>
+<section class="swarm" id="swarm"><div class="wrap"><h2>One project.<br>A whole swarm of agents.</h2>
+<p class="lead">A banyan stands on many trunks, yet it is one tree. Hand over a design, and a swarm of AI models builds it the same way: many at once, each on its own piece, all holding up one project.</p></div>
+<canvas data-scene="swarm" data-crew="${CREW.map((x) => x[1]).join(",")}" role="img" aria-label="A banyan tree on eight trunks. Each trunk is an AI model, and each leaf is a piece of work it finished"></canvas>
+<div class="crew"><ul>${CREW.map(([n, c]) => `<li><b>${n}</b><span>${c}</span></li>`).join("")}</ul><div class="wrap"><p id="tally"><b>Eight AI models worked together on an app for making how-to videos and help guides.</b> They finished 70 pieces of it. 26 of those failed at first, went back, and were fixed. A person still helped at times.</p>
+<div class="how"><div><h3>The manager plans</h3><p>It splits the design into pieces. You approve them before work starts.</p></div><div><h3>The best model gets the job</h3><p>Each piece goes to the model that has done that kind of work well.</p></div><div><h3>Nobody gets in the way</h3><p>Every agent works in its own copy of the project.</p></div><div><h3>Stuck work moves on</h3><p>When a model keeps failing, another one takes over.</p></div></div><a class="btn" href="ai-agent-swarm.html">See how the swarm works</a></div></div></section>
+<section class="yours"><div class="wrap"><h2>Watch every piece move</h2>
+<p class="lead">This is BuildBanyan's own planning board, replaying a real afternoon: 7 December, when agents built a spreadsheet app. Failed work goes back, and nothing counts as done until it passes.</p>
+<div class="plan" id="plan" role="img" aria-label="The planning board with its six columns: waiting, ready, running, review, blocked and done. Cards move as agents take them, finish them or have them sent back."><div class="across" aria-hidden="true"><div class="lanes"></div></div><p aria-hidden="true"></p></div></div></section>
+<section class="wrap can" id="can"><h2 class="big">What it can do for you</h2><div class="ways">
+${CAN.map(([kind, h, text, points, go, href]) => `<div class="way${kind === "orchard" ? " wide" : ""}">${kind === "share" ? '<div class="pic tools share" id="share"><div class="weak" role="group" aria-label="Choose a project"></div><ol></ol></div>' : kind === "tools" ? '<div class="pic tools" id="tools"><div class="weak" role="group" aria-label="Choose a mistake"></div><ol></ol></div>' : `<div class="pic ${kind}"><canvas data-scene="${kind}"${kind === "orchard" ? ` data-names="${KINDS.map((x) => x[0]).join("|")}"` : ""} aria-hidden="true"></canvas></div>`}${LEAF}<div class="txt"><h3>${h}</h3><p>${text}</p>${kind === "orchard" ? `<div class="kinds">${points.map(([, h4, list], i) => `<div data-kind="${i}"><h4>${h4}</h4><ul>${list.map((x) => `<li>${x}</li>`).join("")}</ul></div>`).join("")}</div>` : `<ul>${points.map((x) => `<li>${x}</li>`).join("")}</ul>`}<a href="${href}">${go}</a></div></div>`).join("\n")}
+</div></section>
+<section class="wrap begin"><canvas data-scene="seasons" role="img" aria-label="A tree going through the seasons: new leaves, red figs, falling leaves, monsoon rain"></canvas><div><h2 class="big">Plant yours today</h2><p class="lead">Setup is three installs and one command. The documentation walks you through it, then through everything else.</p><div class="acts"><a class="btn" href="guides/">Open the documentation</a><a class="btn plain" href="${site.repo}">View on GitHub</a></div><p class="hint">Free for noncommercial use.</p></div></section></main>`;
 
-const guidesPage = `<main id="main"><div class="wrap auth" id="gate"><div><h1>Read the full guides</h1><p class="lead">Sign up once, free. Your account opens every guide: configuration, troubleshooting, the agent, the swarm, fine-tuning and the tool catalog.</p>
-<h2>What is inside</h2><ul>${guides.flatMap((g) => g.list).slice(0, 11).map((x) => `<li><strong>${esc(x.title)}.</strong> ${esc(x.summary)}</li>`).join("")}</ul>
-<p>Only want to start? <a href="../install.html">Install</a> and <a href="../run-gguf.html">run a GGUF file</a> need no account.</p></div>
-<div><form id="form"><h2 id="ftitle">Create your free account</h2><label for="email">Email</label><input id="email" type="email" autocomplete="email" required>
+const guidesPage = `<main id="main"><div class="wrap reader">${docsNav("../", "", '<div class="readtree" id="grown" hidden><canvas id="readtree" aria-hidden="true"></canvas><p id="readnote"></p></div>')}<div class="page"><div id="gate"><h1>Documentation</h1><p class="lead">Start with the open pages. A free account opens all ${guides.flatMap((g) => g.list).length} detailed guides.</p>
+<ul class="starts">${nav.map((p) => `<li><a href="../${p.file}">${LEAF}<b>${p.nav}</b><span>${esc(p.short)}</span></a></li>`).join("")}</ul>
+<h2>Detailed guides, free with an account</h2><div class="auth"><div class="pre" id="pre"><h3 id="pret">${esc(guides[0].list[0].title)}</h3><p id="pres">${esc(guides[0].list[0].summary)}</p><div id="preflow"></div><p class="hint">Choose a guide in the menu to see what it covers.</p></div>
+<div class="card"><canvas id="sprout" aria-hidden="true"></canvas><form id="form"><h2 id="ftitle">Create your free account</h2><label for="email">Email</label><input id="email" type="email" autocomplete="email" required>
 <div id="pwrow"><label for="password">Password</label><input id="password" type="password" autocomplete="new-password" minlength="8" required aria-describedby="pwhint"><p class="hint" id="pwhint">At least 8 characters.</p></div>
 <button class="btn" id="submit">Sign up</button><p class="msg" id="msg" role="status"></p><p class="hint" id="agree">We store your email to open the guides for you. <a href="../privacy.html">Privacy</a></p>
-<button class="link" type="button" id="swap">I already have an account</button> <button class="link" type="button" id="forgot" hidden>Forgot password</button></form><noscript><p>Signing in needs JavaScript.</p></noscript></div></div>
-<div class="wrap" id="app" hidden><div class="account"><span id="who"></span><button class="link" id="account">Account</button><button class="link" id="out">Sign out</button></div>
+<button class="link" type="button" id="swap">I already have an account</button> <button class="link" type="button" id="forgot" hidden>Forgot password</button></form><noscript><p>Signing in needs JavaScript.</p></noscript></div></div></div>
+<div id="app" hidden><div class="account"><span id="who"></span><button class="link" id="account">Account</button><button class="link" id="out">Sign out</button></div>
 <div id="acct" class="account" hidden><span id="acctmsg" role="status"></span><button class="link" id="del">Delete my account</button></div>
-<div class="reader"><nav class="side" aria-label="Guides"><details id="menu" open><summary>All guides</summary>${guides.map((g) => `<h2>${g.group}</h2><ul>${g.list.map((x) => `<li><a data-id="${x.id}" href="#${x.id}">${esc(x.title)}</a></li>`).join("")}</ul>`).join("")}</details></nav><article id="doc" tabindex="-1"></article></div></div></main>
+<article id="doc" tabindex="-1"></article></div></div></div></main>
 <script type="application/json" id="cfg">${json({ ...fb, name: site.name, test: testApi, guides: guides.flatMap((g) => g.list).map(({ id, title }) => ({ id, title })) })}</script>`;
 
 rmSync(OUT, { recursive: true, force: true }); mkdirSync(join(OUT, "guides"), { recursive: true });
 cpSync(join(HERE, "assets"), join(OUT, "assets"), { recursive: true });
+const UI = join(HERE, "../agent/ui");   // BuildBanyan app uses the same colours and the same tree
+cpSync(join(UI, "tree.js"), join(OUT, "assets", "tree.js"));
+writeFileSync(join(OUT, "assets", "style.css"), readFileSync(join(UI, "tokens.css"), "utf8") + readFileSync(join(HERE, "assets", "style.css"), "utf8"));
 const write = (p, s) => writeFileSync(join(OUT, p), s);
-const homeDesc = "An AI tool harness that does the work on your own computer: it plans, builds, tests and fixes its mistakes. Run AI agents on local LLMs and GGUF files, with our own Rust engine.";
-write("index.html", layout({ title: "stitaP Tool Harness: run AI agents on local LLMs", description: homeDesc, path: "", body: home, ld: [
-  { "@type": "WebSite", name: site.name, alternateName: ["stitaP", "Tool Harness"], url: `${site.url}/` },
+const homeDesc = "A swarm of AI agents that plans, builds, tests and fixes your project. Run it on your laptop or your own server, with local LLMs in GGUF files, online models, or both.";
+write("index.html", layout({ title: "BuildBanyan: a swarm of AI agents on your laptop or server", description: homeDesc, path: "", body: home, ld: [
+  { "@type": "WebSite", name: site.name, alternateName: ["stitaP BuildBanyan", "stitaP Tool Harness"], url: `${site.url}/` },
   { "@type": "SoftwareApplication", name: site.name, applicationCategory: "DeveloperApplication", operatingSystem: "macOS, Windows, Linux", description: homeDesc, url: `${site.url}/`, downloadUrl: site.repo, license: `${site.repo}/blob/main/LICENSE`, offers: { "@type": "Offer", price: "0", priceCurrency: "USD", description: "Free for noncommercial use" } }] }));
 for (const p of pages) {
-  const { html } = render(p.body), ld = [];
+  const { html } = render(p.body), ld = [], [, h1, first = "", rest] = html.match(/^\s*(<h1[\s\S]*?<\/h1>)\s*(<p>[\s\S]*?<\/p>)?([\s\S]*)$/), [kind, cap] = SCENE[p.file];
   if (p.nav) ld.push({ "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: site.name, item: `${site.url}/` }, { "@type": "ListItem", position: 2, name: p.nav, item: `${site.url}/${p.file}` }] });
   if (p.faq) ld.push({ "@type": "FAQPage", mainEntity: [...p.body.matchAll(/^## (.+)\n+([\s\S]*?)(?=\n## |$(?![\s\S]))/gm)].map(([, q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: render(a.trim()).html } })) });
   else if (p.nav) ld.push({ "@type": "TechArticle", headline: p.title, description: p.description, url: `${site.url}/${p.file}` });
-  write(p.file, layout({ title: p.title, description: p.description, path: p.file, body: `<main id="main" class="wrap doc">${html}</main>`, ld }));
+  write(p.file, layout({ title: p.title, description: p.description, path: p.file, body: `<main id="main">${band(kind, cap, h1 + first.replace("<p>", '<p class="lead">'))}${p.nav ? `<div class="wrap reader">${docsNav("", p.file)}<div class="doc">${rest}</div></div>` : `<div class="wrap doc">${rest}</div>`}</main>`, ld }));
 }
-write("guides/index.html", layout({ title: "Guides: configuration, troubleshooting and reference", description: "Sign up free to read the full stitaP Tool Harness guides: configuration, troubleshooting, agent swarm, fine-tuning and the tool catalog.", path: "guides/", body: guidesPage, up: "../" }));
-write("404.html", layout({ title: "Page not found", description: "This page does not exist.", path: "404.html", index: false, up: `${new URL(site.url).pathname}/`, body: `<main id="main" class="wrap doc"><h1>Page not found</h1><p>The address may have changed. Start from the <a href="${site.url}/">home page</a>.</p></main>` }));
+write("guides/index.html", layout({ title: "Documentation", description: "BuildBanyan documentation: install it, run a GGUF file, fine-tune a model, build with an agent swarm. A free account opens the detailed guides.", path: "guides/", body: guidesPage, up: "../" }));
+write("404.html", layout({ title: "Page not found", description: "This page does not exist.", path: "404.html", index: false, up: `${new URL(site.url).pathname}/`, body: `<main id="main">${band(...SCENE["404.html"], `<h1>Page not found</h1><p class="lead">The address may have changed. Start from the <a href="${site.url}/">home page</a>.</p>`)}</main>` }));
 write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${["", ...pages.map((p) => p.file), "guides/"].map((p) => `<url><loc>${site.url}/${p}</loc></url>`).join("\n")}\n</urlset>\n`);
 write("robots.txt", `User-agent: *\nAllow: /\nSitemap: ${site.url}/sitemap.xml\n`);
-write("llms.txt", `# ${site.name}\n\n> ${homeDesc}\n\n## Pages\n\n${nav.map((p) => `- [${p.title}](${site.url}/${p.file}): ${p.description}`).join("\n")}\n\n## Source\n\n- [Tool harness](${site.repo})\n- [Rust inference engine](${site.engine})\n`);
+write("llms.txt", `# ${site.name}\n\n> ${homeDesc}\n\n## Pages\n\n${nav.map((p) => `- [${p.title}](${site.url}/${p.file}): ${p.description}`).join("\n")}\n\n## Source\n\n- [BuildBanyan on GitHub](${site.repo})\n`);
+// the engine had a page of its own once; send old links to the page that replaced it
+write("rust-inference-engine.html", `<!doctype html><html lang="en"><meta charset="utf-8"><title>Run a GGUF file</title><meta name="robots" content="noindex"><link rel="canonical" href="${site.url}/run-gguf.html"><meta http-equiv="refresh" content="0;url=run-gguf.html"><p><a href="run-gguf.html">Run a GGUF file</a></p></html>`);
 write(".nojekyll", "");
 if (!existsSync(join(OUT, "assets", "social.png"))) console.warn("warning: assets/social.png is missing");
 if (!fb.apiKey || !fb.projectId) console.warn("note: no Firebase settings, so the sign-up form is off (see website/README.md)");

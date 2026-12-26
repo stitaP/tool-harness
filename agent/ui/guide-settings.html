@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>stitaP Guide settings</title>
+<title>BuildBanyan Guide settings</title>
 <style>
 :root{--bg:#060709;--surface:#0e1015;--raised:#151922;--line:#222633;--line2:#2f3547;--ink:#f4f5f7;--mute:#949bad;--faint:#626a7d;
 --accent:#ea580c;--ok:#22c55e;--warn:#eab308;--bad:#ef4444;
@@ -41,6 +41,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}td{padding:4px 4px;vert
   <div class="sp"></div><span id="dirty" class="faint" style="font-size:12px"></span><button class="pri" id="bSave">Save settings</button>
 </header>
 
+<div class="card boardtree"><canvas id="pageTree" aria-hidden="true"></canvas><p id="pageTreeNote">The tree grows as you fill in the settings</p></div>
 <div class="card" id="aiCard"><h3>AI draft</h3><div id="aiBody" style="font-size:13px"></div></div>
 
 <div class="card"><h3>Guide</h3><p class="h">The source guide and the fact registry, if one exists (JSON list of facts with ids and source line numbers).</p>
@@ -169,6 +170,8 @@ $('addVar').onclick=()=>{collect();S.variables.push({name:'',pattern:''});fill()
 $('addSec').onclick=()=>{collect();S.sections.push({name:'New section',kind:S.kinds[0]?.kind||'concept',chapters:[],scope:{include:[],exclude:[]},train:[],tests:[],rounds:[]});fill()};
 $('bSave').onclick=async()=>{try{collect();S.variables=S.variables.filter(v=>v.pattern);const r=await api('/api/guides/settings',{dir:DIR,settings:S});S=r.settings;if(REVIEW)localStorage[seenKey()]='1';REVIEW=false;fill();drawDraft();$('dirty').textContent='saved';toast('Settings saved.')}catch(e){toast(e.message,1)}};
 init().catch(e=>toast(e.message,1));
+/* the tree shows how much of this page is filled in */
+{const look=()=>{const f=[...document.querySelectorAll('.f input:not([type=checkbox]),.f textarea,.f select')],n=f.filter(e=>e.value.trim()).length;growPage(f.length?n/f.length:0,`${n} of ${f.length} settings filled in`)};document.addEventListener('input',look);document.addEventListener('change',look);const was=fill;fill=function(...a){const r=was.apply(this,a);look();return r};look()}
 </script>
 </body>
 </html>

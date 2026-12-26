@@ -16,7 +16,7 @@ import * as hw from "@/lib/integrations/hardware";
 import { execs, json, num, str, bool, list, persisted, dataDir, secret, needSecret, nodeModule, isNode, isBrowser, uid, r2, type ExecMap } from "./util";
 
 const b64 = (s: string) => (typeof btoa === "function" ? btoa(s) : (globalThis as any).Buffer.from(s).toString("base64"));
-const UA = "stitaP-harness/0.1 (+https://github.com/stitaP/tool-harness)";
+const UA = "stitaP-harness/0.1 (+https://github.com/stitaP/buildbanyan)";
 
 async function fetchJson(url: string, init: RequestInit = {}): Promise<any> {
   const res = await fetch(url, { ...init, headers: { "user-agent": UA, accept: "application/json", ...(init.headers as any) } });

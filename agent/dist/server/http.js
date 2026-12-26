@@ -13,6 +13,7 @@ import { benchText, summarize } from "../runtime/bench.js";
 import { MCP_PRESETS, presetConfig } from "../mcp/presets.js";
 import { currentBrowserId, detectBrowsers, resetBrowsers, testBrowser } from "../tools/browser.js";
 import { resourcePath } from "../util/resources.js";
+import { uiPage } from "./ui.js";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { VERSION } from "../runtime/runtime.js";
 import { listCommands, looksLikeCommand, runCommand, runInputPrefix, insights } from "../runtime/commands.js";
@@ -293,7 +294,7 @@ export async function startServer(rt, opts = {}) {
                     res.writeHead(404).end("UI not found");
                     return;
                 }
-                const html = readFileSync(file, "utf8").replace("__STITAP_TOKEN__", token);
+                const html = uiPage(file).replace("__STITAP_TOKEN__", token);
                 res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "DENY", "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'" });
                 res.end(html);
                 return;
@@ -306,7 +307,7 @@ export async function startServer(rt, opts = {}) {
                     return;
                 }
                 const api = `/api/boards/all?token=${encodeURIComponent(token)}`;
-                const html = readFileSync(file, "utf8").replace("<script>", `<script>window.__BOARDS_API=${JSON.stringify(api)};window.__SWARM_PAGE="/swarm";`);
+                const html = uiPage(file).replace("<script>", `<script>window.__BOARDS_API=${JSON.stringify(api)};window.__SWARM_PAGE="/swarm";`);
                 res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "DENY", "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:" });
                 res.end(html);
                 return;
@@ -320,7 +321,7 @@ export async function startServer(rt, opts = {}) {
                 }
                 const board = url.searchParams.get("board") ?? "";
                 const ev = `/api/swarm/events?token=${encodeURIComponent(token)}${board ? `&board=${encodeURIComponent(board)}` : ""}`;
-                const html = readFileSync(file, "utf8").replace("<script>", `<script>window.__SWARM_EVENTS=${JSON.stringify(ev)};window.__SWARM_TOKEN=${JSON.stringify(token)};window.__SWARM_BOARD=${JSON.stringify(board)};`);
+                const html = uiPage(file).replace("<script>", `<script>window.__SWARM_EVENTS=${JSON.stringify(ev)};window.__SWARM_TOKEN=${JSON.stringify(token)};window.__SWARM_BOARD=${JSON.stringify(board)};`);
                 res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "DENY", "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'" });
                 res.end(html);
                 return;
@@ -332,7 +333,7 @@ export async function startServer(rt, opts = {}) {
                     res.writeHead(404).end("guides view not found");
                     return;
                 }
-                const html = readFileSync(file, "utf8").replace("<script>", `<script>window.__GUIDES_TOKEN=${JSON.stringify(token)};`);
+                const html = uiPage(file).replace("<script>", `<script>window.__GUIDES_TOKEN=${JSON.stringify(token)};`);
                 res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "DENY", "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'" });
                 res.end(html);
                 return;

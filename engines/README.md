@@ -1,12 +1,11 @@
 # Engines
 
-## stitaP Rust inference engine and trainer
+## Running and training models
 
-`./start.sh engine setup` downloads and builds the
-[Rust inference engine](https://github.com/olapwriter-prog/Rust_Interference_engine). `trainer.sealed` holds the Rust LoRA
-trainer, encrypted with AES-256-GCM; `./start.sh engine setup --with-trainer` opens and builds it when you have an access
-key. How to use both: [Rust engine](https://stitap.github.io/tool-harness/rust-inference-engine.html) and
-[fine-tuning](https://stitap.github.io/tool-harness/fine-tune-lora.html).
+The first `./start.sh --model <file.gguf>` prepares the harness to run model files (`./start.sh engine setup` does the same in
+advance). `trainer.sealed` holds the LoRA trainer, encrypted with AES-256-GCM; `./start.sh engine setup --with-trainer` opens and builds it when you have an access
+key. How to use both: [run a model](https://stitap.github.io/buildbanyan/run-gguf.html) and
+[fine-tuning](https://stitap.github.io/buildbanyan/fine-tune-lora.html).
 
 The rest of this page is about a different engine, for screen capture.
 

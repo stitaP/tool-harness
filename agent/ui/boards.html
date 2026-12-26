@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Boards · stitaP</title>
+<title>Boards · BuildBanyan</title>
 <style>
 :root{--bg:#000;--surface:#0b0b0b;--raised:#121212;--line:#1e1e1e;--line2:#2a2a2a;--ink:#f5f5f5;--mute:#8b8b8b;--faint:#555;--ok:#e8e8e8;--bad:#ff6b6b;--live:#7ee0a1;--warn:#e6c36a;
   --f:"Inter",ui-sans-serif,-apple-system,"Helvetica Neue",Arial,sans-serif;--m:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
@@ -69,7 +69,7 @@ a{color:var(--ink)}
   <div class="card"><table class="jobs" id="jobs"></table></div>
 </main>
 <script>
-const COLORS = { done: "#e8e8e8", running: "#7ee0a1", review: "#9db4ff", ready: "#555", blocked: "#ff6b6b", backlog: "#2a2a2a" };
+const COLORS = { done: "var(--leaf-1)", running: "var(--leaf-new)", review: "var(--accent)", ready: "var(--mute)", blocked: "var(--err)", backlog: "var(--line)" };
 const ORDER = ["done", "running", "review", "ready", "blocked", "backlog"];
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const ago = (iso) => { if (!iso) return "never"; const s = (Date.now() - Date.parse(iso)) / 1000; return s < 90 ? `${Math.round(s)} s ago` : s < 5400 ? `${Math.round(s / 60)} min ago` : s < 172800 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} d ago`; };
@@ -93,14 +93,14 @@ function boardCard(b) {
   const tags = [`<span class="tag">${esc(b.profile)}</span>`, live ? `<span class="tag live">● live</span>` : `<span class="tag idle">idle</span>`, b.active ? `<span class="tag">active</span>` : "", b.draft ? `<span class="tag">draft</span>` : "", b.archived ? `<span class="tag">archived</span>` : "", ...(b.agents || []).map((a) => `<span class="tag">@${esc(a)}</span>`), b.use_free_agents ? `<span class="tag live">free-agents ✓</span>` : ""].join("");
   const swarmLast = b.swarm?.last ? ` · swarm activity ${ago(b.swarm.last)}` : "";
   return `<div class="card ${live ? "live" : ""}">
-    <div class="top"><span class="name">${esc(b.name)}</span>${tags}<span class="pct">${b.done}/${b.total} · ${pct}%</span></div>
+    ${b.total ? `<canvas class="mini" data-done="${b.done}" data-total="${b.total}" aria-hidden="true"></canvas>` : ""}<div class="top"><span class="name">${esc(b.name)}</span>${tags}<span class="pct">${b.done}/${b.total} · ${pct}%</span></div>
     <div class="bar">${bar}</div><div class="st">${st || '<span class="empty">no cards</span>'}</div>
     ${run}${agents}
     <div class="proj">${esc(b.project || "")}${swarmLast}${b.jobs.length ? ` · job ${b.jobs.map((j) => `pid ${j.pid} (${j.elapsed})`).join(", ")}` : ""}</div>
   </div>`;
 }
 
-let last = null;
+let last = null, minis = [], first = true;
 function render(d) {
   if (!d) return;
   const keep = (b) => showAll.checked || (!b.archived && b.total > 0);
@@ -108,6 +108,9 @@ function render(d) {
   const live = boards.filter((b) => b.jobs.length || b.running.length), rest = boards.filter((b) => !(b.jobs.length || b.running.length));
   document.getElementById("live").innerHTML = live.map(boardCard).join("") || '<div class="empty">No board is being worked on.</div>';
   document.getElementById("rest").innerHTML = rest.map(boardCard).join("") || '<div class="empty">None.</div>';
+  minis.forEach((t) => t.stop()); minis = [];
+  if (window.StitapTree) document.querySelectorAll("canvas.mini").forEach((c, i) => minis.push(StitapTree(c, { seed: 7 + (i % 5), sway: false, touch: false, detail: 2, instant: !first }).count(+c.dataset.done, +c.dataset.total, first ? 1400 : 0).bloom(+c.dataset.done === +c.dataset.total)));
+  first = false;
   const all = d.boards.filter((b) => !b.archived);
   const sum = (f) => all.reduce((n, b) => n + f(b), 0);
   const tiles = [

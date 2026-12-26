@@ -3,10 +3,11 @@ import { createServer } from "node:http";
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { uiPage } from "../server/ui.js";
 const here = fileURLToPath(new URL(".", import.meta.url));
 export function startFinetuneDashboard(runDir, port = 7450, host = "127.0.0.1") {
     const dir = resolve(runDir);
-    const html = () => readFileSync(join(here, "../../ui/finetune.html"), "utf8");
+    const html = () => uiPage(join(here, "../../ui/finetune.html"));
     const json = (p, fallback = null) => { try {
         return existsSync(p) ? JSON.parse(readFileSync(p, "utf8")) : fallback;
     }

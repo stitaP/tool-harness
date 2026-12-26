@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>stitaP Fine-tuning</title>
+<title>BuildBanyan Fine-tuning</title>
 <style>
 :root{--bg:#060709;--surface:#0e1015;--raised:#151922;--line:#222633;--line2:#2f3547;--ink:#f4f5f7;--mute:#949bad;--faint:#626a7d;
 --accent:#ea580c;--ok:#22c55e;--warn:#eab308;--bad:#ef4444;--blue:#3b82f6;--purple:#a855f7;
@@ -48,6 +48,7 @@ ul{margin:6px 0;padding-left:18px;font-size:13px;line-height:1.55}.ev{font:12px 
   <div class="card kpi"><h3>Dataset</h3><div class="v" id="k4">–</div><div class="s" id="k4s"></div></div>
 </div>
 
+<div class="card boardtree"><canvas id="pageTree" aria-hidden="true"></canvas><p id="pageTreeNote">The tree grows with every question the model learns to answer</p></div>
 <div class="card" id="progcard"><h3>Current step</h3>
   <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><div id="progtxt" style="min-width:300px"></div><div style="flex:1;min-width:240px"><div class="bar" style="margin:0"><b id="prog" style="width:0"></b></div></div><div id="eta" class="mute m"></div></div>
 </div>
@@ -80,7 +81,7 @@ function lineChart(svg,series,opts){const W=opts.w,H=opts.h,L=44,R=14,T=14,B=28;
  if(opts.target!=null)h+=`<line x1="${L}" x2="${W-R}" y1="${Y(opts.target)}" y2="${Y(opts.target)}" stroke="var(--ok)" stroke-dasharray="5 4"/><text x="${W-R}" y="${Y(opts.target)-5}" text-anchor="end" style="fill:var(--ok)">target ${opts.fmt(opts.target)}</text>`;
  series.forEach(s=>{if(!s.pts.length)return;const d=s.pts.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join(' ');h+=`<path d="${d}" fill="none" stroke="${s.c}" stroke-width="2"/>`;if(s.dots)s.pts.forEach(p=>h+=`<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="3.5" fill="${s.c}"/>`)});
  let lx=L;series.forEach(s=>{h+=`<rect x="${lx}" y="${H-3}" width="0" height="0"/>`});svg.innerHTML=h;
- svg.insertAdjacentHTML('beforeend',series.map((s,i)=>`<text x="${L+i*150}" y="10" style="fill:${s.c}">● ${s.n}</text>`).join(''))}
+ svg.insertAdjacentHTML('beforeend',series.map((s,i)=>`<text x="${L+i*190}" y="10" style="fill:${s.c}">● ${s.n}</text>`).join(''))}
 async function load(){
  try{S=await (await fetch('/api/state')).json()}catch(e){return}
  if(!S||!S.rounds){$('msg').textContent='waiting for a run…';return}
@@ -91,7 +92,7 @@ async function load(){
  const last=withEval[withEval.length-1], ls=last&&last.eval.stats;
  const v=ls?ls.valid.passRate:(base?base.valid.passRate:null);
  $('k1').textContent=v==null?'–':pct(v);$('k1').className='v '+(v!=null&&v>=S.target?'ok':'');$('k1s').textContent=(ls?'round '+last.n:(base?'before new training':''))+' · target '+pct(S.target)+(S.best?' · best '+pct(S.best.validPass)+' (round '+S.best.round+')':'');
- $('k1b').style.width=(v||0)*100+'%';$('k1t').style.left=S.target*100+'%';
+ growPage(v||0,v==null?'A seed: no test has been scored yet':`${pct(v)} of the held-out questions passed. Target ${pct(S.target)}`,v!=null&&v>=S.target);$('k1b').style.width=(v||0)*100+'%';$('k1t').style.left=S.target*100+'%';
  $('k2').textContent=ls?pct(ls.probe.passRate):(base?pct(base.probe.passRate):'–');
  $('k2s').textContent='can the model repeat what it was taught?'+(ls&&ls.open?' · with the guide excerpt in the prompt: '+pct(ls.open.passRate):'')+(ls&&ls.changed?' · changed sections: '+pct(ls.changed.passRate):'');
  $('k3').textContent=ls?ls.meanScore:(base?base.meanScore:'–');$('k3s').textContent=(ls?ls.valid.n+ls.probe.n:(base?base.n:0))+' questions, no source text, judged by the swarm';
@@ -105,9 +106,9 @@ async function load(){
  // chart 1
  const pts1=withEval.map(r=>[r.n,r.eval.stats.valid.passRate*100]),pts2=withEval.map(r=>[r.n,r.eval.stats.probe.passRate*100]);
  if(base){pts1.unshift([0,base.valid.passRate*100]);pts2.unshift([0,base.probe.passRate*100])}
- lineChart($('c1'),[{n:'held-out (the score that counts)',c:'#ea580c',pts:pts1,dots:1},{n:'training questions',c:'#3b82f6',pts:pts2,dots:1}],{w:640,h:250,y0:0,y1:100,x0:0,fmt:v=>Math.round(v)+'%',target:S.target*100,xt:[...new Set(pts1.map(p=>p[0]))].map(x=>[x,x===0?'before':'r'+x])});
+ lineChart($('c1'),[{n:'held-out (the score that counts)',c:'var(--accent)',pts:pts1,dots:1},{n:'training questions',c:'var(--bloom)',pts:pts2,dots:1}],{w:640,h:250,y0:0,y1:100,x0:0,fmt:v=>Math.round(v)+'%',target:S.target*100,xt:[...new Set(pts1.map(p=>p[0]))].map(x=>[x,x===0?'before':'r'+x])});
  const sr=S.rounds.find(r=>r.n===sel&&r.n>0)||cur;$('lossround').textContent=sr?'· round '+sr.n:'';
- if(sr){const c=sr.train.curve;const ys=c.map(p=>p[1]);lineChart($('c2'),[{n:'loss',c:'#a855f7',pts:c}],{w:520,h:250,y0:0,y1:Math.max(1,Math.ceil(Math.max(...ys,1)*2)/2),x0:0,fmt:v=>v.toFixed(1)})}
+ if(sr){const c=sr.train.curve;const ys=c.map(p=>p[1]);lineChart($('c2'),[{n:'loss',c:'var(--bloom)',pts:c}],{w:520,h:250,y0:0,y1:Math.max(1,Math.ceil(Math.max(...ys,1)*2)/2),x0:0,fmt:v=>v.toFixed(1)})}
  // table
  $('rounds').innerHTML=S.rounds.map(r=>{const e=r.eval&&r.eval.stats;const ac=r.analysis?r.analysis.actions.map(esc).join('; ')+(r.analysis.added?' · +'+r.analysis.added+' new pairs':''):'';
   return `<tr class="click ${r.n===sel?'sel':''}" data-n="${r.n}"><td>${r.n===0?'before':'r'+r.n}</td><td>${r.n?r.trainPairs:'–'}</td><td>${r.n?r.hyper.epochs:'–'}</td><td>${r.n?r.hyper.rank:'–'}</td><td>${r.n?r.hyper.lr:'–'}</td><td>${e?'<b class="'+(e.valid.passRate>=S.target?'ok':'')+'">'+pct(e.valid.passRate)+'</b>':'–'}</td><td>${e?pct(e.probe.passRate):'–'}</td><td>${e?e.meanScore:'–'}</td><td>${e?e.loops:'–'}</td><td>${r.phase}</td><td class="mute">${ac}</td></tr>`}).join('');

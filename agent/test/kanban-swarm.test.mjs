@@ -99,7 +99,7 @@ test("swarm: the web UI serves /swarm and streams the board's timeline only with
     const srv = await startServer(t.rt, { port: 0, host: "127.0.0.1" });
     const base = srv.url.replace(/\/$/, "");
     const page = await (await fetch(`${base}/swarm`)).text();
-    assert.match(page, /stitaP Swarm Live/); const ev = page.match(/__SWARM_EVENTS="([^"]+)"/)[1];
+    assert.match(page, /BuildBanyan Swarm Live/); const ev = page.match(/__SWARM_EVENTS="([^"]+)"/)[1];
     assert.equal((await fetch(`${base}/api/swarm/events`)).status, 401);
     const ac = new AbortController(); const r = await fetch(base + ev, { signal: ac.signal });
     const reader = r.body.getReader(); const { value } = await reader.read(); await reader.cancel().catch(() => {}); ac.abort();

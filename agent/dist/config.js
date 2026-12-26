@@ -211,7 +211,7 @@ export function ensureHome(home) {
         writeFileSync(cfg, STARTER_CONFIG);
 }
 const STARTER_CONFIG = `# stitaP agent configuration. Secrets go in .env next to this file, never here.
-# Full reference: https://stitap.github.io/tool-harness/guides/#agent-runtime
+# Full reference: https://stitap.github.io/buildbanyan/guides/#agent-runtime
 model:
   provider: openai              # openai = any OpenAI-compatible server (Ollama, llama.cpp, LM Studio, vLLM, OpenRouter, Azure gateway)
   base_url: http://localhost:11434/v1

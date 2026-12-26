@@ -1,6 +1,6 @@
 /** The guides that need a sign-up. Only titles and summaries are public; the text goes to Firestore (publish-guides.mjs). */
 export const guides = [
-  ["Use the harness", [
+  ["Use BuildBanyan", [
     ["agent-runtime", "The complete agent guide", "Chat commands, tools, goals, pipelines, memory, skills, schedules, integrations and security."],
     ["project-builder", "Build an app from a design document", "Draft board, review, workers, and how each card is checked."],
     ["swarm", "Run several models as one team", "Agents, strengths, the Manager, limits, live view and recordings."],
@@ -14,7 +14,8 @@ export const guides = [
     ["troubleshooting", "Troubleshooting", "Find the failing part, read the right log, fix the common errors."],
   ]],
   ["Local models and fine-tuning", [
-    ["rust-engine", "Rust engine and trainer in depth", "Server options, memory, adapters, training options, reading the results."],
+    ["run-models", "Running and training models in depth", "Memory, context, adapters, training options, reading the results."],
+    ["llama-cpp", "Run a model with llama.cpp instead", "The alternative command, graphics cards, installation on each system."],
     ["finetune", "Datasets and fine-tuning from a manual", "Generate checked questions, train in rounds, update when the manual changes."],
   ]],
   ["Tools and reuse", [

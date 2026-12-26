@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#11181a">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
-<title>stitaP Agent</title>
+<title>BuildBanyan</title>
 <style>
 /* Theme: the stitaP site's palette (repo src/index.css) — near-monochrome neutrals, burnt-orange primary, 6px radius */
 :root {
@@ -537,7 +537,7 @@ a.flink code { color: inherit; }
 <div id="scrim"></div>
 <div class="app" id="app">
   <aside class="left" id="left">
-    <div class="brand"><span class="dot"></span>stitaP agent<a class="ctlhome" href="../" title="Back to stitaP Control: start, stop, terminal, scripts">⌂ Control</a><button class="gear" id="settingsBtn" title="Settings: agents and configuration">⚙</button><button class="iconbtn drawerx" data-close="left" aria-label="Close menu">✕</button></div>
+    <div class="brand"><span class="dot"></span>BuildBanyan<a class="ctlhome" href="../" title="Back to stitaP Control: start, stop, terminal, scripts">⌂ Control</a><button class="gear" id="settingsBtn" title="Settings: agents and configuration">⚙</button><button class="iconbtn drawerx" data-close="left" aria-label="Close menu">✕</button></div>
     <div class="tabs"><button class="on" data-pane="chats">Chats</button><button data-pane="skills">Skills</button><button data-pane="mcp">MCP</button><button data-pane="kanban">Kanban</button><button data-pane="rag">RAG</button></div>
     <div class="pane on" id="pane-chats">
       <div class="newrow"><button class="newbtn" id="newBtn">＋ New chat</button><select id="agentPick" title="Agent for new chats"><option value="default">default</option></select></div>
@@ -609,6 +609,7 @@ a.flink code { color: inherit; }
     </div></div>
   </main>
   <aside class="right" id="right">
+    <div id="sessTree"><canvas aria-hidden="true"></canvas><p>Each finished step grows the tree</p></div>
     <h4 style="display:flex;align-items:center">Model stats<button class="iconbtn drawerx" data-close="right" aria-label="Close panel">✕</button></h4>
     <div class="stats">
       <div class="stat"><div class="l"><span>Tokens consumed</span><span id="stTokCalls"></span></div><div class="v" id="stTok">–</div><div class="s" id="stTokSub"></div></div>
@@ -813,11 +814,19 @@ function statusLine(text) {
   const s = el("div", "status-line", `<span>·</span><span>${esc(text)}</span>`);
   agentBlock().appendChild(s); scroll();
 }
+// the tree beside the chat: it gains leaves for each tool step that finished without an error
+let stepTree = null, stepsOk = 0;
+function growSteps(n, now) {
+  stepsOk = n; if (!window.StitapTree) return;
+  if (!stepTree) stepTree = StitapTree($("sessTree").firstElementChild, { seed: 13, sway: false });
+  stepTree.count(n, Math.max(60, n), now ? 0 : 1200, 0.14 + 0.86 * (1 - Math.exp(-n / 22)));
+  $("sessTree").lastElementChild.textContent = n ? `${n} finished step${n === 1 ? "" : "s"} in this chat` : "Each finished step grows the tree";
+}
 // a visible "working" line while the model is busy: elapsed time and, from the model's own log, what it is doing right now
 let workEl = null, workT0 = 0, workTimer = null;
 function showWorking() {
   if (workEl || !busy) return;
-  workEl = el("div", "notice working", "Working…"); workT0 = Date.now(); msgs.appendChild(workEl); scroll(true);
+  workEl = el("div", "notice working", `<svg class="growing" viewBox="0 0 32 32" aria-hidden="true"><path class="st" d="M16 29V14" stroke="var(--leaf-3)" stroke-width="3" fill="none" stroke-linecap="round"/><path class="a" d="M16 17C5 18 2 11 3 4c8 0 13 4 13 13Z" fill="var(--leaf-1)"/><path class="b" d="M16 14c0-7 5-11 13-11 0 8-4 12-13 11Z" fill="var(--leaf-2)"/></svg><span>Working…</span>`); workT0 = Date.now(); msgs.appendChild(workEl); scroll(true);
   updateWorking(); workTimer = setInterval(updateWorking, 2000);
 }
 function hideWorking() { if (workTimer) clearInterval(workTimer); workTimer = null; if (workEl) workEl.remove(); workEl = null; }
@@ -830,7 +839,7 @@ async function updateWorking() {
   if (p && p.phase === "reading") txt += `${who} is reading the whole conversation before it answers${p.percent !== undefined ? `: ${p.percent}% done (${(p.tokens || 0).toLocaleString()} tokens)` : ""}. A long message or a long chat can take several minutes; nothing is wrong.`;
   else if (p && p.phase === "writing") txt += `${who} is writing its answer: ${(p.tokens || 0).toLocaleString()} tokens so far${p.tps ? ` at ${p.tps.toFixed(1)} tokens/s` : ""}. (Its thinking is not shown until a step finishes.)`;
   else txt += `Waiting for the model to start…`;
-  if (workEl) workEl.textContent = txt;
+  if (workEl) workEl.lastChild.textContent = txt.replace(/^⏳ /, "");
 }
 function setBusy(b) {
   busy = b;
@@ -898,8 +907,8 @@ function onEvent(ev) {
     case "discard_text": { const live = curAgent && curAgent.querySelector(".content.live"); if (live) live.remove(); curText = ""; break; }
     case "tool_start": hideWorking(); addTool(ev.id, ev.name, ev.args); break;
     case "tool_output": { const t = toolEls[ev.id]; if (t) { const pre = t.querySelector("pre"); pre.textContent += ev.text; if (!t.open && pre.textContent.length < 3000) t.open = true; pre.scrollTop = pre.scrollHeight; } break; }
-    case "tool_end": { if (busy) setTimeout(showWorking, 50); let t = toolEls[ev.id]; if (!t) t = addTool(ev.id, ev.name, {}); t.querySelector(".st").className = "st " + (ev.ok ? "ok" : "err"); t.querySelector(".ms").textContent = ev.ms ? (ev.ms / 1000).toFixed(1) + "s" : ""; t.querySelector("pre").textContent = ev.result; t.open = false; if (ev.ok) addViewBtn(t); scroll(); break; }
-    case "turn_end": hideWorking(); finalizeText(ev.silent ? "" : ev.final); { const m = el("div", "meta-line", `${ev.iterations} step${ev.iterations === 1 ? "" : "s"} · ${ev.toolCalls} tool call${ev.toolCalls === 1 ? "" : "s"}${ev.usage && ev.usage.input ? ` · ${(ev.usage.input + ev.usage.output).toLocaleString()} tokens` : ""}${ev.plan ? ` · plan ${ev.plan.done}/${ev.plan.total} done` : ""}${ev.interrupted ? " · interrupted" : ""}`); agentBlock().appendChild(m); } curAgent = null; refreshSessions(); break;
+    case "tool_end": { if (ev.ok) growSteps(stepsOk + 1); if (busy) setTimeout(showWorking, 50); let t = toolEls[ev.id]; if (!t) t = addTool(ev.id, ev.name, {}); t.querySelector(".st").className = "st " + (ev.ok ? "ok" : "err"); t.querySelector(".ms").textContent = ev.ms ? (ev.ms / 1000).toFixed(1) + "s" : ""; t.querySelector("pre").textContent = ev.result; t.open = false; if (ev.ok) addViewBtn(t); scroll(); break; }
+    case "turn_end": if (stepTree && stepsOk) stepTree.gust(0.6); hideWorking(); finalizeText(ev.silent ? "" : ev.final); { const m = el("div", "meta-line", `${ev.iterations} step${ev.iterations === 1 ? "" : "s"} · ${ev.toolCalls} tool call${ev.toolCalls === 1 ? "" : "s"}${ev.usage && ev.usage.input ? ` · ${(ev.usage.input + ev.usage.output).toLocaleString()} tokens` : ""}${ev.plan ? ` · plan ${ev.plan.done}/${ev.plan.total} done` : ""}${ev.interrupted ? " · interrupted" : ""}`); agentBlock().appendChild(m); } curAgent = null; refreshSessions(); break;
     case "status": statusLine(ev.text); break;
     case "compressed": statusLine("Context " + ev.text); break;
     case "todo": renderTodos(ev.todos); break;
@@ -1187,7 +1196,7 @@ function kbRender() {
       </label>`).join("") +
       `<label class="kbpill ${d.board.use_free_agents ? "on" : ""}" style="cursor:pointer;display:inline-flex;gap:5px;align-items:center" title="Automatically pick free unassigned agents for ready stories on this board"><input type="checkbox" id="kbFreeToggle" ${d.board.use_free_agents ? "checked" : ""} style="width:auto;margin:0"><span>Auto-use free agents (${freeCnt})</span></label>` +
       `<button class="btn primary" id="kbUseFreeBtn" style="padding:3px 9px;font-size:12px" title="Find free unassigned agents, match models to stories, and dispatch">⚡ Use Free Unassigned Agent</button>` +
-      `<button class="btn" id="kbAssignModelsBtn" style="padding:3px 9px;font-size:12px" title="Let Tool Harness match best models to every open story on this board">🧠 Auto-Assign Models</button>` +
+      `<button class="btn" id="kbAssignModelsBtn" style="padding:3px 9px;font-size:12px" title="Let BuildBanyan match best models to every open story on this board">🧠 Auto-Assign Models</button>` +
       `<span class="hint2" id="kbAllocMsg"></span>`;
     const saveBoardAgents = async (extra = {}) => {
       const checked = [...ab.querySelectorAll("input[data-bd-agent]:checked")].map((x) => x.dataset.bdAgent);
@@ -2644,6 +2653,7 @@ async function openSession(id) {
       if (!m.tool_calls || !m.tool_calls.length) curAgent = null;
     }
   }
+  growSteps(msgs.querySelectorAll(".st.ok").length, true);
   for (const a of d.approvals) approvalCard(a);
   for (const q of d.clarify) clarifyCard(q);
   setBusy(d.busy);
@@ -2655,10 +2665,15 @@ function showEmpty() {
     e.innerHTML = `<h2>Ask your documents</h2><div>${ragDocs.length ? `Answers come only from the ${ragDocs.length} shared document${ragDocs.length === 1 ? "" : "s"}, with the source named. If the answer is not in them, the bot says so.` : "No documents are shared yet. Open the <b>RAG</b> tab on the left and drop in your files."}</div>`;
     msgs.appendChild(e); return;
   }
-  e.innerHTML = `<h2>What should we get done?</h2><div>The agent runs commands, edits files, browses the web and keeps going until the task is done.</div><div class="chips"></div>`;
+  e.innerHTML = `<canvas aria-hidden="true"></canvas><h2>What should we get done?</h2><div>The agent runs commands, edits files, browses the web and keeps going until the task is done.</div><div class="chips"></div>`;
   const ideas = ["List the files here and summarize this project", "/goal Make the tests in this repo pass", "Search the web for today's top AI news and summarize", "Write a Python script that converts all CSVs in this folder to JSON, then run it"];
   for (const t of ideas) { const c = el("button", "chip"); c.textContent = t; c.onclick = () => { $("input").value = t; send(); }; e.querySelector(".chips").appendChild(c); }
   msgs.appendChild(e);
+  // the seedling on the start screen grows as the task is described
+  if (window.StitapTree) {
+    const t = StitapTree(e.querySelector("canvas"), { seed: 7, sway: false }), inp = $("input"), look = () => { if (!e.isConnected) { inp.removeEventListener("input", look); t.stop(); return; } t.grow(0.34 + 0.66 * Math.min(1, inp.value.length / 140), 700).gust(0.12); };
+    inp.addEventListener("input", look); t.grow(0.34 + 0.66 * Math.min(1, inp.value.length / 140), 2200);
+  }
 }
 async function newSession() { const want = curMode; const r = await api("api/sessions", { method: "POST", body: JSON.stringify({ agent: $("agentPick").value }) }); await refreshSessions(); await openSession(r.id); if (want === "rag") await setMode("rag"); $("input").focus(); }
 

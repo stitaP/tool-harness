@@ -2,7 +2,7 @@ import { checkEgress } from "../safety/paths.js";
 import { decodeEntities, htmlTitle, htmlToText } from "../util/html.js";
 import { truncateMiddle } from "../util/misc.js";
 import { obj, str, int, arr } from "./types.js";
-const UA = "Mozilla/5.0 (compatible; stitaP-agent/0.1; +https://github.com/stitaP/tool-harness)";
+const UA = "Mozilla/5.0 (compatible; stitaP-agent/0.1; +https://github.com/stitaP/buildbanyan)";
 export async function guardedFetch(rt, url, init = {}, signal) {
     const w = rt.cfg.data.web;
     let current = url;

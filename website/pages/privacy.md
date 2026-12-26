@@ -1,11 +1,11 @@
 ---
 title: Privacy
 nav:
-description: What the stitaP Tool Harness documentation site stores when you sign up, and how to delete it.
+description: What the BuildBanyan documentation site stores when you sign up, and how to delete it.
 ---
 # Privacy
 
-This page covers this website. The tool harness itself runs on your computer and does not send us your chats, files or keys.
+This page covers this website. BuildBanyan itself runs on your computer or server and does not send us your chats, files or keys.
 
 - **What we store:** your email address, a protected form of your password, and when you signed up and last signed in. Google Firebase stores these for us.
 - **Why:** to open the guides for you and to send account emails, such as a password reset.
@@ -13,4 +13,4 @@ This page covers this website. The tool harness itself runs on your computer and
 - **Hosting:** GitHub Pages serves the site. GitHub and Google can see your IP address when you load it.
 - **Deleting your account:** sign in, open **Account** and choose **Delete my account**. Your email address and password are removed from our sign-in service.
 
-Questions: [open an issue](https://github.com/stitaP/tool-harness/issues). Issues are public, so do not include personal details.
+Questions: [open an issue](https://github.com/stitaP/buildbanyan/issues). Issues are public, so do not include personal details.

@@ -9044,7 +9044,7 @@ async function sendNotification(options) {
 
 // ../src/lib/store/executors/integrations.ts
 var b64 = (s) => typeof btoa === "function" ? btoa(s) : globalThis.Buffer.from(s).toString("base64");
-var UA = "stitaP-harness/0.1 (+https://github.com/stitaP/tool-harness)";
+var UA = "stitaP-harness/0.1 (+https://github.com/stitaP/buildbanyan)";
 async function fetchJson(url, init = {}) {
   const res = await fetch(url, { ...init, headers: { "user-agent": UA, accept: "application/json", ...init.headers } });
   const text = await res.text();

@@ -1,0 +1,9 @@
+/* One look for the harness app and the website. Blue is for actions, green is for growth: finished, checked work.
+   website/build.mjs puts this file in front of the website's stylesheet; src/server/ui.ts puts it into every app page. */
+:root{--bg:#fff;--soft:#f0f5fb;--raise:#e4ecf6;--ink:#0f1a2e;--mute:#4e5d78;--line:#d3deeb;--accent:#1f4fe0;--accent-ink:#fff;--pass:#187443;--warn:#9a5b00;--err:#b3261e;
+--sky:#e3effc;--sun:#ffd666;--soil:#131d33;--soil-ink:#e9f0fc;--soil-mute:#a9b8d3;--soil-line:#2c3a58;
+--leaf-1:#2f9e58;--leaf-2:#57bb5f;--leaf-3:#1d7c4c;--leaf-new:#a5dc5a;--bark:#6a5140;--bloom:#ff8f7a;--fall-1:#e8a02c;--fall-2:#d9682f;--fall-3:#b8452f;--fruit:#d8432f;--snow:#fff;--root:#c39a78;--water:#4f9fe8;--wood-1:#d9b083;--wood-2:#c4935f;
+--r1:.55rem;--r2:.9rem;--r3:1.5rem;--spring:cubic-bezier(.3,1.5,.5,1);
+--sans:"Avenir Next","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;--mono:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#0c1322;--soft:#141e33;--raise:#1d2944;--ink:#e9f0fc;--mute:#a4b3cd;--line:#293755;--accent:#8fb0ff;--accent-ink:#0c1322;--pass:#6fdc96;--warn:#f0bd5b;--err:#ff9d94;
+--sky:#111d38;--sun:#dfe8fb;--soil:#070c18;--soil-line:#24304b;--leaf-1:#3fae66;--leaf-2:#6bcb70;--leaf-3:#2b8d5a;--leaf-new:#c0ec74;--bark:#8d705b;--bloom:#ff9f8c;--fall-1:#efb04a;--fall-2:#e57c44;--fall-3:#c95a43;--fruit:#ec6350;--snow:#dfe8fb;--root:#a98567;--water:#6fb4f2;--wood-1:#b88d61;--wood-2:#9a7147}}

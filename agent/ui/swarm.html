@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>stitaP Swarm Live</title>
+<title>BuildBanyan Swarm Live</title>
 <style>
 :root{
   --bg:#060709;--surface:#0e1015;--raised:#151922;--line:#222633;--line2:#2f3547;
@@ -119,15 +119,15 @@ td.m{font-family:var(--m);font-size:12px}
 </style>
 </head>
 <body>
-<div id="intro"><div class="k">stitaP tool harness · agent swarm</div><h1 id="introTitle">Multi-Agent Swarm Control &amp; Live Stats</h1><p id="introSub">Monitor every agent, route models to user stories, deploy free unassigned agents, and inspect live outcalls, incalls, and throughput. Click anywhere to enter.</p><div class="chips" id="introChips"></div></div>
+<div id="intro"><div class="k">BuildBanyan · agent swarm</div><h1 id="introTitle">Multi-Agent Swarm Control &amp; Live Stats</h1><p id="introSub">Monitor every agent, route models to user stories, deploy free unassigned agents, and inspect live outcalls, incalls, and throughput. Click anywhere to enter.</p><div class="chips" id="introChips"></div></div>
 
 <div class="wrap">
   <header>
-    <div class="mark"><span class="dot"></span>stitaP <span>Swarm Live</span></div>
+    <div class="mark"><span class="dot"></span>BuildBanyan <span>Swarm Live</span></div>
     <div class="sep"></div>
     <div class="proj">Board <select id="swBoardPick" aria-label="Select board"></select><span id="proj" style="font-family:var(--m);font-size:12px">…</span></div>
     <span class="sp"></span>
-    <a class="btn" href="/">← Tool Harness Chat</a>
+    <a class="btn" href="/">← BuildBanyan Chat</a>
     <a class="btn" href="/boards" target="_blank" rel="noopener">All Boards ↗</a>
     <div class="pill" id="live"><i></i><span id="liveT">Live</span></div>
     <div class="clock" id="clock">00:00:00</div>
@@ -167,6 +167,7 @@ td.m{font-family:var(--m);font-size:12px}
     </div>
 
     <div class="side">
+      <div class="card-panel boardtree"><canvas id="boardTree" role="img" aria-label="A tree that gains leaves with each finished card"></canvas><p id="boardTreeNote">Each finished card adds leaves</p></div>
       <div class="card-panel"><h3><span>Manager</span><span class="badge" id="sToolsFiles">0 tools · 0 files</span></h3><div class="mgr" id="mgr"><em>Monitoring active board…</em></div></div>
       <div class="card-panel"><h3><span>Live Activity Feed</span><span class="badge" id="feedCount">0</span></h3><div id="feed"></div></div>
       <div class="card-panel"><h3><span>Story Mosaic</span></h3><div class="mosaic" id="mosaic"></div><div class="legend"><span><i style="background:var(--blue)"></i>ready</span><span><i style="background:rgba(234,179,8,.45)"></i>backlog</span><span><i style="background:var(--live)"></i>running</span><span><i style="background:#f4f5f7"></i>done</span><span><i style="background:var(--bad)"></i>blocked/retry</span></div></div>
@@ -298,6 +299,21 @@ function connectSse(boardName) {
     : (window.__SWARM_EVENTS || "/events");
   es = new EventSource(url);
   es.onmessage = (m) => { try { onSse(JSON.parse(m.data)); } catch {} };
+}
+
+let boardTree = null, treeBoard = null, treeDone = [], treeNote = "";
+function growBoard(name, cards) {
+  if (!window.StitapTree || !cards.length) return;
+  if (!boardTree) {
+    const c = $("boardTree"); boardTree = StitapTree(c, { seed: 21, sway: false });
+    c.onpointermove = (e) => { const r = c.getBoundingClientRect(), i = boardTree.at(e.clientX - r.left, e.clientY - r.top), k = boardTree.room >= treeDone.total ? treeDone[i] : null; $("boardTreeNote").textContent = k ? `${k.key} · ${k.title}` : treeNote; };
+    c.onpointerleave = () => { $("boardTreeNote").textContent = treeNote; };
+  }
+  const known = new Map(treeBoard === name ? treeDone.map((c, i) => [c.key, i]) : []), done = cards.filter((c) => c.status === "done").sort((a, b) => (known.get(a.key) ?? 1e9) - (known.get(b.key) ?? 1e9));   // a card keeps its leaf
+  if (treeBoard === name && done.length === treeDone.length && cards.length === treeDone.total) return;
+  if (treeBoard === name && done.length > treeDone.length) boardTree.gust(0.8);
+  treeBoard = name; treeDone = done; treeDone.total = cards.length; treeNote = `${done.length} of ${cards.length} cards finished`;
+  $("boardTreeNote").textContent = treeNote; boardTree.count(done.length, cards.length).bloom(done.length === cards.length);
 }
 
 function renderAll() {
@@ -450,6 +466,7 @@ function renderAll() {
 
   // Stories Table + Mosaic
   const storyCards = (b.cards || []).filter((c) => c.type !== "epic");
+  growBoard(b.board?.name, storyCards);
   $("mosaic").innerHTML = storyCards.map((c) => `<div class="tile ${esc(c.status)}" title="${esc(c.key)} [${esc(c.status)}] @${esc(c.assignee)} - ${esc(c.title)}"></div>`).join("");
   const shownStories = storyFilter === "all" ? storyCards : storyCards.filter((c) => c.status === storyFilter || c.display === storyFilter);
   const workMap = new Map((b.working || []).map((w) => [w.key, w]));

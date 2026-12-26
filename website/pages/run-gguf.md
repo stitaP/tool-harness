@@ -1,15 +1,16 @@
 ---
+short: Pick a model file that fits and start it
 title: How to load and run a GGUF file locally with an AI agent
 nav: Run a GGUF file
-description: Download a GGUF model, load it with llama.cpp or a Rust inference engine, and give it a real AI agent with tools. Step-by-step commands for macOS, Windows and Linux.
+description: Download a GGUF model and run it with one command. BuildBanyan loads the file itself and gives it a real AI agent with tools, on macOS, Windows and Linux.
 ---
 # How to load and run a GGUF file
 
-A GGUF file holds a language model's weights, tokenizer and settings in one file. The tool harness loads it, starts a local model server and connects an AI agent to it. Nothing leaves your computer.
+A GGUF file holds a language model's weights, tokenizer and settings in one file. BuildBanyan loads the file, runs it and puts an AI agent to work with it. Nothing else to install, and nothing leaves your computer.
 
 ## 1. Pick a file that fits
 
-The whole model and its working memory must fit in RAM (or GPU memory). A good first choice is a 4-bit file, marked `Q4_0` or `Q4_K_M`.
+The whole model and its working memory must fit in your computer's memory. A good first choice is a 4-bit file, marked `Q4_0` or `Q4_K_M`.
 
 | Memory | Model size to look for | Example |
 |---|---|---|
@@ -29,20 +30,13 @@ If the download stops, run the same command again to continue. The starter also 
 
 ## 3. Load it and start the agent
 
-With llama.cpp:
-
 ```bash
 ./start.sh --model ~/models/Qwen3-4B-Instruct-2507-Q4_0.gguf
 ```
 
-With the [stitaP Rust engine](rust-inference-engine.html):
+BuildBanyan loads the model, measures its speed, connects the agent and opens the chat at `http://127.0.0.1:7420`. The very first start takes a few minutes longer, because BuildBanyan prepares itself to run model files.
 
-```bash
-./start.sh engine setup
-./start.sh --model ~/models/Qwen3-4B-Instruct-2507-Q4_0.gguf --engine rie
-```
-
-Both commands start the model server, measure its speed, connect the agent and open the chat at `http://127.0.0.1:7420`.
+While a small model works, BuildBanyan keeps its tool calls valid, so it cannot send a broken instruction or call a tool that does not exist.
 
 ## 4. Or ask the file one question
 
@@ -54,12 +48,16 @@ This runs the model without the agent:
 
 ## 5. Use the same model from other apps
 
-While it runs, the model server speaks the OpenAI API at `http://127.0.0.1:8081/v1`:
+While it runs, BuildBanyan also serves the model through the OpenAI API at `http://127.0.0.1:8081/v1`:
 
 ```bash
 curl http://127.0.0.1:8081/v1/chat/completions -H "content-type: application/json" \
   -d '{"messages":[{"role":"user","content":"Hello"}]}'
 ```
+
+## Which models work
+
+Llama, Qwen2.5, Qwen3, Gemma, Phi, Granite, Mistral and SmolLM models, including several mixture-of-experts models. Choose a file marked `Q4_0`, `Q4_K_M` or higher.
 
 ## Settings worth knowing
 
@@ -68,13 +66,15 @@ curl http://127.0.0.1:8081/v1/chat/completions -H "content-type: application/jso
 | `CTX=8192` | Smaller context, less memory. Example: `CTX=8192 ./start.sh --model file.gguf` |
 | `KV=q4_0` | Halves the memory used by the context, with a small loss of accuracy |
 | `THREADS=4` | Number of CPU threads |
-| `PORT=8082` | Port of the model server |
+| `PORT=8082` | Port the model answers on |
 
 ## Common problems
 
 | Problem | Fix |
 |---|---|
-| The model server stops right after starting | Not enough memory: choose a smaller file or set `CTX=8192` |
+| The model stops right after starting | Not enough memory: choose a smaller file or set `CTX=8192` |
 | The file is larger than your RAM | The starter refuses it, because it would run at about 1 token per second. Choose a smaller file |
 | Replies are slow | Use a smaller model, close other apps, or type `/compact` in a long chat |
-| The Rust engine rejects the file | Some formats, such as `IQ` quantizations, are not supported. Use `Q4_0` or `Q4_K_M`, or llama.cpp |
+| The file is not supported | Formats such as `IQ` do not load. Use `Q4_0` or `Q4_K_M` |
+
+Prefer llama.cpp, or want to use a graphics card? [Run the same file with llama.cpp](guides/#llama-cpp). The guide is free with an account.

@@ -13,7 +13,7 @@ The board reads every project here as a source of ready tools. When a card in an
 example already built (Traccar tracking, UPI QR and Paytm status checks, screenshot UTR OCR, VROOM/OSRM route plans,
 order updates, refunds …), the card's prompt lists that file or service pack under READY TOOLS, with the card that built
 it and its check, and the worker copies and adapts it instead of rebuilding it. See
-[docs/capabilities.md](https://stitap.github.io/tool-harness/guides/#capabilities/example-projects-learning-from-finished-work).
+[docs/capabilities.md](https://stitap.github.io/buildbanyan/guides/#capabilities/example-projects-learning-from-finished-work).
 
 ## Running an example
 

@@ -3,12 +3,13 @@ import { createServer } from "node:http";
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { uiPage } from "../server/ui.js";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 
 export function startFinetuneDashboard(runDir: string, port = 7450, host = "127.0.0.1"): Promise<{ url: string; close: () => void }> {
   const dir = resolve(runDir);
-  const html = () => readFileSync(join(here, "../../ui/finetune.html"), "utf8");
+  const html = () => uiPage(join(here, "../../ui/finetune.html"));
   const json = (p: string, fallback: unknown = null) => { try { return existsSync(p) ? JSON.parse(readFileSync(p, "utf8")) : fallback; } catch { return fallback; } };
   const server = createServer((req, res) => {
     const u = new URL(req.url ?? "/", "http://x");

@@ -1,18 +1,18 @@
 #!/usr/bin/env node
 /**
- * Start stitaP agent locally — Windows, macOS and Linux: a llama.cpp model server plus the agent's web chat.
+ * Start stitaP agent locally — Windows, macOS and Linux: the model file plus the agent's web chat.
  *
  *   node agent/scripts/start-local.mjs <model.gguf> [--no-open]
  *
  * Ctrl-C stops both. Settings (environment variables):
- *   CTX=auto            context size; auto = the largest that fits in free GPU memory (llama.cpp --fit)
- *   FIT_MARGIN_MB=1024  GPU memory to leave free when CTX=auto
+ *   CTX=auto            context size; auto = 16384 or the model's limit; with ENGINE=llama the largest that fits in free GPU memory
+ *   FIT_MARGIN_MB=1024  ENGINE=llama: GPU memory to leave free when CTX=auto
  *   KV=q8_0             context-cache precision: q8_0 | f16 | q4_0 (q4_0 doubles the context, slightly less accurate)
- *   NGL=                GPU layers when CTX is fixed (default all; 0 = CPU only)
+ *   NGL=                ENGINE=llama: GPU layers when CTX is fixed (default all; 0 = CPU only)
  *   PROFILE=slm         agent tool profile: slm (fast, ~10 tools) | standard | full
  *   THREADS=4           CPU threads
  *   PORT=8081 UI_PORT=7420
- *   ENGINE=llama        model server: llama (llama.cpp) | rie (the stitaP Rust engine; CTX=auto means 16384 there)
+ *   ENGINE=harness      what runs the model: harness (its own engine, prepared on the first start) | llama (llama.cpp)
  *   LLAMA_SERVER=llama-server   path to the llama.cpp server binary if it is not on PATH
  *   STITAP_ROOT=~/.stitap       where the agent keeps config, chats, memory and skills
  */
@@ -22,7 +22,7 @@ import { createServer } from "node:net";
 import { homedir, platform, totalmem } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { engineBinary } from "./engine.mjs";
+import { engineBinary, engineCommand } from "./engine.mjs";
 
 const AGENT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const HARNESS = join(AGENT, "bin", "harness.mjs");
@@ -33,8 +33,8 @@ const noOpen = args.includes("--no-open");
 const MODEL = args.find((a) => !a.startsWith("--")) ?? env.MODEL ?? "";
 const CTX = env.CTX ?? "auto", KV = env.KV ?? "q8_0", FIT_MARGIN_MB = env.FIT_MARGIN_MB ?? "1024", PROFILE = env.PROFILE ?? "slm", THREADS = env.THREADS ?? "4";
 const PORT = Number(env.PORT ?? 8081), UI_PORT = Number(env.UI_PORT ?? 7420);
-const RIE = env.ENGINE === "rie";
-const LLAMA = RIE ? engineBinary("rie-server") : env.LLAMA_SERVER ?? "llama-server";
+const RIE = env.ENGINE !== "llama";
+let LLAMA = RIE ? engineBinary("rie-server") : env.LLAMA_SERVER ?? "llama-server";
 const ROOT = env.STITAP_ROOT ?? join(homedir(), ".stitap");
 const LOGDIR = join(ROOT, "logs");
 
@@ -50,12 +50,12 @@ if (!MODEL) die("give the model file: node agent/scripts/start-local.mjs /path/t
 if (!existsSync(MODEL)) die(`model not found: ${MODEL}`);
 const [maj, min] = process.versions.node.split(".").map(Number);
 if (maj < 20 || (maj === 20 && min < 3)) die(`Node.js 20.3+ is required (you have ${process.version})`);
-if (RIE && !LLAMA) die("the Rust engine is not installed: ./start.sh engine setup");
-if (!RIE && !has(LLAMA)) die(`llama.cpp's llama-server was not found. ${isWin ? "Windows: winget install llama.cpp — or download a release zip from https://github.com/ggml-org/llama.cpp/releases and set LLAMA_SERVER=C:\\path\\to\\llama-server.exe" : isMac ? "macOS: brew install llama.cpp" : "Linux: see https://stitap.github.io/tool-harness/guides/#install-local (prebuilt release, build from source, or brew)"}`);
+if (!RIE && !has(LLAMA)) die(`llama.cpp's llama-server was not found. ${isWin ? "Windows: winget install llama.cpp — or download a release zip from https://github.com/ggml-org/llama.cpp/releases and set LLAMA_SERVER=C:\\path\\to\\llama-server.exe" : isMac ? "macOS: brew install llama.cpp" : "Linux: see https://stitap.github.io/buildbanyan/guides/#install-local (prebuilt release, build from source, or brew)"}`);
 if (!existsSync(join(AGENT, "dist", "cli", "main.js"))) die("the agent is not built yet — run in the tool-harness folder: npm install && npm run agent:build");
 for (const p of [PORT, UI_PORT]) if (!(await portFree(p))) die(`port ${p} is in use — stop the other server (or set PORT / UI_PORT)`);
 const modelMb = Math.round(statSync(MODEL).size / 1048576);
-if (isMac) {
+if (RIE) { /* runs on the CPU: no GPU limits to check */ }
+else if (isMac) {
   const r = spawnSync("sysctl", ["-n", "iogpu.wired_limit_mb"], { encoding: "utf8" });
   const limit = Number(r.stdout?.trim()) || Math.round(totalmem() / 1048576 * 2 / 3);
   if (modelMb + 1500 > limit) console.log(`note: this model (${modelMb} MB) is close to the GPU memory limit (${limit} MB). Raise it once per boot, e.g. on a 16 GB Mac:\n  sudo sysctl iogpu.wired_limit_mb=13312`);
@@ -70,10 +70,15 @@ const tooBig = modelMb > ramMb * 0.75;
 if (tooBig) {
   console.log(`\nwarning: this model (${Math.round(modelMb / 1024)} GB) is larger than this machine can hold in memory (${Math.round(ramMb / 1024)} GB RAM).`);
   console.log("It will run partly from disk and be very slow (around 1 token/s or less). Memory locking is turned off for it.");
-  console.log("Pick a model that fits (https://stitap.github.io/tool-harness/guides/#install-local §1) — on a 16 GB Mac: Qwen3-Coder-30B-A3B UD-IQ2_M or Qwen3-4B Q4_0.");
+  console.log("Pick a model that fits (https://stitap.github.io/buildbanyan/guides/#install-local §1) — on 16 GB: an 8B model at Q4_K_M or Qwen3-4B Q4_0.");
   if (!env.ALLOW_BIG_MODEL) { console.log("To start it anyway, set ALLOW_BIG_MODEL=1."); process.exit(1); }
 }
 
+if (RIE && !LLAMA) {
+  say("first start: preparing the harness to run model files. This takes a few minutes and happens once.");
+  try { engineCommand(["setup"]); } catch (e) { die(`${e.message}\nTo use llama.cpp instead: https://stitap.github.io/buildbanyan/guides/#llama-cpp`); }
+  LLAMA = engineBinary("rie-server"); if (!LLAMA) die("the preparation did not finish: ./start.sh engine setup");
+}
 const ALIAS = env.ALIAS ?? basename(MODEL, ".gguf").toLowerCase();
 mkdirSync(LOGDIR, { recursive: true });
 let llama, ui, stopping = false;
@@ -81,8 +86,8 @@ const stop = (code = 0) => { if (stopping) return; stopping = true; say("stoppin
 process.on("SIGINT", () => stop(0)); process.on("SIGTERM", () => stop(0));
 
 // ── 1. model server ──
-say(`1/3 model server: ${basename(MODEL)} on ${RIE ? "the Rust engine" : "llama.cpp"} (CTX=${CTX}, KV=${KV}) — log: ${join(LOGDIR, "model.log")}`);
-// the Rust engine has no --fit: it gets a fixed context, and runs on the CPU unless it was built with --gpu and GPU=1
+say(`1/3 model server: ${basename(MODEL)}${RIE ? "" : " on llama.cpp"} (CTX=${CTX}, KV=${KV}) — log: ${join(LOGDIR, "model.log")}`);
+// our engine has no --fit: it gets a fixed context, and runs on the CPU unless it was built with --gpu and GPU=1
 const rieArgs = () => ["-m", MODEL, "-c", CTX === "auto" ? "16384" : CTX, "--kv", KV === "q4_0" ? "turbo4" : KV, ...(env.THREADS ? ["-t", THREADS] : []), ...(env.GPU === "1" ? ["--gpu"] : []), "--host", "127.0.0.1", "--port", String(PORT), "--alias", ALIAS];
 const ctxArgs = CTX === "auto" ? [] : ["-c", CTX, "-ngl", env.NGL ?? "99"];   // --fit only adjusts what is not given
 const largs = RIE ? rieArgs() : ["-m", MODEL, ...ctxArgs, "--fit", "on", "--fit-target", FIT_MARGIN_MB, "-np", "1", "-fa", "on", "-ctk", KV, "-ctv", KV,
@@ -92,7 +97,7 @@ llama = isWin
   ? spawn(LLAMA, largs, { stdio: ["ignore", modelLog, modelLog] })
   // raise the locked-memory limit when allowed so --mlock can keep the weights in RAM
   : spawn("sh", ["-c", 'ulimit -l unlimited 2>/dev/null; exec "$0" "$@"', LLAMA, ...largs], { stdio: ["ignore", modelLog, modelLog] });
-llama.on("exit", (code) => { if (!stopping) { console.error(`\nthe model server stopped (exit ${code}) — see ${join(LOGDIR, "model.log")}`); stop(1); } });
+llama.on("exit", (code) => { if (!stopping) { console.error(`\nthe model server stopped (exit ${code}) — see ${join(LOGDIR, "model.log")}${RIE ? "\nIf the log says the file is not supported, use a Q4_0 or Q4_K_M file, or llama.cpp: https://stitap.github.io/buildbanyan/guides/#llama-cpp" : ""}`); stop(1); } });
 const base = `http://127.0.0.1:${PORT}`;
 let up = false;
 for (let i = 0; i < 300 && !up; i++) { try { up = (await (await fetch(`${base}/health`)).json()).status === "ok"; } catch { /* starting */ } if (!up) await sleep(1000); }

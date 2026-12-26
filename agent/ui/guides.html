@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>stitaP Guides</title>
+<title>BuildBanyan Guides</title>
 <style>
 :root{--bg:#060709;--surface:#0e1015;--raised:#151922;--line:#222633;--line2:#2f3547;--ink:#f4f5f7;--mute:#949bad;--faint:#626a7d;
 --accent:#ea580c;--ok:#22c55e;--warn:#eab308;--bad:#ef4444;--blue:#3b82f6;
@@ -51,6 +51,7 @@ ul{margin:4px 0;padding-left:18px;line-height:1.55}pre{white-space:pre-wrap;font
   <div class="faint" style="font-size:12px;margin-top:6px">The workspace keeps guide-workspace.json (settings) and the reorganized sections; your guide and datasets stay where they are.</div>
 </div>
 
+<div class="card boardtree"><canvas id="pageTree" aria-hidden="true"></canvas><p id="pageTreeNote">The tree grows as more facts reach their target rows</p></div>
 <div class="grid k4" id="kpis">
   <div class="card kpi"><h3>Sections</h3><div class="v" id="k1">–</div><div class="s" id="k1s"></div></div>
   <div class="card kpi"><h3>Facts</h3><div class="v" id="k2">–</div><div class="s" id="k2s"></div></div>
@@ -108,7 +109,7 @@ function render(){
   const TN=secs.reduce((a,x)=>a+x.coverage.tests.reduce((b,t)=>b+t.n,0),0),TM=secs.reduce((a,x)=>a+x.coverage.tests.reduce((b,t)=>b+t.pointsNotTaught,0),0);
   $('k1').textContent=secs.length;$('k1s').textContent=`${OV.chapters} chapters found · ${OV.leftOut.length} left out · ${OV.unassigned.length} unassigned`;
   $('k2').textContent=F.toLocaleString();$('k2s').textContent=`${pc(R,F)}% have training rows`;
-  $('k3').textContent=pc(A,F)+'%';$('k3s').textContent=`${A.toLocaleString()} facts with ≥ ${s.targetRowsPerFact} rows (model ${s.model.name})`;
+  $('k3').textContent=pc(A,F)+'%';growPage(F?A/F:0,`${A.toLocaleString()} of ${F.toLocaleString()} facts have enough rows`);$('k3s').textContent=`${A.toLocaleString()} facts with ≥ ${s.targetRowsPerFact} rows (model ${s.model.name})`;
   $('k4').textContent=TN?TM:'–';$('k4s').textContent=TN?`of ${TN} test questions`:'no tests linked yet';
   $('secempty').style.display=secs.length?'none':'block';
   $('secbody').innerHTML=secs.map((x,i)=>{const c=x.coverage,lt=latest(x),fr=pc(c.factsWithRows,c.facts),ft=pc(c.factsAtTarget,c.facts);
@@ -137,6 +138,7 @@ $('bData').onclick=async()=>{const dry=$('dry').checked;if(!dry&&!confirm('Start
 async function loadJobs(){try{const {jobs}=await api('/api/guides/jobs');if(!jobs.length)return;$('jobs').className='';
   $('jobs').innerHTML=jobs.slice().reverse().map(j=>`<div class="detail"><b>${esc(j.section)}</b> <span class="pill ${j.status==='done'?'ok':j.status==='failed'?'bd':''}">${esc(j.status)}</span> <span class="faint">${esc(j.started)}${j.pid?' · pid '+j.pid:''}</span><pre>${esc(j.command.join(' '))}</pre>${j.tail.length?`<pre>${esc(j.tail.join('\n'))}</pre>`:''}</div>`).join('')}catch(e){}}
 loadList().then(loadJobs).catch(e=>toast(e.message,1));setInterval(loadJobs,10000);
+if(!OV)growPage(0,'The tree grows as more facts reach their target rows');
 </script>
 </body>
 </html>

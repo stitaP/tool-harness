@@ -1,36 +1,36 @@
-# stitaP agent runtime (`harness`)
+# BuildBanyan agent runtime (`harness`)
 
-The engine that turns the tool harness into an autonomous agent: a long-lived process that
+The engine that turns BuildBanyan into an autonomous agent: a long-lived process that
 chats with you, **runs real commands, edits real files, and keeps working until the task is
 done** — with memory, skills, schedules, MCP, messaging gateways and a web chat UI.
 
 Zero runtime dependencies. TypeScript compiled to plain JavaScript on Node.js 20.3+ (22 LTS
 recommended), or a single signed executable with Node embedded, or `pip install` for
-Python-only machines. See [docs/agent-runtime.md](https://stitap.github.io/tool-harness/guides/#agent-runtime) for the full guide.
+Python-only machines. See [docs/agent-runtime.md](https://stitap.github.io/buildbanyan/guides/#agent-runtime) for the full guide.
 
 ## Install and run
 
 The quickest way is the start script at the repository root. It checks your machine, builds the agent when its
 sources changed, and starts the web chat on the model you choose. The step-by-step guide is
-**[docs/getting-started.md](https://stitap.github.io/tool-harness/guides/#getting-started)**; GPUs, servers and services are in
-[docs/install-local.md](https://stitap.github.io/tool-harness/guides/#install-local).
+**[docs/getting-started.md](https://stitap.github.io/buildbanyan/guides/#getting-started)**; GPUs, servers and services are in
+[docs/install-local.md](https://stitap.github.io/buildbanyan/guides/#install-local).
 
 ### 1. Prerequisites (once)
 
 | System | Commands |
 |---|---|
-| macOS (Apple silicon) | `brew install node git llama.cpp` ([Homebrew](https://brew.sh)) |
-| Windows 10/11 (PowerShell) | `winget install OpenJS.NodeJS.LTS` · `winget install Git.Git` · `winget install llama.cpp`, then reopen PowerShell |
-| Linux | Node.js 22 LTS ([nodejs.org/en/download](https://nodejs.org/en/download)), `git`, and llama.cpp: `brew install llama.cpp`, a [prebuilt release](https://github.com/ggml-org/llama.cpp/releases), or a CUDA/Vulkan build ([install-local.md §4](https://stitap.github.io/tool-harness/guides/#install-local/4-linux-desktop)) |
+| macOS (Apple silicon) | `brew install node git rust` ([Homebrew](https://brew.sh)) |
+| Windows 10/11 (PowerShell) | `winget install OpenJS.NodeJS.LTS` · `winget install Git.Git` · `winget install Rustlang.Rustup`, then reopen PowerShell |
+| Linux | Node.js 22 LTS ([nodejs.org/en/download](https://nodejs.org/en/download)), `git`, and Rust from [rustup.rs](https://rustup.rs) |
 
-Node.js 20.3+ is required (22.13+ recommended). llama.cpp is needed only for model files you run on this machine;
+Node.js 20.3+ is required (22.13+ recommended). Rust is used once, to prepare BuildBanyan to run model files itself;
 with Ollama, LM Studio or a cloud API you can skip it.
 
 ### 2. Get the code and check your machine
 
 ```bash
-git clone https://github.com/stitaP/tool-harness.git
-cd tool-harness
+git clone https://github.com/stitaP/buildbanyan.git
+cd buildbanyan
 ./start.sh check          # Windows: .\start.ps1 check
 ```
 
@@ -38,7 +38,7 @@ The compiled agent (`agent/dist`) is committed, so there is nothing to build fir
 
 ### 3. Choose a model
 
-A model file that fits your GPU memory (Apple unified memory or your graphics card's VRAM). Speeds were measured in
+A model file that fits your computer's memory. BuildBanyan runs it by itself; [llama.cpp](https://stitap.github.io/buildbanyan/guides/#llama-cpp) is an alternative. Speeds were measured in
 the agent's chat on an M4 Mac:
 
 | GPU memory | Model | File size | Speed |
@@ -62,7 +62,7 @@ company gateway). Keys are stored in `~/.stitap/.env`, never in the repository.
 ### 4. Start
 
 ```bash
-./start.sh --model ~/models/Qwen3-4B-Instruct-2507-Q4_0.gguf   # a model file: starts llama.cpp, then the web chat
+./start.sh --model ~/models/Qwen3-4B-Instruct-2507-Q4_0.gguf   # a model file: BuildBanyan runs it, then opens the web chat
 ./start.sh                                                     # the model set up with ./start.sh setup
 ./start.sh --no-open                                           # on a server: then ssh -N -L 7420:127.0.0.1:7420 user@server
 ```
@@ -70,14 +70,14 @@ company gateway). Keys are stored in `~/.stitap/.env`, never in the repository.
 The web chat opens at **http://127.0.0.1:7420**. Leave the terminal open; **Ctrl-C** stops everything, and the same
 command restarts it. `./start.sh --help` lists the options (`--port`, `-p <profile>`).
 
-With a model file, the start script hands over to the llama.cpp launcher `agent/scripts/start-local.mjs`, which you
-can also run directly. It sizes the context to the free GPU memory and runs a short speed test. Its settings go before
+With a model file, the start script hands over to the launcher `agent/scripts/start-local.mjs`, which you
+can also run directly. It loads the model (the first time it also prepares itself, a few minutes) and runs a short speed test. Its settings go before
 the command (PowerShell: `$env:PROFILE = "standard"` first):
 
 ```bash
-PROFILE=standard node agent/scripts/start-local.mjs ~/models/Qwen3-Coder-30B-A3B-Instruct-UD-IQ2_M.gguf   # all tools (stronger models)
-CTX=16384 node agent/scripts/start-local.mjs ~/models/…gguf           # fixed context instead of "as big as fits"
-FIT_MARGIN_MB=3072 node agent/scripts/start-local.mjs ~/models/…gguf  # leave more memory for other apps
+PROFILE=standard node agent/scripts/start-local.mjs ~/models/Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf   # all tools (stronger models)
+CTX=16384 node agent/scripts/start-local.mjs ~/models/…gguf           # a chosen context size
+ENGINE=llama node agent/scripts/start-local.mjs ~/models/…gguf        # run the file with llama.cpp instead
 STITAP_ROOT=~/AgenticAI/harness-home node agent/scripts/start-local.mjs ~/models/…gguf   # keep chats and settings elsewhere
 ```
 
@@ -111,7 +111,7 @@ EMI on ₹5 lakh at 12% for 3 years                          → finance_calc
 ```
 
 Catalog (e-commerce, CMS, lending/core banking, docs, dashboards, landing/SaaS, chat, streaming, IoT, EV chargers,
-remote desktop), licenses and examples: [docs/site-templates.md](https://stitap.github.io/tool-harness/guides/#site-templates).
+remote desktop), licenses and examples: [docs/site-templates.md](https://stitap.github.io/buildbanyan/guides/#site-templates).
 
 ### Other ways to run
 
@@ -141,8 +141,8 @@ Then **⚙ Settings ▸ Tools ▸ browser ▸ Test**. Other installed browsers (
 | Message | Fix |
 |---|---|
 | `port 8081 is in use` / `port 7420 is in use` | Another copy is running — press `Ctrl-C` in its terminal, or `pkill llama-server; pkill -f "harness.mjs serve"` (Windows: end `llama-server.exe` / `node.exe` in Task Manager) |
-| `llama-server was not found` | Install llama.cpp (step 1) or set `LLAMA_SERVER` to its full path |
-| `the agent is not built yet` | Run `npm install && npm run agent:build` in the `tool-harness` folder |
+| `Rust was not found` | Install it from https://rustup.rs, open a new terminal and start again |
+| `the agent is not built yet` | Run `npm install && npm run agent:build` in the `buildbanyan` folder |
 | The model server stops right after starting | Not enough GPU memory: use the smaller model, raise the limit (step 3), or close other apps |
 | Replies are very slow | Check the **Model stats** panel (right sidebar); keep the context small with `/compact`, or use the 4B model |
 | Token counts look huge | The model re-reads the whole conversation every call; the stats split *new* tokens from tokens *reused from cache* (no compute) |
@@ -162,13 +162,13 @@ About 55 built-in tools (16 sent to small models on every call, the rest by prof
 | Real execution | `terminal` (bash/zsh/sh, PowerShell, cmd; local · docker · ssh), `process_manage`, `read_file`, `write_file`, `patch` (whitespace-tolerant), `search_files` (ripgrep or built-in), `execute_code` (Python/JS scripts calling tools over local RPC), `delegate_task` (parallel subagents), browser (Safari on macOS or Chromium browsers via Playwright), `vision_analyze`, web search/extract, `docs_lookup` (official documentation only) |
 | Safety | dangerous-command approvals (ask / yolo / deny; once / session / always), checkpoints + `/rollback` `/diff` + `file_history`, blocked and protected paths (`.stitap-protected`), write guards (no wiping files, no `[REDACTED]` placeholders written into code), egress guard (no private-network fetches), secret redaction that leaves code readable, admin policy file that locks settings |
 | Learning | `MEMORY.md` + `USER.md`, `session_search` (SQLite FTS5), skills (`SKILL.md`, agentskills.io format, 19 bundled), `skill_manage`, background curator that saves memories and new skills |
-| Automation | cron scheduler with natural-language schedules and delivery (log, Telegram, Discord, Slack, webhook), project builder (design document → checked kanban cards, [docs/project-builder.md](https://stitap.github.io/tool-harness/guides/#project-builder)), batch runner → ShareGPT trajectories |
+| Automation | cron scheduler with natural-language schedules and delivery (log, Telegram, Discord, Slack, webhook), project builder (design document → checked kanban cards, [docs/project-builder.md](https://stitap.github.io/buildbanyan/guides/#project-builder)), batch runner → ShareGPT trajectories |
 | Reach | web chat UI (chat archive/delete, live model stats: tokens incl. sub-chats, cache reuse, speed, real context size, GPU memory), terminal chat, JSON API + SSE, OpenAI-compatible `/v1/chat/completions`, MCP client (stdio + HTTP), MCP server (`harness mcp serve`), Telegram / Discord / Slack / webhook gateway with DM pairing |
 | Pipelines | `/pipeline` runs spec documents one after another with a regression gate (earlier tests must keep passing), a visual gate (pages must still render), no-wipe file guards, and stop/status from any chat |
-| Sites, CMS & finance | `site_template` (pinned open-source templates: e-commerce on Next.js + Payload or Nuxt, Strapi CMS, Fineract lending portal with WhatsApp updates, docs, dashboards, …), `strapi_cms` (content types + entries), `finance_calc` (EMI, schedules, prepayment, eligibility) — [docs/site-templates.md](https://stitap.github.io/tool-harness/guides/#site-templates) |
+| Sites, CMS & finance | `site_template` (pinned open-source templates: e-commerce on Next.js + Payload or Nuxt, Strapi CMS, Fineract lending portal with WhatsApp updates, docs, dashboards, …), `strapi_cms` (content types + entries), `finance_calc` (EMI, schedules, prepayment, eligibility) — [docs/site-templates.md](https://stitap.github.io/buildbanyan/guides/#site-templates) |
 | Testing & capture | `run_tests` (counts + failing assertions only), `page_check` (every page in headless Chromium), `file_history` (restore earlier file versions), `webtest` (Playwright: scaffold a suite, run recorded scenarios with a screenshot per step, video, trace, report and generated spec, run suites), `screen_capture` (screen/region/window/display), `screen_record` (screen video), `camera_capture`, skills for browser E2E, desktop UI, visual-regression, API/form testing and evidence capture |
 | Documents | `office_to_markdown`: Word, Excel, PowerPoint, OpenDocument and legacy `.doc` `.xls` `.ppt` `.rtf` → Markdown, all read natively (no LibreOffice, no external tools) |
-| Tool Store | `tool_search` + `use_tool` reach all 367 store tools (every one runs) without bloating the prompt — credentials, requirements and approvals in [docs/tool-store.md](https://stitap.github.io/tool-harness/guides/#tool-store); every tool with its parameters in [docs/tool-catalog.md](https://stitap.github.io/tool-harness/guides/#tool-catalog) |
+| Tool Store | `tool_search` + `use_tool` reach all 367 store tools (every one runs) without bloating the prompt — credentials, requirements and approvals in [docs/tool-store.md](https://stitap.github.io/buildbanyan/guides/#tool-store); every tool with its parameters in [docs/tool-catalog.md](https://stitap.github.io/buildbanyan/guides/#tool-catalog) |
 | Extensibility | plugins (`~/.stitap/plugins/*.mjs`: tools + hooks), shell hooks, profiles (`-p work`) |
 
 ## Layout
@@ -189,7 +189,7 @@ agent/
   skills/                  bundled skills
   templates/               site_template catalog (catalog.json) and our patches to upstream templates (packs/)
   store/store.mjs          Tool Store bundled for Node (npm run build:store)
-  scripts/                 start (the ./start.sh logic), start-local (llama.cpp + agent), build-store, gen-tool-catalog, build-bundle (single file), build-sea (single executable)
+  scripts/                 start (the ./start.sh logic), start-local (model file + agent), build-store, gen-tool-catalog, build-bundle (single file), build-sea (single executable)
   test/                    node:test suites + scripted mock model
 ```
 

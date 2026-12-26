@@ -61,7 +61,7 @@ An audit task passes these gates before being marked COMPLETE:
 ## Required Tool Capabilities
 
 > In the agent runtime these names are aliases of Tool Store tools (`use_tool` accepts them; `tool_search` finds them) —
-> mapping in [docs/tool-store.md](https://stitap.github.io/tool-harness/guides/#tool-store/names-used-in-agentsmd). `diagram_render` / `diagram_export` have
+> mapping in [docs/tool-store.md](https://stitap.github.io/buildbanyan/guides/#tool-store/names-used-in-agentsmd). `diagram_render` / `diagram_export` have
 > no separate tool: the diagram tools return Mermaid source.
 
 ### 1. BrowserUse — Browser Automation
