@@ -1,4 +1,4 @@
-/** Sign-up, sign-in and the guide reader. Talks to Firebase's REST API directly; no third-party script is loaded. */
+/** Sign-up, sign-in and the guide reader. Talks to Firebase's REST API directly. Google's sign-in script loads only when a visitor picks Google or GitHub. */
 import { enliven, flow } from "./flow.js";
 import { projects } from "./projects.js";
 import { LABELS, scene, vine } from "./life.js";
@@ -37,7 +37,7 @@ function setMode(m) {
   mode = m; const up = m === "up", reset = m === "reset";
   $("ftitle").textContent = up ? "Create your free account" : reset ? "Reset your password" : "Sign in";
   $("submit").textContent = up ? "Sign up" : reset ? "Email me a reset link" : "Sign in";
-  $("pwrow").hidden = reset; $("password").required = !reset; $("password").autocomplete = up ? "new-password" : "current-password"; $("password").minLength = up ? 8 : 0;
+  $("pwrow").hidden = reset; if ($("idps")) $("idps").hidden = reset; $("password").required = !reset; $("password").autocomplete = up ? "new-password" : "current-password"; $("password").minLength = up ? 8 : 0;
   $("pwhint").hidden = !up; $("agree").hidden = !up; $("swap").textContent = up ? "I already have an account" : "Create an account"; $("forgot").hidden = up || reset;
   say("");
 }
@@ -57,6 +57,23 @@ $("form").onsubmit = async (e) => {
     }
   } catch (x) { say(x.message); } finally { $("submit").disabled = false; }
 };
+/** Google or GitHub: their own window asks for the password, so this page never sees it. */
+const SDK = "https://www.gstatic.com/firebasejs/12.6.0";
+const SOCIAL = {
+  "auth/popup-closed-by-user": "", "auth/cancelled-popup-request": "", "auth/user-cancelled": "",
+  "auth/popup-blocked": "Your browser blocked the sign-in window. Allow pop-ups for this site, then try again.",
+  "auth/account-exists-with-different-credential": "That email already has an account. Sign in the way you did before.",
+  "auth/operation-not-allowed": "This sign-in is not open yet. Use your email instead.", "auth/user-disabled": TEXT.USER_DISABLED,
+};
+async function social(id) {
+  if (local) return auth("signInWithIdp", { providerId: id, returnSecureToken: true });
+  let app, a; try { [app, a] = await Promise.all([import(`${SDK}/firebase-app.js`), import(`${SDK}/firebase-auth.js`)]); } catch { throw new Error("Could not load the sign-in window. Check your connection or use your email."); }
+  const box = a.initializeAuth(app.getApps()[0] ?? app.initializeApp({ apiKey: cfg.apiKey, projectId: cfg.projectId, authDomain: `${cfg.projectId}.firebaseapp.com` }), { persistence: a.inMemoryPersistence, popupRedirectResolver: a.browserPopupRedirectResolver });
+  const provider = id === "github.com" ? new a.GithubAuthProvider() : new a.GoogleAuthProvider(); if (id === "github.com") provider.addScope("user:email"); else provider.setCustomParameters({ prompt: "select_account" });
+  try { const { user } = await a.signInWithPopup(box, provider); return { email: user.email ?? user.displayName ?? "your account", idToken: await user.getIdToken(), refreshToken: user.refreshToken, expiresIn: "3600" }; }
+  catch (x) { throw new Error(SOCIAL[x.code] ?? "Sign-in did not finish. Try again, or use your email."); }
+}
+document.querySelectorAll("[data-idp]").forEach((b) => { b.onclick = async () => { b.disabled = true; say(""); try { start(await social(b.dataset.idp)); show(true); } catch (x) { say(x.message); } finally { b.disabled = false; } }; });
 function signOut(note) { save(null); cache.clear(); $("doc").replaceChildren(); show(); setMode("in"); if (note) say(note); }
 $("out").onclick = () => signOut();
 $("account").onclick = () => { $("acct").hidden = !$("acct").hidden; };
