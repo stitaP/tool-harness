@@ -1,184 +1,161 @@
-# stitaP Tool Harness
+# stitaP Tool Harness: an AI team that works on your own computer
 
-**An AI agent that does real work on your own computer, tuned to get reliable results from small local models.**
+**Chatbots tell you how to do the work. This one does it.**
 
-You chat with it and it runs commands, edits files, tests its work and keeps going until the job is done. Give it a
-design document and it builds the whole application card by card, and the harness itself checks every card before it
-counts as done. It also builds websites and stores from maintained open-source templates, and comes with 367 ready-made
-tools for finance, analytics, documents, browsers and more. It runs on a laptop with a 4 GB model file, or on any model
-server or cloud API you already use.
+Describe what you want in plain words. stitaP Tool Harness plans it, builds it, tests it and fixes its own mistakes. It
+runs AI models on your own computer, so you can use it with no subscription and no bill for every question.
 
-```bash
-git clone https://github.com/stitaP/tool-harness.git && cd tool-harness
-./start.sh            # Windows: .\start.ps1  — checks your machine, then opens the web chat at http://127.0.0.1:7420
-```
+**[Visit the website](https://stitap.github.io/tool-harness/)** ·
+**[Install it](https://stitap.github.io/tool-harness/install.html)** ·
+**[Read the guides, free with an account](https://stitap.github.io/tool-harness/guides/)** ·
+**[Questions and answers](https://stitap.github.io/tool-harness/faq.html)**
 
-New here? **[Getting started](docs/getting-started.md)** walks you through prerequisites, choosing a model and your
-first tasks.
+## Why people choose it
 
----
+- **It finishes the job.** Give it a goal, and it keeps working until the goal is met.
+- **It checks its own work.** When an AI says "done", the harness tests the result. If the test fails, the work goes back.
+- **It stays on your computer.** With a local model, your files and questions stay with you unless you ask it to use an
+  online service.
+- **It gets more from small, free models.** The harness guides them, corrects their mistakes and checks their results, so
+  an ordinary computer can do useful work.
+- **You stay in charge.** It asks before doing anything risky, and you can undo its changes.
+- **It works your way.** Use it on Mac, Windows or Linux, with a free local model or the AI service you already pay for.
 
-## Contents
+## What it can do for you
 
-- [Getting started](#getting-started)
-- [What you can do with it](#what-you-can-do-with-it)
-- [Status of each part](#status-of-each-part)
-- [Repository layout](#repository-layout)
-- [Documentation](#documentation)
-- [Development and tests](#development-and-tests)
-- [License](#license)
-
-## Getting started
-
-**1. Prerequisites:** Node.js 20.3+ (22 LTS recommended) and git. For a model file on your own machine, also
-[llama.cpp](https://github.com/ggml-org/llama.cpp).
-
-| System | Install |
+| You want to… | The harness… |
 |---|---|
-| macOS | `brew install node git llama.cpp` |
-| Windows (PowerShell) | `winget install OpenJS.NodeJS.LTS` · `winget install Git.Git` · `winget install llama.cpp` |
-| Linux | Node.js 22 from [nodejs.org](https://nodejs.org/en/download), `git`, llama.cpp ([options](docs/install-local.md#4-linux-desktop)) |
+| **Turn an idea into an app** | Reads your description, makes a plan for you to approve, then builds it piece by piece |
+| **Get more done at once** | Puts several AI models on one project and gives each the work it does best |
+| **Open a website or online shop** | Starts from proven templates, so you don't begin with a blank page |
+| **Handle everyday work** | Brings 367 ready-made tools for documents, finance, reports, scanned pages, web browsing and more |
+| **Have an AI that knows your business** | Teaches a small model from your own manual, then tests it on questions it has never seen |
+| **Keep using your favorite apps** | Connects to Claude Desktop, Cursor, VS Code, Telegram, Discord and Slack |
 
-**2. Check your machine:**
+## What it has already built
+
+- **Two complete web applications,** one delivered in 153 pieces of work and the other in 80. Every piece had to pass its
+  own test.
+- **A whole business system for a cookie company:** an owner's dashboard, apps for the team, an online shop, payments and
+  delivery routes. [See the example](examples/oat-and-ember-bakes), shown with fictional names and details.
+- **It gets better by reusing its own work.** On the same four tasks, reusing earlier parts cut the AI's workload by 28%
+  ([one run of each](bench/models/README.md)).
+
+A person still helped at times, for example when a task could not be done as it was written.
+
+## Our own engine, built from scratch
+
+Most AI tools depend on someone else's engine. We built ours in Rust, a language known for speed and safety.
+
+- **The Rust inference engine** runs AI models on your computer. It stops a model from sending broken instructions to its
+  tools, which is where small models often fail. [Meet the engine](https://stitap.github.io/tool-harness/rust-inference-engine.html)
+- **The Rust trainer** teaches a model your own documents, on an ordinary processor with no graphics card.
+  [See how training works](https://stitap.github.io/tool-harness/fine-tune-lora.html)
+
+The trainer is available on request: [ask for an access key](https://github.com/stitaP/tool-harness/issues). Everything
+else is ready to use now.
+
+## Start the tool harness
+
+**1. Install** [Node.js](https://nodejs.org/en/download) and [git](https://git-scm.com/downloads). On a Mac with Homebrew,
+this also adds what you need to run a model:
 
 ```bash
-./start.sh check      # ✔ fine · ! optional or needs a choice · ✖ must be fixed
+brew install node git llama.cpp
 ```
 
-**3. Choose a model**, one of:
+**2. Get the harness and start it.** It asks which AI model you want to use.
 
 ```bash
-./start.sh --model ~/models/Qwen3-4B-Instruct-2507-Q4_0.gguf   # a model file (download command in the guide)
-./start.sh setup                                               # Ollama, LM Studio, OpenAI, Anthropic, a company gateway…
+git clone https://github.com/stitaP/tool-harness.git
+cd tool-harness
+./start.sh setup
+./start.sh
 ```
 
-**4. Start:** `./start.sh`. The web chat opens at **http://127.0.0.1:7420**; Ctrl-C stops it.
-Choose a project folder with **📁**, then type a task such as
-`Create a small Express app with a /health route and a test, then run the test`.
+On Windows, use `.\start.ps1` in place of `./start.sh`.
 
-The start script builds the agent when its sources change, finds model files in `~/models`, and offers the setup
-wizard when no model is answering. `./start.sh --help` lists every option; `npm start` and `npm run check` do the same.
+**3. Open http://127.0.0.1:7420**, choose a folder and type what you want.
 
-## What you can do with it
+[Step-by-step installation for Mac, Windows and Linux](https://stitap.github.io/tool-harness/install.html)
 
-### Chat with an agent that does the work
+## Load and run a GGUF file
 
-A long-lived agent with a web chat, a terminal chat and one-shot commands. It runs real commands, reads and edits
-files, searches the web, drives a browser, reads documents and keeps working toward a stated goal (`/goal`) until it is
-verified. It has memory, skills, checkpoints you can roll back (`/rollback`), and approvals for dangerous commands.
-It works with models from 4B parameters upward and repairs the tool-call mistakes small models make.
-→ [agent-runtime.md](docs/agent-runtime.md)
+A GGUF file is an AI model in a single file. Download one, and it runs on your computer.
 
-### Build an application from a design document
+**1. Download a model.** This one is 2.4 GB and runs on a computer with 8 GB of memory.
 
-`harness kanban design spec.md` researches your design and plans it as epics and one-day stories on a draft board.
-You review and approve; workers build each card. A card is done only when its own test passes, its work is committed,
-and every earlier card's test still passes. Checks that prove nothing (a test asserting only that a server exists, or
-routes that return a fixed answer) are refused. → [project-builder.md](docs/project-builder.md)
-
-### Long builds from many spec documents
-
-`/pipeline start docs/phase-*.md` works through spec documents one after another, unattended. A document is done when
-its own test passes and earlier documents' tests and pages still work.
-→ [agent-runtime.md › Keep working until done](docs/agent-runtime.md#keep-working-until-done)
-
-### Websites, stores and portals
-
-Ask for a site and the agent starts from a maintained MIT/Apache template instead of writing one from scratch:
-e-commerce (Next.js + Payload CMS, or a Nuxt storefront), Strapi CMS, a lending portal on Apache Fineract with WhatsApp
-updates, docs portals, dashboards and more. `harness site build` writes a content site with a local model, one checked
-page at a time, and `harness site research` adds facts with verified sources.
-→ [site-templates.md](docs/site-templates.md)
-
-### 367 ready-made tools
-
-Deterministic tools for finance (EMI, loans, GST), analytics, documents and OCR, browser automation, CFD, code
-generation and more. The agent finds them with `tool_search`; your own TypeScript code can call the same library
-directly. → [tool-store.md](docs/tool-store.md) · [tool-catalog.md](docs/tool-catalog.md) ·
-[tool-library.md](docs/tool-library.md)
-
-### Run unattended and connect to other tools
-
-Schedules (`harness cron add "weekdays at 9:00" "…"`), a Telegram/Discord/Slack/webhook gateway, an MCP server for
-Claude Desktop, Cursor and VS Code, MCP clients for other servers, and an OpenAI-compatible API at `/v1`.
-→ [agent-runtime.md §4–5](docs/agent-runtime.md#4-automation)
-
-### Install it anywhere
-
-From this repository with Node.js; `pip install stitap-harness` for machines with only Python
-([python/README.md](python/README.md)); a single executable with Node built in for machines where nothing may be
-installed; or as a service on a Linux server. → [install-local.md](docs/install-local.md)
-
-### Local models and speed experiments
-
-`bench/moe-stream` streams the experts of mixture-of-experts models from the SSD, so models larger than RAM run on a
-16 GB Mac and serve the agent over an OpenAI-compatible API. → [bench/moe-stream/README.md](bench/moe-stream/README.md)
-
-### Worked examples
-
-[examples/](examples/README.md) holds projects the harness built end to end from a design document, such as a cookie
-company's owner console, team apps and shop.
-
-The multi-model **agent swarm** is documented separately in [docs/swarm.md](docs/swarm.md).
-
-## Status of each part
-
-| Part | Folder | Status |
-|---|---|---|
-| Agent runtime, project builder, pipelines, site builder | `agent/` | **Ready.** Compiled code is committed; `./start.sh` runs it |
-| Tool library (367 tools, chains, guardrails) | `src/lib/` | **Ready** as TypeScript source to use in your own code |
-| Python package | `python/` | **Ready.** `pip install stitap-harness`; tests pass with `python3 -m pytest python/tests` |
-| MoE streaming engine | `bench/moe-stream/` | **Experimental** (Apple Silicon, MLX) |
-| Web app: tool store, playground, docs pages | `src/pages/`, `src/convex/` | **Does not build from this repository yet.** It needs `tsconfig*.json`, the `vly-toolbar-readonly.tsx` file imported by `src/main.tsx`, and a Convex deployment (`npx convex dev`) with `VITE_CONVEX_URL`. `vite.config.ts` is included |
-| Vectra capture: desktop app, browser extension, Rust capture engine | `desktop/`, `extension/`, `engines/` | **Source not in this repository.** Each folder holds only its design notes; the capture and video TypeScript code is in `src/lib/capture/` and `src/lib/video/` |
-
-## Repository layout
-
-```
-start.sh, start.ps1   one-command start for macOS/Linux and Windows (logic in agent/scripts/start.mjs)
-agent/                the agent runtime: CLI (harness), web chat, tools, kanban, pipelines, site builder
-  bin/harness.mjs       entry point          src/  TypeScript sources      dist/  compiled (committed)
-  scripts/              start.mjs, start-local.mjs (llama.cpp launcher), bundle and executable builds
-  skills/  templates/  store/  ui/  test/
-src/lib/              tool library: registry and 367 tools, chains, inference routing, guardrails
-src/pages/ src/convex/  web app and its Convex backend (see Status)
-python/               pip package: launcher, SDK and a pure-Python lite engine
-bench/                model speed experiments (moe-stream)
-examples/             projects built end to end by the harness
-docs/                 guides and reference (index: docs/README.md)
-desktop/ extension/ engines/   design notes for the Vectra capture products
+```bash
+mkdir -p ~/models
+curl -L -C - -o ~/models/Qwen3-4B-Instruct-2507-Q4_0.gguf \
+  https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_0.gguf
 ```
 
-## Documentation
+**2. Load it and start working:**
 
-**[docs/README.md](docs/README.md)** lists every guide. The ones most people need:
+```bash
+./start.sh --model ~/models/Qwen3-4B-Instruct-2507-Q4_0.gguf
+```
 
-| Guide | For |
+**3. Or run it on our Rust engine.** Set the engine up once ([Rust](https://rustup.rs) is needed), then choose it:
+
+```bash
+./start.sh engine setup
+./start.sh --model ~/models/Qwen3-4B-Instruct-2507-Q4_0.gguf --engine rie
+```
+
+To ask one quick question instead:
+
+```bash
+./start.sh engine run ~/models/Qwen3-4B-Instruct-2507-Q4_0.gguf "Write a welcome message for my bakery"
+```
+
+[Which model should I choose?](https://stitap.github.io/tool-harness/run-gguf.html)
+
+## Learn more
+
+**Open to everyone:** [Install](https://stitap.github.io/tool-harness/install.html) ·
+[Run a GGUF file](https://stitap.github.io/tool-harness/run-gguf.html) ·
+[Rust engine](https://stitap.github.io/tool-harness/rust-inference-engine.html) ·
+[Fine-tuning](https://stitap.github.io/tool-harness/fine-tune-lora.html) ·
+[AI team](https://stitap.github.io/tool-harness/ai-agent-swarm.html) ·
+[FAQ](https://stitap.github.io/tool-harness/faq.html)
+
+**Free with an account:** [32 full guides](https://stitap.github.io/tool-harness/guides/), including
+[configuration](https://stitap.github.io/tool-harness/guides/#configuration),
+[troubleshooting](https://stitap.github.io/tool-harness/guides/#troubleshooting) and
+[building an app from a description](https://stitap.github.io/tool-harness/guides/#project-builder).
+
+<a id="status-of-each-part"></a>
+
+<details>
+<summary>For developers working on this repository</summary>
+
+| Folder | What it holds |
 |---|---|
-| [getting-started.md](docs/getting-started.md) | First run, choosing a model, first tasks, troubleshooting |
-| [agent-runtime.md](docs/agent-runtime.md) | Everything the agent does: commands, tools, memory, skills, automation, integrations, security |
-| [project-builder.md](docs/project-builder.md) | Building an app from a design document on a kanban board |
-| [site-templates.md](docs/site-templates.md) | Websites, stores, CMS and lending portals |
-| [install-local.md](docs/install-local.md) | Local models on macOS, Windows, Linux and servers; running as a service |
-| [tool-library.md](docs/tool-library.md) | Using the 367 tools and small models from TypeScript |
+| `agent/` | The agent, web chat, boards, swarm and fine-tuning loop |
+| `src/lib/` | The 367 tools as TypeScript |
+| `engines/` | The encrypted Rust trainer and engine notes |
+| `python/` | `pip install stitap-harness` for machines with only Python |
+| `bench/` | Measurements and experiments |
+| `examples/` | Projects the harness built |
+| `website/` | The documentation website ([how it works](website/README.md)) |
 
-## Development and tests
+`src/pages/`, `src/convex/`, `desktop/` and `extension/` hold unfinished or design-only work.
 
 ```bash
-npm install              # build tools (TypeScript)
-npm run agent:build      # compile agent/src → agent/dist
-npm test                 # the agent's test suite (node --test)
-python3 -m pytest python/tests
+npm install
+npm run agent:build
+npm test                                 # the full suite takes over 40 minutes
+node --test website/test/site.test.mjs
 ```
 
-`npm run agent:test:store` tests the Tool Store executors. Details: [docs/testing.md](docs/testing.md).
-Contributor guidelines for agents working on this repository: [AGENTS.md](AGENTS.md).
+Guidelines for agents: [AGENTS.md](AGENTS.md).
+
+</details>
 
 ## License
 
-**PolyForm Noncommercial License 1.0.0**, see [LICENSE](LICENSE).
-
-You may use, modify and share this tool harness freely for **noncommercial purposes**: personal projects, research,
-education, and use by charities, public institutions and other noncommercial organizations. **Commercial use is not
-permitted** under this license. To use stitaP commercially, contact the maintainers through the
-[stitaP organization](https://github.com/stitaP) to discuss a separate license.
+Free for personal use, research, education, charities and public institutions under
+[PolyForm Noncommercial 1.0.0](LICENSE). Commercial use needs a separate license: contact the
+[stitaP organization](https://github.com/stitaP).

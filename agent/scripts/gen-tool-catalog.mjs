@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * Regenerate docs/tool-catalog.md from the Tool Store itself (agent/store/store.mjs), so the catalog always matches
+ * Regenerate website/members/tool-catalog.md from the Tool Store itself (agent/store/store.mjs), so the catalog always matches
  * the tools that exist. Run after adding or changing store tools:  node agent/scripts/gen-tool-catalog.mjs
  */
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const { listTools } = await import(new URL("../store/store.mjs", import.meta.url).href);
-const OUT = fileURLToPath(new URL("../../docs/tool-catalog.md", import.meta.url));
+const OUT = fileURLToPath(new URL("../../website/members/tool-catalog.md", import.meta.url));
 
 /** id prefix → section title. Unknown prefixes get a title-cased name. */
 const DOMAINS = {

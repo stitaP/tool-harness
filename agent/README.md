@@ -6,14 +6,14 @@ done** — with memory, skills, schedules, MCP, messaging gateways and a web cha
 
 Zero runtime dependencies. TypeScript compiled to plain JavaScript on Node.js 20.3+ (22 LTS
 recommended), or a single signed executable with Node embedded, or `pip install` for
-Python-only machines. See [docs/agent-runtime.md](../docs/agent-runtime.md) for the full guide.
+Python-only machines. See [docs/agent-runtime.md](https://stitap.github.io/tool-harness/guides/#agent-runtime) for the full guide.
 
 ## Install and run
 
 The quickest way is the start script at the repository root. It checks your machine, builds the agent when its
 sources changed, and starts the web chat on the model you choose. The step-by-step guide is
-**[docs/getting-started.md](../docs/getting-started.md)**; GPUs, servers and services are in
-[docs/install-local.md](../docs/install-local.md).
+**[docs/getting-started.md](https://stitap.github.io/tool-harness/guides/#getting-started)**; GPUs, servers and services are in
+[docs/install-local.md](https://stitap.github.io/tool-harness/guides/#install-local).
 
 ### 1. Prerequisites (once)
 
@@ -21,7 +21,7 @@ sources changed, and starts the web chat on the model you choose. The step-by-st
 |---|---|
 | macOS (Apple silicon) | `brew install node git llama.cpp` ([Homebrew](https://brew.sh)) |
 | Windows 10/11 (PowerShell) | `winget install OpenJS.NodeJS.LTS` · `winget install Git.Git` · `winget install llama.cpp`, then reopen PowerShell |
-| Linux | Node.js 22 LTS ([nodejs.org/en/download](https://nodejs.org/en/download)), `git`, and llama.cpp: `brew install llama.cpp`, a [prebuilt release](https://github.com/ggml-org/llama.cpp/releases), or a CUDA/Vulkan build ([install-local.md §4](../docs/install-local.md#4-linux-desktop)) |
+| Linux | Node.js 22 LTS ([nodejs.org/en/download](https://nodejs.org/en/download)), `git`, and llama.cpp: `brew install llama.cpp`, a [prebuilt release](https://github.com/ggml-org/llama.cpp/releases), or a CUDA/Vulkan build ([install-local.md §4](https://stitap.github.io/tool-harness/guides/#install-local/4-linux-desktop)) |
 
 Node.js 20.3+ is required (22.13+ recommended). llama.cpp is needed only for model files you run on this machine;
 with Ollama, LM Studio or a cloud API you can skip it.
@@ -111,7 +111,7 @@ EMI on ₹5 lakh at 12% for 3 years                          → finance_calc
 ```
 
 Catalog (e-commerce, CMS, lending/core banking, docs, dashboards, landing/SaaS, chat, streaming, IoT, EV chargers,
-remote desktop), licenses and examples: [docs/site-templates.md](../docs/site-templates.md).
+remote desktop), licenses and examples: [docs/site-templates.md](https://stitap.github.io/tool-harness/guides/#site-templates).
 
 ### Other ways to run
 
@@ -162,13 +162,13 @@ About 55 built-in tools (16 sent to small models on every call, the rest by prof
 | Real execution | `terminal` (bash/zsh/sh, PowerShell, cmd; local · docker · ssh), `process_manage`, `read_file`, `write_file`, `patch` (whitespace-tolerant), `search_files` (ripgrep or built-in), `execute_code` (Python/JS scripts calling tools over local RPC), `delegate_task` (parallel subagents), browser (Safari on macOS or Chromium browsers via Playwright), `vision_analyze`, web search/extract, `docs_lookup` (official documentation only) |
 | Safety | dangerous-command approvals (ask / yolo / deny; once / session / always), checkpoints + `/rollback` `/diff` + `file_history`, blocked and protected paths (`.stitap-protected`), write guards (no wiping files, no `[REDACTED]` placeholders written into code), egress guard (no private-network fetches), secret redaction that leaves code readable, admin policy file that locks settings |
 | Learning | `MEMORY.md` + `USER.md`, `session_search` (SQLite FTS5), skills (`SKILL.md`, agentskills.io format, 19 bundled), `skill_manage`, background curator that saves memories and new skills |
-| Automation | cron scheduler with natural-language schedules and delivery (log, Telegram, Discord, Slack, webhook), project builder (design document → checked kanban cards, [docs/project-builder.md](../docs/project-builder.md)), batch runner → ShareGPT trajectories |
+| Automation | cron scheduler with natural-language schedules and delivery (log, Telegram, Discord, Slack, webhook), project builder (design document → checked kanban cards, [docs/project-builder.md](https://stitap.github.io/tool-harness/guides/#project-builder)), batch runner → ShareGPT trajectories |
 | Reach | web chat UI (chat archive/delete, live model stats: tokens incl. sub-chats, cache reuse, speed, real context size, GPU memory), terminal chat, JSON API + SSE, OpenAI-compatible `/v1/chat/completions`, MCP client (stdio + HTTP), MCP server (`harness mcp serve`), Telegram / Discord / Slack / webhook gateway with DM pairing |
 | Pipelines | `/pipeline` runs spec documents one after another with a regression gate (earlier tests must keep passing), a visual gate (pages must still render), no-wipe file guards, and stop/status from any chat |
-| Sites, CMS & finance | `site_template` (pinned open-source templates: e-commerce on Next.js + Payload or Nuxt, Strapi CMS, Fineract lending portal with WhatsApp updates, docs, dashboards, …), `strapi_cms` (content types + entries), `finance_calc` (EMI, schedules, prepayment, eligibility) — [docs/site-templates.md](../docs/site-templates.md) |
+| Sites, CMS & finance | `site_template` (pinned open-source templates: e-commerce on Next.js + Payload or Nuxt, Strapi CMS, Fineract lending portal with WhatsApp updates, docs, dashboards, …), `strapi_cms` (content types + entries), `finance_calc` (EMI, schedules, prepayment, eligibility) — [docs/site-templates.md](https://stitap.github.io/tool-harness/guides/#site-templates) |
 | Testing & capture | `run_tests` (counts + failing assertions only), `page_check` (every page in headless Chromium), `file_history` (restore earlier file versions), `webtest` (Playwright: scaffold a suite, run recorded scenarios with a screenshot per step, video, trace, report and generated spec, run suites), `screen_capture` (screen/region/window/display), `screen_record` (screen video), `camera_capture`, skills for browser E2E, desktop UI, visual-regression, API/form testing and evidence capture |
 | Documents | `office_to_markdown`: Word, Excel, PowerPoint, OpenDocument and legacy `.doc` `.xls` `.ppt` `.rtf` → Markdown, all read natively (no LibreOffice, no external tools) |
-| Tool Store | `tool_search` + `use_tool` reach all 367 store tools (every one runs) without bloating the prompt — credentials, requirements and approvals in [docs/tool-store.md](../docs/tool-store.md); every tool with its parameters in [docs/tool-catalog.md](../docs/tool-catalog.md) |
+| Tool Store | `tool_search` + `use_tool` reach all 367 store tools (every one runs) without bloating the prompt — credentials, requirements and approvals in [docs/tool-store.md](https://stitap.github.io/tool-harness/guides/#tool-store); every tool with its parameters in [docs/tool-catalog.md](https://stitap.github.io/tool-harness/guides/#tool-catalog) |
 | Extensibility | plugins (`~/.stitap/plugins/*.mjs`: tools + hooks), shell hooks, profiles (`-p work`) |
 
 ## Layout

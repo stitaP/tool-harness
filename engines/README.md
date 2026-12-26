@@ -1,4 +1,16 @@
-# Vectra engines — the from-scratch capture pipeline
+# Engines
+
+## stitaP Rust inference engine and trainer
+
+`./start.sh engine setup` downloads and builds the
+[Rust inference engine](https://github.com/olapwriter-prog/Rust_Interference_engine). `trainer.sealed` holds the Rust LoRA
+trainer, encrypted with AES-256-GCM; `./start.sh engine setup --with-trainer` opens and builds it when you have an access
+key. How to use both: [Rust engine](https://stitap.github.io/tool-harness/rust-inference-engine.html) and
+[fine-tuning](https://stitap.github.io/tool-harness/fine-tune-lora.html).
+
+The rest of this page is about a different engine, for screen capture.
+
+## Vectra engines — the from-scratch capture pipeline
 
 > **Source not in this repository.** This folder holds only the design notes for this part of the Vectra capture
 > products; its source code is kept elsewhere, so the build steps below cannot be run from this checkout. The capture

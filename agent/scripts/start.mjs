@@ -8,8 +8,9 @@
  *   ./start.sh setup                choose a model server or cloud API (Ollama, LM Studio, OpenAI, Anthropic, …)
  *   ./start.sh chat                 terminal chat instead of the web chat
  *   ./start.sh doctor               the agent's own diagnosis (model reachable, tool calling, browser, …)
+ *   ./start.sh engine setup         download and build the stitaP Rust engine (agent/scripts/engine.mjs)
  *
- * Options: --no-open (do not open a browser), --port <n> (web chat port, default 7420), -p/--profile <name>.
+ * Options: --engine llama|rie (which server runs a --model file), --no-open (do not open a browser), --port <n> (web chat port, default 7420), -p/--profile <name>.
  * Windows: .\start.ps1 with the same arguments. Everything here uses Node built-ins only.
  */
 import { spawn, spawnSync } from "node:child_process";
@@ -33,6 +34,7 @@ const flag = (name) => { const i = argv.indexOf(name); if (i < 0) return undefin
 const noOpen = argv.includes("--no-open"); if (noOpen) argv.splice(argv.indexOf("--no-open"), 1);
 const help = argv.includes("--help") || argv.includes("-h");
 const modelArg = flag("--model") ?? env.STITAP_MODEL;
+const engine = argv[0] === "engine" ? "llama" : flag("--engine") ?? env.ENGINE ?? "llama";
 const port = Number(flag("--port") ?? env.UI_PORT ?? 7420);
 const profile = flag("--profile") ?? flag("-p") ?? env.STITAP_PROFILE;
 const P = profile ? ["-p", profile] : [];
@@ -42,7 +44,10 @@ if (help) {
   console.log(`stitaP starter
 
   ./start.sh                      check this machine, build the agent if needed, start the web chat
-  ./start.sh --model <file.gguf>  start on a local model file (needs llama.cpp's llama-server)
+  ./start.sh --model <file.gguf>  start on a local model file (llama.cpp's llama-server)
+  ./start.sh --model <file.gguf> --engine rie   same, on the stitaP Rust engine
+  ./start.sh engine setup         download and build the Rust engine (needs Rust: https://rustup.rs)
+  ./start.sh engine status | run <file.gguf> "prompt"
   ./start.sh check                checks only (exit 1 if a required check fails)
   ./start.sh setup                choose a model server or cloud API
   ./start.sh chat                 terminal chat
@@ -50,8 +55,13 @@ if (help) {
 
 Options: --no-open  --port <n> (default 7420)  -p/--profile <name> (a named set of settings, e.g. one per model)
 Settings and chats are kept in ${HOME} (change with STITAP_ROOT).
-Guide: docs/getting-started.md`);
+Guide: https://stitap.github.io/tool-harness/guides/#getting-started`);
   process.exit(0);
+}
+if (!["llama", "rie"].includes(engine)) { console.error(`unknown engine "${engine}": llama or rie`); process.exit(2); }
+if (command === "engine") {
+  const { engineCommand } = await import("./engine.mjs");
+  try { engineCommand(argv.slice(1)); process.exit(0); } catch (e) { console.error(`error: ${e.message}`); process.exit(1); }
 }
 
 // ── output ──
@@ -144,8 +154,11 @@ async function checks({ forStart }) {
   const llama = env.LLAMA_SERVER ?? "llama-server";
   const hasLlama = has(llama) || existsSync(llama);
   hasLlama ? ok("llama.cpp (llama-server) for local model files") : warn("llama-server not found — only needed for local .gguf files (brew install llama.cpp · winget install llama.cpp)");
+  const { engineBinary } = await import("./engine.mjs");
+  if (engineBinary("rie-server")) ok("stitaP Rust engine (use it with --engine rie)");
+  else if (engine === "rie") { bad("the Rust engine is not installed: ./start.sh engine setup"); failed++; }
   const files = ggufFiles();
-  files.length ? ok(`${files.length} model file(s): ${files.slice(0, 3).map((f) => f.split(/[\\/]/).pop()).join(", ")}${files.length > 3 ? ", …" : ""}`) : warn("no .gguf files in ~/models (see docs/getting-started.md for a download)");
+  files.length ? ok(`${files.length} model file(s): ${files.slice(0, 3).map((f) => f.split(/[\\/]/).pop()).join(", ")}${files.length > 3 ? ", …" : ""}`) : warn("no .gguf files in ~/models (see https://stitap.github.io/tool-harness/guides/#getting-started for a download)");
   const noModel = !m.reachable && !modelArg;
   if (noModel && !files.length) warn("nothing to answer the agent yet: run ./start.sh setup (Ollama, LM Studio or a cloud key) or download a model file");
 
@@ -159,7 +172,7 @@ async function checks({ forStart }) {
 
 /** Run a child in the foreground and exit with its code. */
 function hand(cmd, args) {
-  const p = spawn(cmd, args, { stdio: "inherit", env: { ...env, STITAP_ROOT: HOME, UI_PORT: String(port) } });
+  const p = spawn(cmd, args, { stdio: "inherit", env: { ...env, STITAP_ROOT: HOME, UI_PORT: String(port), ENGINE: engine } });
   for (const s of ["SIGINT", "SIGTERM"]) process.on(s, () => p.kill(s));
   p.on("exit", (code) => process.exit(code ?? 0));
 }
@@ -197,7 +210,7 @@ if (["setup", "doctor", "chat"].includes(command)) {
       const choices = [...files.slice(0, 6).map((f) => `local model file ${f}`), "set up a model server or cloud API (Ollama, LM Studio, OpenAI, Anthropic, …)"];
       const pick = await ask(m.configured ? `The configured model (${m.name} at ${m.base}) is not answering. What should the agent use?` : "No model is set up yet. What should the agent use?", choices);
       if (pick === undefined) {
-        console.log(`\nNo model to start with. Either:\n  ./start.sh --model ~/models/<file>.gguf   (local model file, needs llama-server)\n  ./start.sh setup                          (Ollama, LM Studio, OpenAI, Anthropic, a company gateway)\nThen run ./start.sh again. Details: docs/getting-started.md`);
+        console.log(`\nNo model to start with. Either:\n  ./start.sh --model ~/models/<file>.gguf   (local model file, needs llama-server)\n  ./start.sh setup                          (Ollama, LM Studio, OpenAI, Anthropic, a company gateway)\nThen run ./start.sh again. Details: https://stitap.github.io/tool-harness/guides/#getting-started`);
         process.exit(1);
       }
       if (pick < files.slice(0, 6).length) hand(process.execPath, [join(AGENT, "scripts", "start-local.mjs"), files[pick], ...(noOpen ? ["--no-open"] : [])]);

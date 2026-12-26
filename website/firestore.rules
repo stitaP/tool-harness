@@ -1,0 +1,11 @@
+rules_version = '2';
+// Guides open only to people who have signed up. Nobody can write from a browser; publishing uses a service account.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /guides/{guide} {
+      allow read: if request.auth != null
+                  && request.auth.token.firebase.sign_in_provider != 'anonymous';
+      allow write: if false;
+    }
+  }
+}

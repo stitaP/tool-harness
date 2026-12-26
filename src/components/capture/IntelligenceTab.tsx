@@ -591,7 +591,7 @@ export function IntelligenceTab({
       <Section title="About">
         <p className="text-[11px] leading-4 text-zinc-400">
           <FileText className="mr-1 inline size-3" />
-          Contracts are documented in <span className="font-mono">docs/nlp-layer.md</span> —
+          Contracts are documented in <span className="font-mono">https://stitap.github.io/tool-harness/guides/#nlp-layer</span> —
           same JSON shapes whether a model or the rule engine produced them.
         </p>
       </Section>

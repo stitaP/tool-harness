@@ -16,3 +16,10 @@ python/stitap/_bundle/
 python/stitap/_bin/
 __pycache__/
 examples/pixel4a-lab/
+
+# website: guide text and service credentials never go in the public repository
+website/dist/
+website/members/
+website/firebase.json
+website/*service-account*.json
+tools/.swarm-run/

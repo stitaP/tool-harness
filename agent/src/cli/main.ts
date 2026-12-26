@@ -24,6 +24,15 @@ import { bold, cyan, gray, green, magenta, red, toolLine } from "./ui.js";
 
 interface Flags { profile?: string; cwd?: string; model?: string; yolo?: boolean; resume?: string; json?: boolean; port?: number; host?: string; verbose?: boolean; [k: string]: any }
 
+/** A Rust engine binary: the environment setting, then what `./start.sh engine setup` installed, then a source checkout. */
+function engineBin(name: string, envName: string, checkout: string): string {
+  if (process.env[envName]) return process.env[envName]!;
+  const installed = join(process.env.STITAP_ROOT ?? join(homedir(), ".stitap"), "engine", "bin", name + (process.platform === "win32" ? ".exe" : ""));
+  const found = [installed, checkout].find((p) => existsSync(p));
+  if (!found) throw new Error(`${name} is not installed. Run ./start.sh engine setup${name === "rust_trainer" ? " --with-trainer (it needs an access key)" : ""}, or set ${envName}.`);
+  return found;
+}
+
 export function parseArgs(argv: string[]): { cmd: string[]; flags: Flags } {
   const flags: Flags = {};
   const cmd: string[] = [];
@@ -697,8 +706,8 @@ export async function main(argv: string[]): Promise<void> {
           target: num("target", 0.8), maxRounds: num("rounds", 8),
           hyper: { rank, alpha: num("alpha", seed.alpha ?? rank * 2), lr: num("lr", seed.lr ?? 2e-4), epochs: num("epochs", seed.epochs ?? 3), batch: num("batch", seed.batch ?? 4), layers: num("layers", seed.layers ?? 12), maxLen: num("maxlen", seed.maxLen ?? 768) },
           port: num("port", 8082), threads: f.threads ? Number(f.threads) : undefined,
-          trainer: String(f.trainer ?? join(home, "Documents/GitHub/Rust_Trainer/target/release/rust_trainer")),
-          rieServer: String(f["rie-server"] ?? join(home, "Documents/GitHub/Rust_Interference_engine/target/release/rie-server")),
+          trainer: String(f.trainer ?? engineBin("rust_trainer", "RUST_TRAINER", join(home, "Documents/GitHub/Rust_Trainer/target/release/rust_trainer"))),
+          rieServer: String(f["rie-server"] ?? engineBin("rie-server", "RIE_SERVER", join(home, "Documents/GitHub/Rust_Interference_engine/target/release/rie-server"))),
           agents: names("agents"), judges: names("judges"), fromPage: num("from", 5),
           evalValid: num("eval-valid", 80), evalProbe: num("eval-probe", 30), evalMaxTokens: num("eval-tokens", 600), maxTrain: num("max-train", 0), augmentPerTopic: num("augment", 4),
           baselineEndpoint: f.baseline === "none" ? undefined : String(f.baseline ?? "http://127.0.0.1:8081/v1/chat/completions"),
