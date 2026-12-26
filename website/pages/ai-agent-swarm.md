@@ -34,4 +34,4 @@ These builds still needed a person at times, for example to correct a card that 
 
 We gave a local 30B model the same four tasks with and without short how-to pages about existing modules. With them it made **28% fewer model calls** and read **30% fewer prompt tokens**. This was one run of each, so treat it as a signal. The numbers are in [bench/models](https://github.com/stitaP/buildbanyan/tree/main/bench/models).
 
-You can use local models, cloud APIs or both. Each agent has its own key, stored outside the repository.
+You can use local models, cloud APIs or both. Each agent has its own key, stored outside the repository. Here is [how to set up NVIDIA and OpenRouter keys](api-keys.html).

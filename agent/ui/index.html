@@ -139,6 +139,7 @@ aside.right h4:first-child { margin-top: 0; }
 .empty h2 { color: var(--text); font-weight: 600; margin-bottom: 6px; }
 .chips { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
 .chip { border: 1px solid var(--border); background: var(--panel); color: var(--text); border-radius: 999px; padding: 7px 13px; font-size: 13px; }
+.chip[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .chip:hover { border-color: var(--accent); }
 .notice { background: var(--panel-2); border-radius: var(--radius); padding: 6px 10px; color: var(--muted); font-size: 13px; margin: 8px 0; white-space: pre-wrap; }
 @media (max-width: 1100px) { .app, .app.no-right { grid-template-columns: 240px 1fr; } aside.right { display: none; }
@@ -312,6 +313,19 @@ body.proxied .ctlhome { display: inline-block; }
 .pbadge.err { border-color: rgba(239,68,68,.5); color: var(--err); }
 .console-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 12px; }
 @media (max-width: 860px) { .console-grid { grid-template-columns: 1fr; } }
+.svc-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+.svc { text-align: left; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg); color: var(--text); padding: 10px 12px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; font: 13px/1.4 var(--sans); }
+.svc:hover, .svc[aria-pressed="true"] { border-color: var(--accent); }
+.svc[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--accent); }
+.svc b { font-size: 14px; } .svc small { color: var(--muted); font-size: 12px; } .svc .on { color: var(--ok); font-weight: 600; font-size: 12px; }
+.svc-steps { list-style: none; counter-reset: svc; margin: 0; padding: 0; display: grid; gap: 14px; }
+.svc-steps > li { counter-increment: svc; display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; }
+.svc-steps > li::before { content: counter(svc); width: 24px; height: 24px; border-radius: 50%; background: var(--panel-2); display: grid; place-items: center; font-size: 12px; font-weight: 650; }
+.svc-steps input[type=text], .svc-steps input[type=password], .svc-steps select { width: 100%; box-sizing: border-box; padding: 9px 10px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--bg); color: var(--text); font: 13px var(--sans); margin-top: 4px; }
+.svc-steps label { display: block; } .svc-steps label.pick { display: flex; gap: 8px; align-items: baseline; margin-top: 4px; }
+#svcAgentRow label { margin-top: 10px; }
+.svc-out { margin-top: 10px; padding: 9px 11px; border-radius: var(--radius); border: 1px solid var(--border); } .svc-out.ok { border-color: var(--ok); color: var(--ok); } .svc-out.err { border-color: var(--err); color: var(--err); }
+#stConsole details > summary { cursor: pointer; font-weight: 600; padding: 8px 0; }
 .code-console { width: 100%; min-height: 210px; padding: 10px 12px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--bg); color: var(--text); font: 12px/1.45 var(--mono); resize: vertical; }
 .preset-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
 .outbox { border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); padding: 10px 12px; font: 12px/1.45 var(--mono); white-space: pre-wrap; max-height: 240px; overflow-y: auto; }
@@ -621,7 +635,7 @@ a.flink code { color: inherit; }
     </div>
     <div class="sb-acts">
       <button class="btn" id="sbOpenStats" title="Open full telemetry &amp; per-API stats">📊 Full Stats</button>
-      <button class="btn" id="sbOpenConsole" title="Connect NVIDIA / OpenRouter via snippet console">🔌 API Console</button>
+      <button class="btn" id="sbOpenConsole" title="Connect an AI service with your own key">🔌 API Console</button>
       <button class="btn" id="sbOpenFunc" title="Dedicated agent configuration &amp; functioning">⚙ Functioning</button>
       <button class="btn" id="sbOpenLocal" title="Run local GGUF LLM with Qwen tokenizer optimizer">🧠 Local Qwen</button>
     </div>
@@ -2108,47 +2122,115 @@ async function renderTelemetryStats() {
   };
 }
 
-// ── Studio Tab 2: NVIDIA & OpenRouter Snippet Console + Start Agent ──
-let providerPresetsCache = null;
+// ── Studio Tab 2: connect an AI service with your own key (steps first, code samples under Advanced) ──
+/** A sample that runs as it is: the service's own address, the chosen model, the key read from its name. */
+function codeSample(p, model, lang) {
+  const url = p.base_url.replace("{account}", "YOUR_ACCOUNT_ID"), m = model || "MODEL_NAME";
+  if (lang === "Python") return `import os
+from openai import OpenAI
+
+client = OpenAI(
+  base_url="${url}",
+  api_key=os.environ["${p.env}"],
+)
+
+completion = client.chat.completions.create(
+  model="${m}",
+  messages=[{"role": "user", "content": "Reply with the word OK."}],
+  max_tokens=256,
+)
+print(completion.choices[0].message.content)`;
+  if (lang === "JavaScript") return `const res = await fetch("${url}/chat/completions", {
+  method: "POST",
+  headers: {
+    "Authorization": \`Bearer \${process.env.${p.env}}\`,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    model: "${m}",
+    messages: [{ role: "user", content: "Reply with the word OK." }],
+    max_tokens: 256,
+  }),
+});
+const data = await res.json();
+console.log(data.choices[0].message.content);`;
+  return `curl ${url}/chat/completions \\
+  -H "Authorization: Bearer $${p.env}" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "model": "${m}",
+    "messages": [{"role": "user", "content": "Reply with the word OK."}],
+    "max_tokens": 256
+  }'`;
+}
+async function renderServices(box, pick, onPick) {
+  const d = await api("api/providers/catalog");
+  const inTab = /webcontainer\.io$/.test(location.hostname);   // the StackBlitz playground: some services refuse calls from a web page
+  const card = (p) => `<button class="svc" data-svc="${p.id}" aria-pressed="${p.id === pick}"><b>${esc(p.name)}</b>${p.has_key ? '<span class="on">✓ Your key is saved</span>' : ""}<small>${esc(p.limit)}</small>${inTab && !p.browser ? "<small>Works on your own computer, not in this playground</small>" : ""}</button>`;
+  const free = d.providers.filter((p) => p.plan === "free"), rest = d.providers.filter((p) => p.plan !== "free"), p = d.providers.find((x) => x.id === pick);
+  box.innerHTML = `
+    <h4 style="margin:0">Connect an AI service</h4>
+    <p class="sub" style="margin:4px 0 12px">Your agents need an AI model to think with. A service gives you one through a key, which works like a password. BuildBanyan comes with no keys: you use your own. It is saved only in your profile on ${inTab ? "this playground tab" : "this computer"} and sent only to the service it belongs to.</p>
+    <div class="st-card"><h5><span>Free to start</span><span class="hint2">Checked ${esc(new Date(d.checked + "T12:00:00").toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }))}. Limits can change</span></h5><div class="svc-list">${free.map(card).join("")}</div>
+      <details${rest.includes(p) ? " open" : ""}><summary>Paid and trial services</summary><div class="svc-list">${rest.map(card).join("")}</div></details></div>
+    ${p ? `<div class="st-card" id="svcForm"><h5><span>Set up ${esc(p.name)}</span>${p.has_key ? '<button class="btn" id="svcForget">Remove my key</button>' : ""}</h5>
+      ${p.note ? `<p class="hint2" style="margin:0 0 12px">${esc(p.note)}</p>` : ""}
+      <ol class="svc-steps">
+        <li><div><a href="${esc(p.key_url)}" target="_blank" rel="noopener noreferrer">Get your key from ${esc(p.name)} ↗</a><div class="hint2">Sign in or create an account there, create a key and copy it.</div></div></li>
+        <li><div>${p.needs_account ? `<label>Account ID<input type="text" id="svcAccount" autocomplete="off" placeholder="${p.has_account ? "Saved. Leave empty to keep it" : "32 letters and numbers"}"></label><br>` : ""}<label>Paste your key<input type="password" id="svcKey" autocomplete="off" placeholder="${p.has_key ? "Saved. Leave empty to keep it" : p.key_prefix ? `Starts with ${esc(p.key_prefix)}` : "Your key"}"></label></div></li>
+        <li><div><label>Model<input type="text" id="svcModel" list="svcModels" value="${esc(p.model)}" autocomplete="off" placeholder="Type or choose a model"></label><datalist id="svcModels"></datalist><div class="hint2" id="svcModelHint"></div></div></li>
+        <li><div>Use it for<label class="pick"><input type="radio" name="svcUse" value="main" checked> Chat, and any agent without its own model</label><label class="pick"><input type="radio" name="svcUse" value="agent"> A new agent in the swarm</label><label class="pick"><input type="radio" name="svcUse" value="none"> Only save the key for now</label>
+          <div id="svcAgentRow" hidden><label>Agent name<input type="text" id="svcAgent" value="${esc(p.id)}"></label><label>Good at<select id="svcGood"><option value="general">Any kind of work</option><option value="ui">Screens</option><option value="backend">Logic and data</option><option value="tests">Tests</option><option value="docs">Writing guides</option></select></label></div></div></li>
+      </ol>
+      <div style="margin-top:14px"><button class="btn primary" id="svcGo">Check and save</button> <span class="hint2">Sends one short question to ${esc(p.name)}. Nothing is saved if it fails.</span></div>
+      <div id="svcOut" role="status"></div></div>` : ""}`;
+  box.querySelectorAll("[data-svc]").forEach((b) => { b.onclick = async () => { await renderServices(box, b.dataset.svc, onPick); $("svcForm").scrollIntoView({ block: "nearest" }); }; });
+  const tell = () => onPick?.(p ?? d.providers[0], $("svcModel")?.value.trim() || (p ?? d.providers[0]).model);
+  tell();
+  if (!p) return;
+  $("svcModel").onchange = tell;
+  const out = (ok, text) => { $("svcOut").className = `svc-out ${ok === null ? "" : ok ? "ok" : "err"}`; $("svcOut").textContent = text; };
+  const models = async () => {
+    const m = await api(`api/providers/models?id=${p.id}`).catch(() => null);
+    if (!m || !$("svcModels")) return;
+    $("svcModels").innerHTML = m.models.map((x) => `<option value="${esc(x)}">`).join("");
+    if (m.live && m.models.length && !m.models.includes($("svcModel").value)) { $("svcModel").value = m.models[0]; tell(); }
+    $("svcModelHint").textContent = m.live ? `${m.models.length} ${m.free_only ? "free " : ""}models offered now. Clear the box to see them all.` : "Not sure? Keep the suggested model.";
+  };
+  models();
+  box.querySelectorAll("[name=svcUse]").forEach((r) => { r.onchange = () => { $("svcAgentRow").hidden = box.querySelector("[name=svcUse]:checked").value !== "agent"; }; });
+  if ($("svcForget")) $("svcForget").onclick = async () => {
+    if (!confirm(`Remove your ${p.name} key from this computer? Agents that use it stop working until you add a key again.`)) return;
+    await api("api/providers/forget", { method: "POST", body: JSON.stringify({ id: p.id }) });
+    await renderServices(box, p.id, onPick); 
+  };
+  $("svcGo").onclick = async () => {
+    $("svcGo").disabled = true; out(null, `Asking ${p.name}…`);
+    try {
+      const r = await api("api/providers/connect", { method: "POST", body: JSON.stringify({ id: p.id, api_key: $("svcKey").value, account: $("svcAccount")?.value, model: $("svcModel").value, use: box.querySelector("[name=svcUse]:checked").value, agent_name: $("svcAgent").value, strengths: [$("svcGood").value] }) });
+      if (r.ok) {
+        await renderServices(box, p.id, onPick);
+        await loadAgents();
+        info = await api("api/info"); $("foot").textContent = `${info.model} · v${info.version}`;
+      }
+      $("svcOut").className = `svc-out ${r.ok ? "ok" : "err"}`; $("svcOut").textContent = r.message;
+      $("svcOut").scrollIntoView({ block: "nearest" });
+    } catch (e) { out(false, e.message); }
+    if ($("svcGo")) $("svcGo").disabled = false;
+  };
+}
 async function renderProviderConsole() {
   const box = $("stConsole");
-  box.textContent = "Loading provider presets & API keys…";
-  const [prRes, keyRes] = await Promise.all([
-    providerPresetsCache ? Promise.resolve({ presets: providerPresetsCache }) : api("api/providers/presets"),
-    api("api/providers/keys"),
-  ]);
-  providerPresetsCache = prRes.presets || [];
-  const presets = providerPresetsCache;
-  const keysList = keyRes.keys || [];
-  const findKey = (n) => keysList.find((k) => k.env_name === n) || { env_name: n, has_key: false, preview: "" };
-  const orKey = findKey("OPENROUTER_API_KEY"), nvKey = findKey("NVIDIA_API_KEY");
-
+  box.textContent = "Loading services…";
   box.innerHTML = `
-    <div class="st-head">
-      <div><h4 style="margin:0">OpenRouter &amp; NVIDIA Key Vault + Code Console</h4><div class="sub">Store separate <b>OPENROUTER_API_KEY</b> and <b>NVIDIA_API_KEY</b> secrets in <code>.env</code>, paste &amp; run any code snippet (including OpenRouter <code>/api/alpha/decisions</code>), and launch your Swarm.</div></div>
-      <div class="st-pills"><button class="btn" id="pcGoStats">📊 View API Incalls/Outcalls</button><button class="btn" id="pcGoSwarm">🐝 Open Swarm</button></div>
-    </div>
-    <div class="st-card">
-      <h5><span>Dedicated Provider Keys (stored separately in <code>.env</code>)</span><span class="hint2" id="pkMsg"></span></h5>
-      <div class="console-grid">
-        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-          <span class="pbadge openrouter">OPENROUTER_API_KEY</span>
-          <span class="hint2" id="pkOrStatus">${orKey.has_key ? `✓ Saved (${esc(orKey.preview)})` : "Missing"}</span>
-          <input id="pkOpenrouter" type="password" placeholder="sk-or-v1-..." style="flex:1;min-width:170px">
-          <button class="btn primary" id="pkSaveOr">Save OpenRouter Key</button>
-        </div>
-        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-          <span class="pbadge nvidia">NVIDIA_API_KEY</span>
-          <span class="hint2" id="pkNvStatus">${nvKey.has_key ? `✓ Saved (${esc(nvKey.preview)})` : "Missing"}</span>
-          <input id="pkNvidia" type="password" placeholder="nvapi-..." style="flex:1;min-width:170px">
-          <button class="btn" id="pkSaveNv">Save NVIDIA Key</button>
-        </div>
-      </div>
-    </div>
+    <div id="svcBox"></div>
+    <details id="pcAdvanced"><summary>Advanced: another service, or a code sample from a service's website</summary>
+    <p class="hint2" style="margin:0 0 10px">Any service that accepts OpenAI-style requests works here. The sample below is for the service and model you chose above. You can also paste one from another website: choose Parse Snippet, put your key in Override Key, then run it.</p>
+    <div class="st-pills" style="margin-bottom:10px"><button class="btn" id="pcGoStats">View API calls</button><button class="btn" id="pcGoSwarm">Open Swarm</button></div>
     <div class="preset-bar" id="pcPresets"></div>
     <div class="console-grid">
       <div class="st-card">
-        <h5><span>1. Code Sample Console (OpenRouter / NVIDIA cURL, JS, Python)</span><span style="display:flex;gap:6px"><button class="btn" id="pcCopyBtn">📋 Copy</button><button class="btn" id="pcParseBtn">Parse Snippet ▸</button></span></h5>
+        <h5><span id="pcTitle">1. Code sample</span><span style="display:flex;gap:6px"><button class="btn" id="pcCopyBtn">📋 Copy</button><button class="btn" id="pcParseBtn">Parse Snippet ▸</button></span></h5>
         <textarea class="code-console" id="pcSnippet" spellcheck="false" placeholder="Paste code sample from openrouter.ai (e.g. /api/alpha/decisions or /api/v1/chat/completions) or build.nvidia.com…"></textarea>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
           <button class="btn primary" id="pcExecTest">▶ Run Code Sample</button>
@@ -2165,7 +2247,7 @@ async function renderProviderConsole() {
           <label>Agent Base URL (/v1)</label><input id="pcBaseUrl" placeholder="https://openrouter.ai/api/v1">
           <label>Model ID</label><input id="pcModel" placeholder="antdigital/lingdt-decision-fast-1.0:free or qwen/...">
           <label>API Key Env Var</label><input id="pcKeyEnv" value="OPENROUTER_API_KEY">
-          <label>Override Key (optional)</label><input id="pcApiKey" type="password" placeholder="Uses saved vault key above if blank">
+          <label>Override Key (optional)</label><input id="pcApiKey" type="password" placeholder="Uses your saved key if blank">
           <label>Prompt / State</label><input id="pcPrompt" value="Confirm connection and summarize readiness in one short sentence.">
           <label>Raw JSON Body (Alpha/Custom)</label><textarea id="pcRawJson" style="min-height:68px" placeholder='Optional raw JSON payload (e.g. {"model":...,"state":...,"questions":...})'></textarea>
           <label>Temperature / Max tok</label><div style="display:flex;gap:6px"><input id="pcTemp" type="number" step="0.1" placeholder="0.2" style="width:90px"><input id="pcMaxTok" type="number" placeholder="256" style="width:110px"></div>
@@ -2177,8 +2259,8 @@ async function renderProviderConsole() {
     </div>
     <div class="st-card">
       <h5><span>3. Console Execution Output</span><span class="hint2" id="pcMeta"></span></h5>
-      <div class="outbox" id="pcOut">Select an OpenRouter or NVIDIA preset, enter OPENROUTER_API_KEY above, then click Run Code Sample or ⚡ Save &amp; Run Swarm on Work.</div>
-    </div>`;
+      <div class="outbox" id="pcOut">The answer appears here.</div>
+    </div></details>`;
 
   const applyParsedToForm = (p) => {
     $("pcEndpointUrl").value = p.endpoint_url || (p.base_url ? `${p.base_url.replace(/\/+$/, "")}/chat/completions` : "");
@@ -2193,38 +2275,25 @@ async function renderProviderConsole() {
     $("pcExtra").value = p.extra_body ? JSON.stringify(p.extra_body) : "";
     $("pcKindBadge").textContent = p.provider_kind || "custom";
     $("pcKindBadge").className = `pbadge ${p.provider_kind === "nvidia" ? "nvidia" : p.provider_kind === "openrouter" ? "openrouter" : ""}`;
-    if (p.provider_kind === "nvidia") $("pcAgentName").value = "nvidia-agent";
-    else if (p.provider_kind === "openrouter") $("pcAgentName").value = "openrouter-agent";
+    if (p.provider_kind) $("pcAgentName").value = `${p.provider_kind}-agent`;
   };
 
-  const saveVaultKey = async (envName, inputEl, statusEl) => {
-    const val = inputEl.value.trim();
-    if (!val) { $("pkMsg").textContent = `Enter a value for ${envName} first.`; return; }
-    const res = await api("api/providers/keys", { method: "POST", body: JSON.stringify({ env_name: envName, value: val }) });
-    const entry = (res.keys || []).find((k) => k.env_name === envName);
-    statusEl.textContent = entry?.has_key ? `✓ Saved (${entry.preview})` : "Saved";
-    inputEl.value = "";
-    $("pkMsg").textContent = `${envName} saved securely to .env`;
-    await loadAgents();
+  let lang = "cURL", chosen = null;
+  const showSample = (p, model) => {
+    chosen = [p, model];
+    $("pcSnippet").value = codeSample(p, model, lang);
+    $("pcTitle").textContent = `1. Code sample for ${p.name}`;
+    applyParsedToForm({ provider_kind: p.id, base_url: p.base_url, model, api_key_env: p.env, max_tokens: 256 });
+    $("pcPrompt").value = "Reply with the word OK.";
+    $("pcMsg").textContent = "";
+    for (const b of $("pcPresets").children) b.setAttribute("aria-pressed", String(b.textContent === lang));
   };
-  $("pkSaveOr").onclick = () => saveVaultKey("OPENROUTER_API_KEY", $("pkOpenrouter"), $("pkOrStatus")).catch((e) => { $("pkMsg").textContent = e.message; });
-  $("pkSaveNv").onclick = () => saveVaultKey("NVIDIA_API_KEY", $("pkNvidia"), $("pkNvStatus")).catch((e) => { $("pkMsg").textContent = e.message; });
-
-  const bar = $("pcPresets");
-  for (const pr of presets) {
-    const b = el("button", "chip", pr.label);
-    b.onclick = () => {
-      $("pcSnippet").value = pr.snippet;
-      applyParsedToForm(pr);
-      $("pcMsg").textContent = `Loaded preset: ${pr.label} (${pr.api_key_env})`;
-    };
-    bar.appendChild(b);
+  for (const l of ["cURL", "Python", "JavaScript"]) {
+    const b = el("button", "chip", l);
+    b.onclick = () => { lang = l; if (chosen) showSample(...chosen); };
+    $("pcPresets").appendChild(b);
   }
-  const defPreset = presets.find((x) => x.id === "openrouter-decisions") || presets[0];
-  if (defPreset) {
-    $("pcSnippet").value = defPreset.snippet;
-    applyParsedToForm(defPreset);
-  }
+  await renderServices($("svcBox"), undefined, showSample);
 
   $("pcCopyBtn").onclick = async () => {
     try {

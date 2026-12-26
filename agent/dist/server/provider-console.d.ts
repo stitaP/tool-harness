@@ -22,6 +22,9 @@ export interface ParsedSnippet {
     raw_payload?: Record<string, any>;
     format: "python" | "curl" | "javascript" | "json" | "unknown";
 }
+/** The key a request will use: a model's own NVIDIA key when there is one, else the NVIDIA_API_KEY saved at the top of the
+ *  console. Pasting NVIDIA's sample asked for NV_KEY_<MODEL>, so a new user's saved key was never used (2026-12-26). */
+export declare function keyNameFor(rt: Runtime, kind: ProviderKind, name: string): string;
 export declare function parseProviderSnippet(raw: string): ParsedSnippet;
 export declare function listProviderKeys(rt: Runtime): {
     env_name: string;
@@ -36,69 +39,6 @@ export declare function saveProviderKeys(rt: Runtime, keys: Record<string, strin
         preview: string;
     }[];
 };
-export declare function providerPresets(): ({
-    id: string;
-    provider_kind: string;
-    label: string;
-    base_url: string;
-    endpoint_url: string;
-    model: string;
-    api_key_env: string;
-    extra_body: {
-        reasoning_effort: string;
-    };
-    snippet: string;
-    raw_payload?: undefined;
-} | {
-    id: string;
-    provider_kind: string;
-    label: string;
-    base_url: string;
-    endpoint_url: string;
-    model: string;
-    api_key_env: string;
-    snippet: string;
-    extra_body?: undefined;
-    raw_payload?: undefined;
-} | {
-    id: string;
-    provider_kind: string;
-    label: string;
-    base_url: string;
-    endpoint_url: string;
-    model: string;
-    api_key_env: string;
-    raw_payload: {
-        model: string;
-        state: string;
-        questions: {
-            is_urgent: {
-                type: string;
-                instructions: string;
-                criteria: {
-                    true: string;
-                    false: string;
-                };
-            };
-            department: {
-                type: string;
-                instructions: string;
-                criteria: {
-                    billing: string;
-                    technical: string;
-                    sales: string;
-                };
-            };
-            frustration: {
-                type: string;
-                instructions: string;
-                criteria: string[];
-            };
-        };
-    };
-    snippet: string;
-    extra_body?: undefined;
-})[];
 export interface ExecuteConsoleInput {
     snippet?: string;
     base_url?: string;
@@ -118,6 +58,7 @@ export interface ExecuteConsoleInput {
     swarm_enabled?: boolean;
     strengths?: string[];
     max_parallel?: number;
+    context_window?: number;
     start_prompt?: string;
     skip_probe?: boolean;
 }

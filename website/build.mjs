@@ -15,7 +15,7 @@ const pages = readdirSync(join(HERE, "pages")).filter((f) => f.endsWith(".md")).
   const [, fm, body] = readFileSync(join(HERE, "pages", f), "utf8").match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
   return { file: f.replace(".md", ".html"), body, ...Object.fromEntries(fm.split("\n").map((l) => [l.slice(0, l.indexOf(":")), l.slice(l.indexOf(":") + 1).trim()])) };
 });
-const order = ["install", "playground", "run-gguf", "fine-tune-lora", "ai-agent-swarm", "faq"];
+const order = ["install", "api-keys", "playground", "run-gguf", "fine-tune-lora", "ai-agent-swarm", "faq"];
 const nav = order.map((o) => pages.find((p) => p.file === `${o}.html`));
 
 const SPROUT = `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 29V14" stroke="var(--leaf-3)" stroke-width="3" stroke-linecap="round"/><path class="lf a" d="M16 17C5 18 2 11 3 4c8 0 13 4 13 13Z" fill="var(--leaf-1)"/><path class="lf b" d="M16 14c0-7 5-11 13-11 0 8-4 12-13 11Z" fill="var(--leaf-2)"/></svg>`;
@@ -49,6 +49,7 @@ ${path === "guides/" || path === "" || body.includes('data-scene="seasons"') ? `
 /** The picture at the top of a page: one part of a tree's life, with the page's title beside it. */
 const SCENE = {
   "install.html": ["seed", "A seed needs water and a little time. So does the first start."],
+  "api-keys.html": ["leaf", "Leaves let the light in. A key lets your agents reach a model."],
   "playground.html": ["seed", "Young trees start in a nursery. Try your team here first."],
   "run-gguf.html": ["leaf", "A leaf turns light into food. Your computer turns a model file into finished work."],
   "fine-tune-lora.html": ["rings", "A tree adds a ring for every year. Your model adds one for every round of learning."],
@@ -131,12 +132,13 @@ const homeDesc = "A swarm of AI agents that plans, builds, tests and fixes your 
 write("index.html", layout({ title: "BuildBanyan: a swarm of AI agents on your laptop or server", description: homeDesc, path: "", body: home, ld: [
   { "@type": "WebSite", name: site.name, alternateName: ["stitaP BuildBanyan", "stitaP Tool Harness"], url: `${site.url}/`, publisher: maker },
   { "@type": "SoftwareApplication", name: site.name, applicationCategory: "DeveloperApplication", operatingSystem: "macOS, Windows, Linux", description: homeDesc, url: `${site.url}/`, author: maker, downloadUrl: site.repo, license: `${site.repo}/blob/main/LICENSE`, offers: { "@type": "Offer", price: "0", priceCurrency: "USD", description: "Free for noncommercial use" } }] }));
+const LAUNCH = `<div class="acts"><a class="btn" href="${site.playground}" target="_blank" rel="noopener">Open the playground</a></div><p class="hint">Opens on StackBlitz in a new tab.</p>`;
 for (const p of pages) {
   const { html } = render(p.body), ld = [], [, h1, first = "", rest] = html.match(/^\s*(<h1[\s\S]*?<\/h1>)\s*(<p>[\s\S]*?<\/p>)?([\s\S]*)$/), [kind, cap] = SCENE[p.file];
   if (p.nav) ld.push({ "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: site.name, item: `${site.url}/` }, { "@type": "ListItem", position: 2, name: p.nav, item: `${site.url}/${p.file}` }] });
   if (p.faq) ld.push({ "@type": "FAQPage", mainEntity: [...p.body.matchAll(/^## (.+)\n+([\s\S]*?)(?=\n## |$(?![\s\S]))/gm)].map(([, q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: render(a.trim()).html } })) });
   else if (p.nav) ld.push({ "@type": "TechArticle", headline: p.title, description: p.description, url: `${site.url}/${p.file}` });
-  write(p.file, layout({ title: p.title, description: p.description, path: p.file, body: `<main id="main">${band(kind, cap, h1 + first.replace("<p>", '<p class="lead">') + (p.launch ? `<div class="acts"><a class="btn" href="${site.playground}" target="_blank" rel="noopener">Open the playground</a></div><p class="hint">Opens on StackBlitz in a new tab.</p>` : ""))}${p.nav ? `<div class="wrap reader">${docsNav("", p.file)}<div class="doc">${rest}</div></div>` : `<div class="wrap doc">${rest}</div>`}</main>`, ld }));
+  write(p.file, layout({ title: p.title, description: p.description, path: p.file, body: `<main id="main">${band(kind, cap, h1 + first.replace("<p>", '<p class="lead">') + (p.launch ? LAUNCH : ""))}${p.nav ? `<div class="wrap reader">${docsNav("", p.file)}<div class="doc">${rest}${p.try ? LAUNCH : ""}</div></div>` : `<div class="wrap doc">${rest}</div>`}</main>`, ld }));
 }
 write("guides/index.html", layout({ title: "Documentation", description: "BuildBanyan documentation: install it, run a GGUF file, fine-tune a model, build with an agent swarm. A free account opens the detailed guides.", path: "guides/", body: guidesPage, up: "../" }));
 write("404.html", layout({ title: "Page not found", description: "This page does not exist.", path: "404.html", index: false, up: `${new URL(site.url).pathname}/`, body: `<main id="main">${band(...SCENE["404.html"], `<h1>Page not found</h1><p class="lead">The address may have changed. Start from the <a href="${site.url}/">home page</a>.</p>`)}</main>` }));

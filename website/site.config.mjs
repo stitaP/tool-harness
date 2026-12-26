@@ -10,7 +10,7 @@ export const site = {
   url: (process.env.SITE_URL ?? "https://stitap.github.io/buildbanyan").replace(/\/$/, ""),
   repo: "https://github.com/stitaP/buildbanyan",
   // the small `playground` branch (node playground/build.mjs), which StackBlitz opens straight from GitHub
-  playground: "https://stackblitz.com/github/stitaP/buildbanyan/tree/playground?file=README.md&view=preview",
+  playground: "https://stackblitz.com/github/stitaP/buildbanyan/tree/playground?file=README.md&view=preview&showSidebar=0&initialpath=%2Fswarm",
   name: "BuildBanyan",
   maker: { name: "stitaP", url: "https://github.com/stitaP" },
   googleVerification: process.env.GOOGLE_SITE_VERIFICATION ?? fb.googleVerification ?? "",

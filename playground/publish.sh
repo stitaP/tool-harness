@@ -13,7 +13,7 @@ gitdir=$(git rev-parse --absolute-git-dir); export GIT_INDEX_FILE="$tmp/index"
 (cd "$tmp/out" && git --git-dir="$gitdir" --work-tree=. add -A -f .)
 tree=$(git write-tree); unset GIT_INDEX_FILE
 git ls-tree -r --name-only "$tree"
-n=$(git ls-tree -r --name-only "$tree" | wc -l); [ "$n" -le 20 ] || { echo "$n files: this is not the playground package" >&2; exit 1; }
+n=$(git ls-tree -r --name-only "$tree" | wc -l); [ "$n" -le 80 ] || { echo "$n files: this is not the playground package" >&2; exit 1; }
 if git grep -lF "$HOME" "$tree"; then echo "a file names a folder on this computer" >&2; exit 1; fi
 if [ "${1:-}" = "--dry-run" ]; then echo "dry run: nothing pushed"; exit 0; fi
 git fetch -q origin playground 2>/dev/null || true; parent=$(git rev-parse -q --verify refs/remotes/origin/playground || true)

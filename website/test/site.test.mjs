@@ -80,6 +80,14 @@ test("the playground page opens the small playground branch, and the home page l
   assert.match(readFileSync(join(OUT, "index.html"), "utf8"), /href="playground\.html"/);
 });
 
+test("the API keys page ends with the playground, after the setup steps", () => {
+  const page = readFileSync(join(OUT, "api-keys.html"), "utf8"), at = (x) => { const i = page.indexOf(x); assert.ok(i > 0, x); return i; };
+  assert.ok(at("Choose a service") < at("Check and save") && at("Check and save") < at("https://stackblitz.com/github/stitaP/buildbanyan"));
+  // the free services on the page are the free ones in the app, with the same link to get a key
+  const src = readFileSync(join(ROOT, "agent", "src", "server", "provider-catalog.ts"), "utf8"), free = [...src.matchAll(/key_url: "([^"]+)"[^\n]*plan: "free"/g)].map((m) => m[1]);
+  assert.ok(free.length >= 5); for (const u of free) at(u);
+});
+
 test("Google and GitHub buttons appear only for providers that are switched on", () => {
   const build = (SIGN_IN) => { const out = join(dir, `idp-${SIGN_IN}`); const r = spawnSync(process.execPath, [join(HERE, "..", "build.mjs")], { env: { ...process.env, SITE_OUT: out, SIGN_IN }, encoding: "utf8" }); assert.equal(r.status, 0, r.stderr); return [...readFileSync(join(out, "guides", "index.html"), "utf8").matchAll(/data-idp="([^"]+)"/g)].map((m) => m[1]); };
   assert.deepEqual(build(""), []); assert.deepEqual(build("google.com"), ["google.com"]); assert.deepEqual(build("google.com,nope"), ["google.com"]);

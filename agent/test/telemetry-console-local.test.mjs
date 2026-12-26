@@ -9,7 +9,7 @@ import { existsSync } from "node:fs";
 import { setup, dist, story } from "./helpers.mjs";
 
 let chromium = null;
-try { chromium = createRequire(import.meta.url)("playwright-core").chromium; if (!existsSync(chromium.executablePath())) chromium = null; } catch { chromium = null; }
+try { chromium = createRequire(import.meta.url)("playwright-core").chromium; if (!existsSync(process.env.TEST_CHROME ?? chromium.executablePath())) chromium = null; } catch { chromium = null; }
 
 async function withMockOpenAI(fn) {
   const srv = createServer((req, res) => {
@@ -200,7 +200,7 @@ test("Studio UI: exhaustive end-to-end click-through across every panel, Studio 
   story(t.rt.kanban, { title: "OpenRouter Swarm task", cwd: t.work });
   const { startServer } = await import(dist("server/http.js"));
   const h = await startServer(t.rt, { port: 0 });
-  const br = await chromium.launch({ headless: true });
+  const br = await chromium.launch({ headless: true, executablePath: process.env.TEST_CHROME });
   try {
     await withMockOpenAI(async (mockV1, mockRoot) => {
       const pg = await br.newPage({ viewport: { width: 1440, height: 900 } });
@@ -218,7 +218,7 @@ test("Studio UI: exhaustive end-to-end click-through across every panel, Studio 
 
       // 1. Right panel shortcuts -> each opens its Studio tab and Close dismisses cleanly
       await pg.click("#sbOpenConsole");
-      await pg.waitForSelector("#pcSnippet", { timeout: 8000 });
+      await pg.waitForSelector("[data-svc=openrouter]", { timeout: 8000 });
       await pg.click("#settingsClose");
       await pg.click("#sbOpenFunc");
       await pg.waitForSelector("#fnStartBtn", { timeout: 8000 });
@@ -231,22 +231,31 @@ test("Studio UI: exhaustive end-to-end click-through across every panel, Studio 
 
       // 2. API Console: save dedicated OPENROUTER_API_KEY, run OpenRouter Alpha Decisions snippet & add/start Swarm agent
       await pg.click('.stabs button[data-st="console"]');
-      await pg.waitForSelector("#pcPresets .chip", { timeout: 8000 });
-      await pg.fill("#pkOpenrouter", "sk-or-v1-vault-demo-1234");
-      await pg.click("#pkSaveOr");
-      await pg.waitForFunction(() => /✓ Saved/.test(document.querySelector("#pkOrStatus")?.textContent ?? ""), null, { timeout: 8000 });
-
-      const presetCount = await pg.$$eval("#pcPresets .chip", (els) => els.length);
-      assert.ok(presetCount >= 5, `expected >= 5 presets, got ${presetCount}`);
-      await pg.click("#pcPresets .chip:nth-child(4)"); // OpenRouter Alpha Decisions
-      assert.match(await pg.$eval("#pcEndpointUrl", (el) => el.value), /api\/alpha\/decisions/);
-      assert.match(await pg.$eval("#pcRawJson", (el) => el.value), /antdigital\/lingdt-decision-fast-1\.0:free/);
-
+      await pg.waitForSelector("[data-svc=nvidia]", { timeout: 8000 });
+      await pg.click("[data-svc=nvidia]");
+      await pg.click("#svcGo");
+      await pg.waitForFunction(() => /Paste your NVIDIA key first/.test(document.querySelector("#svcOut")?.textContent ?? ""), null, { timeout: 8000 });
+      await pg.click("#pcAdvanced > summary");
+      // the sample is always the chosen service's own, in every language, and reads back as the same request
+      for (const [id, host, env] of [["nvidia", "integrate.api.nvidia.com", "NVIDIA_API_KEY"], ["groq", "api.groq.com", "GROQ_API_KEY"], ["gemini", "generativelanguage.googleapis.com", "GEMINI_API_KEY"]]) {
+        await pg.click(`[data-svc=${id}]`);
+        await pg.waitForFunction((x) => document.querySelector("#pcBaseUrl").value.includes(x), host, { timeout: 8000 });
+        for (const n of [1, 2, 3]) {
+          await pg.click(`#pcPresets .chip:nth-child(${n})`);
+          const code = await pg.$eval("#pcSnippet", (e) => e.value), model = await pg.$eval("#pcModel", (e) => e.value);
+          assert.ok(code.includes(host) && code.includes(env) && code.includes(model) && !/openrouter/i.test(code), `${id} sample ${n}: ${code}`);
+          const back = await pg.evaluate((snippet) => api("api/providers/parse", { method: "POST", body: JSON.stringify({ snippet }) }), code);
+          assert.equal(back.model, model); assert.ok(back.endpoint_url.includes(host) && back.endpoint_url.endsWith("/chat/completions"), back.endpoint_url);
+          assert.equal(back.api_key_placeholder, true); if (id !== "nvidia") assert.equal(back.api_key_env_suggested, env);
+        }
+      }
+      await pg.click("[data-svc=openrouter]");
+      await pg.waitForFunction(() => /openrouter/.test(document.querySelector("#pcBaseUrl").value), null, { timeout: 8000 });
+      await pg.fill("#pcRawJson", JSON.stringify({ model: "decider", state: "Help!", questions: { department: { type: "choice" } } }));
       await pg.fill("#pcEndpointUrl", `${mockRoot}/api/alpha/decisions`);
       await pg.click("#pcExecTest");
       await pg.waitForFunction(() => /"department":\s*"billing"/.test(document.querySelector("#pcOut")?.textContent ?? ""), null, { timeout: 10000 });
-
-      await pg.click("#pcPresets .chip:nth-child(3)"); // OpenRouter Qwen3 Coder
+      await pg.click("#pcPresets .chip:nth-child(3)");
       assert.match(await pg.$eval("#pcBaseUrl", (el) => el.value), /openrouter\.ai/);
 
       await pg.fill("#pcBaseUrl", mockV1);
@@ -416,7 +425,7 @@ test("per-board agent selection, free unassigned agent routing, and model-to-use
 
     // Verify /swarm interactive page renders KPIs, agent lanes, stories & telemetry table in Chromium without errors
     if (chromium) {
-      const br = await chromium.launch({ headless: true });
+      const br = await chromium.launch({ headless: true, executablePath: process.env.TEST_CHROME });
       try {
         const pg = await br.newPage({ viewport: { width: 1440, height: 900 } });
         const errs = [];
@@ -436,4 +445,17 @@ test("per-board agent selection, free unassigned agent routing, and model-to-use
     await h.close();
     await t.close();
   }
+});
+
+test("provider console: an NVIDIA key saved at the top is used for pasted samples; a model's own key still wins", async () => {
+  const { keyNameFor, saveProviderKeys } = await import(dist("server/provider-console.js")), t = await setup();
+  try {
+    const own = "NV_KEY_NEMOTRON_3_ULTRA_5", before = process.env.NVIDIA_API_KEY; delete process.env.NVIDIA_API_KEY;
+    try {
+      assert.equal(keyNameFor(t.rt, "nvidia", own), own);
+      saveProviderKeys(t.rt, { NVIDIA_API_KEY: "nvapi-test-0000" });
+      assert.equal(keyNameFor(t.rt, "nvidia", own), "NVIDIA_API_KEY"); assert.equal(keyNameFor(t.rt, "openrouter", "OPENROUTER_API_KEY"), "OPENROUTER_API_KEY");
+      saveProviderKeys(t.rt, { [own]: "nvapi-own-0000" }); assert.equal(keyNameFor(t.rt, "nvidia", own), own);
+    } finally { if (before !== undefined) process.env.NVIDIA_API_KEY = before; }
+  } finally { await t.close?.(); await t.cleanup?.(); }
 });

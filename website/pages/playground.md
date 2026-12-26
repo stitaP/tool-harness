@@ -1,22 +1,22 @@
 ---
-short: Pick a team of agents and run it in your browser
+short: Run the real app and its swarm in your browser
 title: Try a swarm of AI agents in your browser
 nav: Playground
-description: Choose a team of AI agents, run it on a small project and watch the board, all in your browser. Nothing to install and no key needed.
+description: Open the real BuildBanyan app in your browser, start a swarm of agents and watch them build a small project. Nothing to install and no key needed.
 launch: playground
 ---
 # Try a swarm in your browser
 
-Choose your agents, press Run and watch them share out the work. There is nothing to install, and you need no account and no key.
+This opens BuildBanyan itself, with two sample boards ready to build. There is nothing to install, and you need no account and no key.
 
 ## What you do there
 
-1. Choose what to build: a tip calculator or a habit tracker.
-2. Set up the team: up to six agents, what each one is good at, and how many cards it may take at once.
-3. Press **Run the swarm**. Cards move across the board, and the tree grows with each one that passes its test.
-4. Use the finished page, and open the files the agents wrote.
+1. Choose **Open BuildBanyan in its own window** at the top of the app, so it gets the whole screen.
+2. Choose **Start Swarm**. The Manager hands out the cards, three agents build a tip calculator, and the tree grows with each finished card.
+3. Pick **Habit tracker** in the Board list and start it too.
+4. Choose **BuildBanyan Chat** to look around the rest of the app.
 
-A run with practice agents takes about half a minute.
+A run takes about half a minute.
 
 ## Practice agents or real AI models
 
@@ -24,16 +24,16 @@ A run with practice agents takes about half a minute.
 |---|---|---|
 | Key | None | Your own, from a model service |
 | Who writes the code | Nobody: the answers are prepared | The models |
-| The board, the manager and the tests | Real | Real |
+| The app, the Manager and the tests | Real | Real |
 | Cost | Free | Whatever your service charges |
 
-One practice agent makes a mistake on purpose, so you can watch a test catch it and send the agent back to fix it.
+One practice agent makes a mistake on purpose. A test catches it and the agent has to fix it before the card counts as done.
 
-For real models you can use OpenRouter, Google Gemini, Groq, Mistral, OpenAI, Together AI, Cerebras or DeepSeek.
+For real models, add your own key in the app under **API Console**. OpenRouter, Google Gemini, Groq and Cohere have a free plan and work here. NVIDIA keys work only in BuildBanyan on your computer: see [how to set up your keys](api-keys.html).
 
 ## Is my key safe?
 
-The key stays in the playground's memory and is sent only to the service you choose. It is not written to a file, and the commands that agents run cannot see it. Use a key with a spending limit, and delete it when you are done.
+The app keeps your key inside your own browser tab and sends it only to the service you choose. Use a key with a spending limit, and delete it when you are done.
 
 ## If it does not open
 
@@ -47,4 +47,4 @@ node playground/server.mjs
 
 ## After the playground
 
-The playground is small on purpose. On your own computer, a swarm works on your real project, keeps each agent in its own copy of the code, and can use model files that never leave your machine. Read [how the swarm works](ai-agent-swarm.html) next.
+The sample boards are small on purpose. On your own computer, a swarm works on your real project, keeps each agent in its own copy of the code, and can use model files that never leave your machine. Read [how the swarm works](ai-agent-swarm.html) next.

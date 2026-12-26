@@ -27,7 +27,8 @@ import { enrichBoard, describeEnrich } from "../kanban/enrich.js";
 import { startDesignJob, designJob, stopDesignJob } from "../kanban/design.js";
 import { applyFeedback, reviewData, setApproval } from "../kanban/review.js";
 import { allSwarmAgentDefs, runSwarm, swarmProjectDir, testSwarmAgents, type SwarmProbeResult } from "../kanban/swarm.js";
-import { executeProviderConsole, listProviderKeys, parseProviderSnippet, providerPresets, saveProviderKeys } from "./provider-console.js";
+import { executeProviderConsole, listProviderKeys, parseProviderSnippet, keyNameFor, saveProviderKeys } from "./provider-console.js";
+import { connectProvider, forgetProvider, keyNameForUrl, listProviderModels, listProviders } from "./provider-catalog.js";
 import { discoverLocalModels, LocalLlmManager, tokenizeWithQwen } from "./local-llm.js";
 import { log } from "../util/log.js";
 import { convertToMarkdown } from "../rag/convert.js";
@@ -366,7 +367,12 @@ export async function startServer(rt: Runtime, opts: { host?: string; port?: num
       if (p === "/api/telemetry" && req.method === "GET") return json(res, 200, rt.telemetry.snapshot());
       if (p === "/api/telemetry/reset" && req.method === "POST") { rt.telemetry.reset(); return json(res, 200, rt.telemetry.snapshot()); }
       // ── provider console (NVIDIA Build, OpenRouter, custom OpenAI snippets) ──
-      if (p === "/api/providers/presets" && req.method === "GET") return json(res, 200, { presets: providerPresets() });
+      if (p === "/api/providers/catalog" && req.method === "GET") return json(res, 200, listProviders(rt));
+      if ((p === "/api/providers/models" && req.method === "GET") || (p === "/api/providers/connect" && req.method === "POST")) {
+        try { return json(res, 200, req.method === "GET" ? await listProviderModels(rt, url.searchParams.get("id") ?? "") : await connectProvider(rt, await body(req))); }
+        catch (e) { return req.method === "GET" ? json(res, 400, { error: errMsg(e) }) : json(res, 200, { ok: false, saved: false, message: errMsg(e) }); }
+      }
+      if (p === "/api/providers/forget" && req.method === "POST") return json(res, 200, forgetProvider(rt, String((await body(req)).id ?? "")));
       if (p === "/api/providers/keys" && req.method === "GET") return json(res, 200, { keys: listProviderKeys(rt) });
       if (p === "/api/providers/keys" && req.method === "POST") {
         const b = await body(req);
@@ -377,7 +383,8 @@ export async function startServer(rt: Runtime, opts: { host?: string; port?: num
       }
       if (p === "/api/providers/parse" && req.method === "POST") {
         const b = await body(req);
-        return json(res, 200, parseProviderSnippet(String(b.snippet ?? "")));
+        const r = parseProviderSnippet(String(b.snippet ?? ""));
+        return json(res, 200, r.api_key ? r : { ...r, api_key_env_suggested: keyNameForUrl(r.base_url) ?? keyNameFor(rt, r.provider_kind, r.api_key_env_suggested) });
       }
       if (p === "/api/providers/execute" && req.method === "POST") {
         const b = await body(req);

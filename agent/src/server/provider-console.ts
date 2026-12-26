@@ -63,6 +63,12 @@ function suggestEnvName(kind: ProviderKind, model: string): string {
   return "OPENAI_API_KEY";
 }
 
+/** The key a request will use: a model's own NVIDIA key when there is one, else the NVIDIA_API_KEY saved at the top of the
+ *  console. Pasting NVIDIA's sample asked for NV_KEY_<MODEL>, so a new user's saved key was never used (2026-12-26). */
+export function keyNameFor(rt: Runtime, kind: ProviderKind, name: string): string {
+  return kind === "nvidia" && /^NV_KEY_/.test(name) && !rt.cfg.secret(name) && rt.cfg.secret("NVIDIA_API_KEY") ? "NVIDIA_API_KEY" : name;
+}
+
 export function parseProviderSnippet(raw: string): ParsedSnippet {
   const s = String(raw ?? "").trim();
   const format: ParsedSnippet["format"] =
@@ -240,71 +246,6 @@ export function saveProviderKeys(rt: Runtime, keys: Record<string, string>) {
   return { saved, keys: listProviderKeys(rt) };
 }
 
-export function providerPresets() {
-  return [
-    {
-      id: "nvidia-nemotron",
-      provider_kind: "nvidia",
-      label: "NVIDIA · Nemotron-3 Ultra 550B",
-      base_url: "https://integrate.api.nvidia.com/v1",
-      endpoint_url: "https://integrate.api.nvidia.com/v1/chat/completions",
-      model: "nvidia/nemotron-3-ultra-550b-a55b",
-      api_key_env: "NV_KEY_NEMOTRON",
-      extra_body: { reasoning_effort: "medium" },
-      snippet: `from openai import OpenAI\n\nclient = OpenAI(\n  base_url = "https://integrate.api.nvidia.com/v1",\n  api_key = "$NV_KEY_NEMOTRON"\n)\n\ncompletion = client.chat.completions.create(\n  model="nvidia/nemotron-3-ultra-550b-a55b",\n  messages=[{"role":"user","content":"Reply OK."}],\n  temperature=0.6,\n  max_tokens=1024,\n  extra_body={"reasoning_effort": "medium"}\n)`,
-    },
-    {
-      id: "nvidia-qwen3-coder",
-      provider_kind: "nvidia",
-      label: "NVIDIA · Qwen3 Coder 480B",
-      base_url: "https://integrate.api.nvidia.com/v1",
-      endpoint_url: "https://integrate.api.nvidia.com/v1/chat/completions",
-      model: "qwen/qwen3-coder-480b-a35b-instruct",
-      api_key_env: "NVIDIA_API_KEY",
-      snippet: `from openai import OpenAI\n\nclient = OpenAI(\n  base_url = "https://integrate.api.nvidia.com/v1",\n  api_key = "$NVIDIA_API_KEY"\n)\n\ncompletion = client.chat.completions.create(\n  model="qwen/qwen3-coder-480b-a35b-instruct",\n  messages=[{"role":"user","content":"Reply OK."}],\n  temperature=0.3,\n  max_tokens=1024\n)`,
-    },
-    {
-      id: "openrouter-qwen3-coder",
-      provider_kind: "openrouter",
-      label: "OpenRouter · Qwen3 Coder",
-      base_url: "https://openrouter.ai/api/v1",
-      endpoint_url: "https://openrouter.ai/api/v1/chat/completions",
-      model: "qwen/qwen3-coder",
-      api_key_env: "OPENROUTER_API_KEY",
-      snippet: `fetch("https://openrouter.ai/api/v1/chat/completions", {\n  method: "POST",\n  headers: {\n    "Authorization": "Bearer $OPENROUTER_API_KEY",\n    "HTTP-Referer": "http://127.0.0.1:7440",\n    "X-Title": "stitaP Agent",\n    "Content-Type": "application/json"\n  },\n  body: JSON.stringify({\n    model: "qwen/qwen3-coder",\n    messages: [{ role: "user", content: "Reply OK." }]\n  })\n});`,
-    },
-    {
-      id: "openrouter-decisions",
-      provider_kind: "openrouter",
-      label: "OpenRouter · Alpha Decisions",
-      base_url: "https://openrouter.ai/api/v1",
-      endpoint_url: "https://openrouter.ai/api/alpha/decisions",
-      model: "antdigital/lingdt-decision-fast-1.0:free",
-      api_key_env: "OPENROUTER_API_KEY",
-      raw_payload: {
-        model: "antdigital/lingdt-decision-fast-1.0:free",
-        state: "Help! My payouts have been failing for 3 days.",
-        questions: {
-          is_urgent: { type: "noul", instructions: "Does this message convey urgency?", criteria: { true: "Explicitly time-sensitive", false: "No urgency expressed" } },
-          department: { type: "choice", instructions: "Which team should handle this?", criteria: { billing: "Payments, invoicing, refunds", technical: "Bugs, outages, integrations", sales: "Pricing, upgrades, new accounts" } },
-          frustration: { type: "score", instructions: "How frustrated is the customer?", criteria: ["Calm", "Frustrated", "Very angry"] },
-        },
-      },
-      snippet: `curl https://openrouter.ai/api/alpha/decisions \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Bearer $OPENROUTER_API_KEY" \\\n  -d '{\n    "model": "antdigital/lingdt-decision-fast-1.0:free",\n    "state": "Help! My payouts have been failing for 3 days.",\n    "questions": {\n      "is_urgent": {\n        "type": "noul",\n        "instructions": "Does this message convey urgency?",\n        "criteria": {\n          "true": "Explicitly time-sensitive",\n          "false": "No urgency expressed"\n        }\n      },\n      "department": {\n        "type": "choice",\n        "instructions": "Which team should handle this?",\n        "criteria": {\n          "billing": "Payments, invoicing, refunds",\n          "technical": "Bugs, outages, integrations",\n          "sales": "Pricing, upgrades, new accounts"\n        }\n      },\n      "frustration": {\n        "type": "score",\n        "instructions": "How frustrated is the customer?",\n        "criteria": ["Calm", "Frustrated", "Very angry"]\n      }\n    }\n  }'`,
-    },
-    {
-      id: "openrouter-deepseek-r1",
-      provider_kind: "openrouter",
-      label: "OpenRouter · DeepSeek R1",
-      base_url: "https://openrouter.ai/api/v1",
-      endpoint_url: "https://openrouter.ai/api/v1/chat/completions",
-      model: "deepseek/deepseek-r1",
-      api_key_env: "OPENROUTER_API_KEY",
-      snippet: `curl https://openrouter.ai/api/v1/chat/completions \\\n  -H "Authorization: Bearer $OPENROUTER_API_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d '{"model":"deepseek/deepseek-r1","messages":[{"role":"user","content":"Reply OK."}]}'`,
-    },
-  ];
-}
-
 export interface ExecuteConsoleInput {
   snippet?: string;
   base_url?: string;
@@ -324,6 +265,7 @@ export interface ExecuteConsoleInput {
   swarm_enabled?: boolean;
   strengths?: string[];
   max_parallel?: number;
+  context_window?: number;
   start_prompt?: string;
   skip_probe?: boolean;
 }
@@ -339,8 +281,8 @@ export async function executeProviderConsole(rt: Runtime, inp: ExecuteConsoleInp
   if (!model) throw new Error("model is required (paste a snippet or enter a model id)");
 
   const kind = detectProviderKind(endpointUrl || baseUrl, model);
-  const envName = String(inp.api_key_env || parsed?.api_key_env_suggested || suggestEnvName(kind, model)).trim();
-  const rawKey = String(inp.api_key || parsed?.api_key || "").trim();
+  const rawKey = String(inp.api_key || parsed?.api_key || "").trim(), wanted = String(inp.api_key_env || parsed?.api_key_env_suggested || suggestEnvName(kind, model)).trim();
+  const envName = rawKey && !PLACEHOLDER_RE.test(rawKey) ? wanted : keyNameFor(rt, kind, wanted);
   if (rawKey && !PLACEHOLDER_RE.test(rawKey) && inp.save_secret !== false) {
     rt.cfg.setSecret(envName, rawKey);
   }
@@ -431,6 +373,7 @@ export async function executeProviderConsole(rt: Runtime, inp: ExecuteConsoleInp
     rt.cfg.set("model.base_url", baseUrl);
     rt.cfg.set("model.name", model);
     rt.cfg.set("model.api_key_env", envName);
+    if (inp.context_window) rt.cfg.set("model.context_window", inp.context_window);
     if (extraBody) rt.cfg.set("model.extra_body", extraBody);
     if (headers) rt.cfg.set("model.headers", headers);
     rt.resetProviders();
@@ -455,8 +398,8 @@ export async function executeProviderConsole(rt: Runtime, inp: ExecuteConsoleInp
         base_url: baseUrl,
         name: model,
         api_key_env: envName,
-        context_window: prev.model?.context_window ?? 32768,
-        max_output_tokens: prev.model?.max_output_tokens ?? 8192,
+        context_window: inp.context_window ?? prev.model?.context_window ?? 32768,
+        max_output_tokens: prev.model?.max_output_tokens ?? Math.min(8192, Math.floor((inp.context_window ?? 32768) / 4)),
         ...(extraBody ? { extra_body: extraBody } : prev.model?.extra_body ? { extra_body: prev.model.extra_body } : {}),
       },
       swarm: {
