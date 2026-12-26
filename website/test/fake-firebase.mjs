@@ -18,6 +18,7 @@ export async function startFake({ port = 0, root, docs = new Map() } = {}) {
       const a = path.match(/^\/v1\/accounts:(\w+)$/)?.[1], b = body();
       if (a === "signUp") { if (!b.email?.includes("@")) return fail(400, "INVALID_EMAIL"); if (users.has(b.email)) return fail(400, "EMAIL_EXISTS"); if (!(b.password?.length >= 6)) return fail(400, "WEAK_PASSWORD : Password should be at least 6 characters"); users.set(b.email, b.password); return { s: 200, b: issue(b.email) }; }
       if (a === "signInWithPassword") return users.get(b.email) === b.password && b.password ? { s: 200, b: issue(b.email) } : fail(400, "INVALID_LOGIN_CREDENTIALS");
+      if (a === "signInWithIdp") { if (!["google.com", "github.com"].includes(b.providerId)) return fail(400, "OPERATION_NOT_ALLOWED"); const e = `reader@${b.providerId}`; users.set(e, null); return { s: 200, b: issue(e) }; }
       if (a === "sendOobCode") return { s: 200, b: {} };
       if (a === "delete") { const e = tokens.get(b.idToken); return users.delete(e) ? { s: 200, b: {} } : fail(400, "USER_NOT_FOUND"); }
       const g = path.match(/\/documents\/guides\/([\w-]+)$/)?.[1];

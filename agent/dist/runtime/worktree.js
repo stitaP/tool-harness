@@ -114,7 +114,17 @@ export async function commitAll(path, message) {
     return true;
 }
 /** Merge the worktree's branch into the branch checked out in the main folder. Aborts and throws on a conflict. */
-export async function mergeWorktree(w, message) {
+const mergeTurn = new Map();
+/** Merges into one checkout take turns. Two cards that finished in the same second merged at once: git refused the second
+ *  ("MERGE_HEAD exists"), and its `merge --abort` could cancel the first one's merge as well (playground, 2026-12-26). */
+export function mergeWorktree(w, message) {
+    const mine = (mergeTurn.get(w.root) ?? Promise.resolve()).catch(() => undefined).then(() => mergeNow(w, message));
+    mergeTurn.set(w.root, mine);
+    void mine.catch(() => undefined).then(() => { if (mergeTurn.get(w.root) === mine)
+        mergeTurn.delete(w.root); });
+    return mine;
+}
+async function mergeNow(w, message) {
     let r = await git(["-c", "core.hooksPath=/dev/null", "merge", "--no-ff", "--no-edit", ...(message ? ["-m", message] : []), w.branch], w.root, 120_000);
     // untracked files in the main checkout that the branch adds (work left there before worktrees were in use, GridSight
     // 2026-11-28): move them to .stitap/merge-backup/<time>/ (kept, not deleted) and merge again

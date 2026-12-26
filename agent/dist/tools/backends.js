@@ -12,7 +12,7 @@ import { shortId, sha1 } from "../util/misc.js";
 /** CPU seconds used so far by every process in a process group (ps TIME column), or -1 when ps cannot tell. */
 export function groupCpuSeconds(pgid) {
     try {
-        const rows = execFileSync("ps", ["-axo", "pgid=,time="], { encoding: "utf8", maxBuffer: 16 << 20 });
+        const rows = execFileSync("ps", ["-axo", "pgid=,time="], { encoding: "utf8", maxBuffer: 16 << 20, stdio: ["ignore", "pipe", "ignore"] });
         let total = 0, seen = false;
         for (const l of rows.split("\n")) {
             const m = l.trim().match(/^(\d+)\s+(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+(?:\.\d+)?)$/);
@@ -497,7 +497,7 @@ function reapOnce(dirs, startedAfter) {
     const roots = dirs.flatMap((d) => [resolve(d), real(d)]).map((d) => d.replace(/\/+$/, "") + "/");
     let rows = "";
     try {
-        rows = execFileSync("ps", ["-axo", "pid=,ppid=,pgid=,etime=,command="], { encoding: "utf8", maxBuffer: 16 << 20 });
+        rows = execFileSync("ps", ["-axo", "pid=,ppid=,pgid=,etime=,command="], { encoding: "utf8", maxBuffer: 16 << 20, stdio: ["ignore", "pipe", "ignore"] });
     }
     catch {
         return [];

@@ -346,8 +346,13 @@ const tail = (s: string, n = 4000) => (s.length > n ? `…${s.slice(-n)}` : s);
 
 const INTERRUPT_LIMIT = 5;
 
+let shChecks: boolean | undefined;
+/** Does this machine's sh honour -n (read, do not run)? StackBlitz's shell runs the command anyway, so every card's check
+ *  "failed to parse" and was blocked before it started (playground, 2026-12-26). There, the check itself tells. */
+const shCanCheck = () => (shChecks ??= spawnSync("/bin/sh", ["-n", "-c", "exit 7"], { timeout: 5000 }).status === 0);
 /** sh -n on a command: the parse error's first line, or null when the shell accepts it. */
 export function badShell(cmd: string): string | null {
+  if (!shCanCheck()) return null;
   const r = spawnSync("/bin/sh", ["-n", "-c", cmd], { encoding: "utf8", timeout: 5000 });
   if (r.status === 0) return null;
   return (r.stderr || r.stdout || `exit ${r.status}`).split("\n").map((l) => l.replace(/^\/bin\/sh: (-c: )?(line \d+: )?/, "")).filter(Boolean)[0] ?? `exit ${r.status}`;

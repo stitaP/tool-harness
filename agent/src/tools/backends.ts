@@ -16,7 +16,7 @@ export interface ExecResult { exitCode: number | null; output: string; cwd: stri
 /** CPU seconds used so far by every process in a process group (ps TIME column), or -1 when ps cannot tell. */
 export function groupCpuSeconds(pgid: number): number {
   try {
-    const rows = execFileSync("ps", ["-axo", "pgid=,time="], { encoding: "utf8", maxBuffer: 16 << 20 });
+    const rows = execFileSync("ps", ["-axo", "pgid=,time="], { encoding: "utf8", maxBuffer: 16 << 20, stdio: ["ignore", "pipe", "ignore"] });
     let total = 0, seen = false;
     for (const l of rows.split("\n")) {
       const m = l.trim().match(/^(\d+)\s+(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+(?:\.\d+)?)$/);
@@ -424,7 +424,7 @@ function reapOnce(dirs: string[], startedAfter?: number): number[] {
   const real = (d: string) => { try { return realpathSync(d); } catch { return resolve(d); } };
   const roots = dirs.flatMap((d) => [resolve(d), real(d)]).map((d) => d.replace(/\/+$/, "") + "/");
   let rows = "";
-  try { rows = execFileSync("ps", ["-axo", "pid=,ppid=,pgid=,etime=,command="], { encoding: "utf8", maxBuffer: 16 << 20 }); } catch { return []; }
+  try { rows = execFileSync("ps", ["-axo", "pid=,ppid=,pgid=,etime=,command="], { encoding: "utf8", maxBuffer: 16 << 20, stdio: ["ignore", "pipe", "ignore"] }); } catch { return []; }
   const now = Date.now();
   const procs = rows.split("\n").map((l) => l.trim().match(/^(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s+(.*)$/)).filter(Boolean).map((m) => ({ pid: Number(m![1]), ppid: Number(m![2]), pgid: Number(m![3]), started: now - etimeMs(m![4]), cmd: m![5] }));
   const byPid = new Map(procs.map((p) => [p.pid, p]));

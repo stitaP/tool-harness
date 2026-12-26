@@ -25,7 +25,8 @@ export declare function worktreeChanges(w: Pick<Worktree, "path" | "base" | "bra
 }>;
 /** Commit everything in the worktree (if anything changed). */
 export declare function commitAll(path: string, message: string): Promise<boolean>;
-/** Merge the worktree's branch into the branch checked out in the main folder. Aborts and throws on a conflict. */
+/** Merges into one checkout take turns. Two cards that finished in the same second merged at once: git refused the second
+ *  ("MERGE_HEAD exists"), and its `merge --abort` could cancel the first one's merge as well (playground, 2026-12-26). */
 export declare function mergeWorktree(w: Pick<Worktree, "root" | "branch">, message?: string): Promise<string>;
 /** Remove the worktree folder; also delete its branch when `deleteBranch` (only if merged, unless `force`). */
 export declare function removeWorktree(w: Pick<Worktree, "root" | "path" | "branch">, opts?: {

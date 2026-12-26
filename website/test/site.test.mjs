@@ -73,3 +73,14 @@ test("every guide has a moving picture with four to six short steps", async () =
   assert.deepEqual(Object.keys(FLOWS).sort(), [...guideIds].sort());
   for (const [id, steps] of Object.entries(FLOWS)) { assert.ok(steps.length >= 4 && steps.length <= 6, id); for (const s of steps) assert.match(s, /^!?(doc|chat|check|cross|cards|team|tool|loop|find|chip|lock|screen|chart|save|hand|dial):.{3,50}$/, `${id}: ${s}`); }
 });
+
+test("the playground page opens the small playground branch, and the home page links to it", () => {
+  const page = readFileSync(join(OUT, "playground.html"), "utf8");
+  assert.match(page, /href="https:\/\/stackblitz\.com\/github\/stitaP\/buildbanyan\/tree\/playground\?[^"]*" target="_blank" rel="noopener"/);
+  assert.match(readFileSync(join(OUT, "index.html"), "utf8"), /href="playground\.html"/);
+});
+
+test("Google and GitHub buttons appear only for providers that are switched on", () => {
+  const build = (SIGN_IN) => { const out = join(dir, `idp-${SIGN_IN}`); const r = spawnSync(process.execPath, [join(HERE, "..", "build.mjs")], { env: { ...process.env, SITE_OUT: out, SIGN_IN }, encoding: "utf8" }); assert.equal(r.status, 0, r.stderr); return [...readFileSync(join(out, "guides", "index.html"), "utf8").matchAll(/data-idp="([^"]+)"/g)].map((m) => m[1]); };
+  assert.deepEqual(build(""), []); assert.deepEqual(build("google.com"), ["google.com"]); assert.deepEqual(build("google.com,nope"), ["google.com"]);
+});

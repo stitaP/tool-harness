@@ -23,3 +23,5 @@ website/members/
 website/firebase.json
 website/*service-account*.json
 tools/.swarm-run/
+playground/out/
+playground/my-project/
