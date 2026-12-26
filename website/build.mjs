@@ -40,7 +40,7 @@ ${ld.map((x) => `<script type="application/ld+json">${json({ "@context": "https:
 <nav aria-label="Main"><a href="${up}guides/"${path && !/^(privacy|404)/.test(path) ? ' aria-current="page"' : ""}>Documentation</a></nav></div></header>
 ${body}
 <footer><canvas class="meadow" id="meadow" aria-hidden="true"></canvas><div class="wrap"><nav aria-label="Footer"><a href="${up}guides/">Documentation</a><a href="${site.repo}">GitHub</a><a href="${up}privacy.html">Privacy</a><a href="${site.repo}/issues">Report a problem</a><button class="link" type="button" id="still" hidden>Stop the motion</button></nav>
-Free for noncommercial use under the PolyForm Noncommercial license. Commercial use needs a separate license.</div></footer>
+${site.name} is made by <a href="${site.maker.url}">${site.maker.name}</a>. Free for noncommercial use under the PolyForm Noncommercial license. Commercial use needs a separate license.</div></footer>
 ${path === "guides/" || path === "" || body.includes('data-scene="seasons"') ? `<script src="${up}assets/tree.js"></script>\n` : ""}<script type="module" src="${up}assets/${path === "guides/" ? "guides" : "site"}.js"></script>${path === "" ? `<script type="module" src="assets/home.js"></script>` : ""}
 </body>
 </html>
@@ -123,10 +123,11 @@ const UI = join(HERE, "../agent/ui");   // BuildBanyan app uses the same colours
 cpSync(join(UI, "tree.js"), join(OUT, "assets", "tree.js"));
 writeFileSync(join(OUT, "assets", "style.css"), readFileSync(join(UI, "tokens.css"), "utf8") + readFileSync(join(HERE, "assets", "style.css"), "utf8"));
 const write = (p, s) => writeFileSync(join(OUT, p), s);
+const maker = { "@type": "Organization", name: site.maker.name, url: site.maker.url };
 const homeDesc = "A swarm of AI agents that plans, builds, tests and fixes your project. Run it on your laptop or your own server, with local LLMs in GGUF files, online models, or both.";
 write("index.html", layout({ title: "BuildBanyan: a swarm of AI agents on your laptop or server", description: homeDesc, path: "", body: home, ld: [
-  { "@type": "WebSite", name: site.name, alternateName: ["stitaP BuildBanyan", "stitaP Tool Harness"], url: `${site.url}/` },
-  { "@type": "SoftwareApplication", name: site.name, applicationCategory: "DeveloperApplication", operatingSystem: "macOS, Windows, Linux", description: homeDesc, url: `${site.url}/`, downloadUrl: site.repo, license: `${site.repo}/blob/main/LICENSE`, offers: { "@type": "Offer", price: "0", priceCurrency: "USD", description: "Free for noncommercial use" } }] }));
+  { "@type": "WebSite", name: site.name, alternateName: ["stitaP BuildBanyan", "stitaP Tool Harness"], url: `${site.url}/`, publisher: maker },
+  { "@type": "SoftwareApplication", name: site.name, applicationCategory: "DeveloperApplication", operatingSystem: "macOS, Windows, Linux", description: homeDesc, url: `${site.url}/`, author: maker, downloadUrl: site.repo, license: `${site.repo}/blob/main/LICENSE`, offers: { "@type": "Offer", price: "0", priceCurrency: "USD", description: "Free for noncommercial use" } }] }));
 for (const p of pages) {
   const { html } = render(p.body), ld = [], [, h1, first = "", rest] = html.match(/^\s*(<h1[\s\S]*?<\/h1>)\s*(<p>[\s\S]*?<\/p>)?([\s\S]*)$/), [kind, cap] = SCENE[p.file];
   if (p.nav) ld.push({ "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: site.name, item: `${site.url}/` }, { "@type": "ListItem", position: 2, name: p.nav, item: `${site.url}/${p.file}` }] });

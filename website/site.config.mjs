@@ -10,6 +10,7 @@ export const site = {
   url: (process.env.SITE_URL ?? "https://stitap.github.io/buildbanyan").replace(/\/$/, ""),
   repo: "https://github.com/stitaP/buildbanyan",
   name: "BuildBanyan",
+  maker: { name: "stitaP", url: "https://github.com/stitaP" },
   googleVerification: process.env.GOOGLE_SITE_VERIFICATION ?? fb.googleVerification ?? "",
   firebase: { apiKey: process.env.FIREBASE_API_KEY ?? fb.apiKey ?? "", projectId: process.env.FIREBASE_PROJECT_ID ?? fb.projectId ?? "" },
 };
