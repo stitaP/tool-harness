@@ -1,5 +1,9 @@
 /** Sign-up, sign-in and the guide reader. Talks to Firebase's REST API directly; no third-party script is loaded. */
-import { addCopy } from "./site.js";
+import { enliven, flow } from "./flow.js";
+import { projects } from "./projects.js";
+import { LABELS, scene, vine } from "./life.js";
+import { addCopy, fold } from "./site.js";
+const KINDS = Object.keys(LABELS);
 const cfg = JSON.parse(document.getElementById("cfg").textContent);
 const local = ["localhost", "127.0.0.1"].includes(location.hostname) && cfg.test;   // the test server stands in for Google
 const AUTH = local || "https://identitytoolkit.googleapis.com", TOKEN = local || "https://securetoken.googleapis.com", STORE = local || "https://firestore.googleapis.com";
@@ -70,9 +74,20 @@ async function load(id, retry = true) {
     const g = { html: d.fields.html.stringValue, toc: JSON.parse(d.fields.toc.stringValue) }; cache.set(id, g); return g;
   } catch (x) { if (retry && x.status === 401) { await token(true); return load(id, false); } throw x; }
 }
-let shown = "";
+let shown = "", unlive = () => {}, reading = null;
+/** The tree beside the guide: it grows with each section the reader reaches. */
+function grown(n, total) {
+  if (!window.StitapTree || !total) return; reading ??= window.StitapTree($("readtree"), { seed: 9 });
+  reading.grow(0.13 + 0.87 * n / total, 1100).bloom(n === total); $("readnote").textContent = n === total ? "You reached the end" : `${n} of ${total} sections reached`;
+}
+// without an account, the page plays each guide's idea in turn; choosing one in the menu stops at it
+const picks = [...document.querySelectorAll(".side a[data-id]")]; let hold = false;
+function pick(b) { picks.forEach((x) => { x === b ? x.setAttribute("aria-current", "true") : x.removeAttribute("aria-current"); }); $("pret").textContent = b.textContent; $("pres").textContent = b.dataset.sum; flow($("preflow"), b.dataset.id, { onend: hold ? undefined : () => pick(picks[(picks.indexOf(b) + 1) % picks.length]) }); }
+$("preflow").addEventListener("hold", () => { hold = true; });
 async function show(focus) {
-  $("gate").hidden = !!session; $("app").hidden = !session; if (!session) { shown = ""; return; }
+  $("gate").hidden = !!session; $("app").hidden = $("grown").hidden = !session;
+  if (!session) { shown = ""; const b = picks.find((x) => x.dataset.id === location.hash.slice(1).split("/")[0]); if (b) { hold = true; pick(b); $("pre").scrollIntoView({ block: "center" }); } else pick(picks[0]); return; }
+  $("preflow").stopFlow?.();
   $("who").textContent = session.email;
   const [id, at] = decodeURIComponent(location.hash.slice(1)).split("/"), g = cfg.guides.find((x) => x.id === id) ?? cfg.guides[0];
   for (const a of document.querySelectorAll(".side a")) a.dataset.id === g.id ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
@@ -84,6 +99,9 @@ async function show(focus) {
       const items = toc.filter((x) => x.n === 2);
       if (items.length > 2) { const d = document.createElement("details"); d.className = "toc"; d.innerHTML = "<summary>In this guide</summary><ul></ul>"; for (const x of items) { const li = document.createElement("li"), a = document.createElement("a"); a.href = `#${g.id}/${x.id}`; a.innerHTML = x.text; li.append(a); d.lastChild.append(li); } (doc.querySelector("h1") ?? doc.firstChild).after(d); }
       doc.querySelectorAll('a[href^="#"]').forEach((a) => { const h = a.getAttribute("href").slice(1); if (!cfg.guides.some((x) => x.id === h.split("/")[0])) a.href = `#${g.id}/${h}`; });
+      const pic = document.createElement("div"); (doc.querySelector("h1") ?? doc.firstChild).after(pic); flow(pic, g.id); if (g.id === "project-builder") { const real = document.createElement("div"); pic.after(real); projects(real); } unlive();
+      const kind = KINDS[cfg.guides.indexOf(g) % KINDS.length], art = document.createElement("div"); art.className = `gscene ${kind}`; art.innerHTML = `<canvas data-scene="${kind}" aria-hidden="true"></canvas><p class="cap"><span></span></p>`; pic.before(art); art.querySelector("span").textContent = LABELS[kind];
+      const off = scene(art.firstChild, kind, { note: (t) => { art.querySelector("span").textContent = t ?? LABELS[kind]; } }), stop1 = enliven(doc, grown), stop2 = vine(doc); unlive = () => { off(); stop1(); stop2(); }; doc.classList.remove("fresh"); void doc.offsetWidth; doc.classList.add("fresh");
       doc.querySelectorAll("pre").forEach(addCopy); document.title = `${g.title} | ${cfg.name}`;
       if (!at) scrollTo(0, 0); if (focus !== undefined) doc.focus({ preventScroll: true });
     } catch (x) {
@@ -94,8 +112,12 @@ async function show(focus) {
   }
   if (at) document.getElementById(at)?.scrollIntoView();
 }
-const narrow = matchMedia("(max-width:55rem)"), fold = () => { $("menu").open = !narrow.matches; };
-narrow.onchange = fold; fold();
 addEventListener("hashchange", () => { fold(); show(true); });
 if (!cfg.apiKey) { $("submit").disabled = true; say("Sign-up is not open yet."); } else setMode("up");
 show();
+
+// the seedling on the sign-up card grows as the form fills in
+if (window.StitapTree) {
+  const t = window.StitapTree($("sprout"), { seed: 3 }), look = () => { const e = $("email"), pw = $("password").value.length; t.grow(0.13 + (e.value && e.checkValidity() ? 0.32 : Math.min(0.12, e.value.length * 0.012)) + Math.min(1, pw / 8) * 0.4, 700); };
+  $("form").addEventListener("input", look); t.grow(0.13, 1500);
+}
