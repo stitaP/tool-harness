@@ -65,3 +65,8 @@ GOOGLE_APPLICATION_CREDENTIALS=~/keys/stitap-docs.json node website/publish-guid
 ```bash
 node --test website/test/site.test.mjs
 ```
+
+## Playground
+
+The Playground page opens the small `playground` branch on StackBlitz. After changing `playground/` or the agent, push to
+`main`, then run `playground/publish.sh --dry-run` and `playground/publish.sh`.
