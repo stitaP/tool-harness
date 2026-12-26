@@ -558,6 +558,7 @@ a.flink code { color: inherit; }
   <aside class="left" id="left">
     <div class="brand"><span class="dot"></span>BuildBanyan<a class="ctlhome" href="../" title="Back to stitaP Control: start, stop, terminal, scripts">⌂ Control</a><button class="gear" id="settingsBtn" title="Settings: agents and configuration">⚙</button><button class="iconbtn drawerx" data-close="left" aria-label="Close menu">✕</button></div>
     <div class="tabs"><button class="on" data-pane="chats">Chats</button><button data-pane="skills">Skills</button><button data-pane="mcp">MCP</button><button data-pane="kanban">Kanban</button><button data-pane="rag">RAG</button></div>
+    <a class="deffolder" id="workshopLink" href="workshop" title="Cloud sessions, the agent's browser, and the pages, dashboards, videos and games it made">🛠 Workshop: cloud, browser, creations</a>
     <div class="pane on" id="pane-chats">
       <div class="newrow"><button class="newbtn" id="newBtn">＋ New chat</button><select id="agentPick" title="Agent for new chats"><option value="default">default</option></select></div>
       <button class="deffolder" id="defFolderBtn" title="Folder new chats start in — click to change">📁 <span id="defFolder">…</span></button>
@@ -2181,7 +2182,9 @@ console.log(data.choices[0].message.content);`;
   }'`;
 }
 async function renderServices(box, pick, onPick) {
+  const turn = box._turn = (box._turn || 0) + 1, left = () => box._turn !== turn;   // a late answer for a service the person has left must not touch the form
   const d = await api("api/providers/catalog");
+  if (left()) return;
   const inTab = /webcontainer\.io$/.test(location.hostname);   // the StackBlitz playground: some services refuse calls from a web page
   const card = (p) => `<button class="svc" data-svc="${p.id}" aria-pressed="${p.id === pick}"><b>${esc(p.name)}</b>${p.has_key ? '<span class="on">✓ Your key is saved</span>' : ""}<small>${esc(p.limit)}</small>${inTab && !p.browser ? "<small>Works on your own computer, not in this playground</small>" : ""}</button>`;
   const free = d.providers.filter((p) => p.plan === "free"), rest = d.providers.filter((p) => p.plan !== "free"), p = d.providers.find((x) => x.id === pick);
@@ -2201,7 +2204,7 @@ async function renderServices(box, pick, onPick) {
       </ol>
       <div style="margin-top:14px"><button class="btn primary" id="svcGo">Check and save</button> <span class="hint2">Sends one short question to ${esc(p.name)}. Nothing is saved if it fails.</span></div>
       <div id="svcOut" role="status"></div></div>` : ""}`;
-  box.querySelectorAll("[data-svc]").forEach((b) => { b.onclick = async () => { await renderServices(box, b.dataset.svc, onPick); $("svcForm").scrollIntoView({ block: "nearest" }); }; });
+  box.querySelectorAll("[data-svc]").forEach((b) => { b.onclick = async () => { await renderServices(box, b.dataset.svc, onPick); $("svcForm")?.scrollIntoView({ block: "nearest" }); }; });
   const tell = () => onPick?.(p ?? d.providers[0], $("svcModel")?.value.trim() || (p ?? d.providers[0]).model);
   tell();
   if (!p) return;
@@ -2209,7 +2212,7 @@ async function renderServices(box, pick, onPick) {
   const out = (ok, text) => { $("svcOut").className = `svc-out ${ok === null ? "" : ok ? "ok" : "err"}`; $("svcOut").textContent = text; };
   const models = async () => {
     const m = await api(`api/providers/models?id=${p.id}`).catch(() => null);
-    if (!m || !$("svcModels")) return;
+    if (!m || left() || !$("svcModels")) return;
     $("svcModels").innerHTML = m.models.map((x) => `<option value="${esc(x)}">`).join("");
     if (m.live && m.models.length && !m.models.includes($("svcModel").value)) { $("svcModel").value = m.models[0]; tell(); }
     $("svcModelHint").textContent = m.live ? `${m.models.length} ${m.free_only ? "free " : ""}models offered now. Clear the box to see them all.` : "Not sure? Keep the suggested model.";
@@ -2226,7 +2229,7 @@ async function renderServices(box, pick, onPick) {
     try {
       const r = await api("api/providers/connect", { method: "POST", body: JSON.stringify({ id: p.id, api_key: $("svcKey").value, account: $("svcAccount")?.value, model: $("svcModel").value, use: box.querySelector("[name=svcUse]:checked").value, agent_name: $("svcAgent").value, strengths: [$("svcGood").value] }) });
       if (r.ok) {
-        await renderServices(box, p.id, onPick);
+        if (!left()) await renderServices(box, p.id, onPick);
         await loadAgents();
         info = await api("api/info"); $("foot").textContent = `${info.model} · v${info.version}`;
       }
