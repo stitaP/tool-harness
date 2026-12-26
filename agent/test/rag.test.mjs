@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRequire } from "node:module";
 import { setup, dist } from "./helpers.mjs";
+const { launchChromium, hasChromium } = await import(new URL("../dist/util/launch.js", import.meta.url).href);
 
 const POLICY = "Return policy\n\nCustomers may return unopened organic rice within 14 days of delivery for a full refund.\n\nShipping\n\nOrders above 499 rupees ship free across India.";
 const mac = process.platform === "darwin";
@@ -39,7 +40,7 @@ test("rag convert: Word, RTF and PDF files are converted to markdown", { skip: !
   }
   // PDF: print a page with headless Chromium, then read it back through PDFKit
   let pw; try { pw = createRequire(import.meta.url)("playwright-core"); } catch { return; }
-  const br = await pw.chromium.launch({ headless: true });
+  const br = await launchChromium(pw.chromium, { headless: true });
   try {
     const pg = await br.newPage(); await pg.setContent(`<h1>Refund policy</h1><p>Returns accepted within 14 days of delivery.</p><p>Free shipping above 499 rupees.</p>`);
     const pdf = await pg.pdf();

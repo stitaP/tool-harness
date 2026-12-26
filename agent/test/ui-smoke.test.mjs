@@ -5,15 +5,16 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { existsSync } from "node:fs";
 import { setup, dist, story } from "./helpers.mjs";
+const { launchChromium, hasChromium } = await import(new URL("../dist/util/launch.js", import.meta.url).href);
 
 let chromium = null;
-try { chromium = createRequire(import.meta.url)("playwright-core").chromium; if (!existsSync(chromium.executablePath())) chromium = null; } catch { chromium = null; }
+try { chromium = createRequire(import.meta.url)("playwright-core").chromium; if (!hasChromium(chromium)) chromium = null; } catch { chromium = null; }
 
 test("web UI: no script errors; a chat with messages renders; toggle, RAG tab and Kanban board work", { skip: !chromium && "Chromium is not installed", timeout: 90000 }, async () => {
-  const t = await setup();
+  const t = await setup(); t.rt.cfg.data.model.context_window = 64000;   // these tests are not about small windows
   const { startServer } = await import(dist("server/http.js"));
   const h = await startServer(t.rt, { port: 0 });
-  const br = await chromium.launch({ headless: true });
+  const br = await launchChromium(chromium, { headless: true });
   try {
     t.mock.script([{ content: "Hello from the assistant." }]);
     const s = t.rt.createSession({ source: "web", cwd: t.work });
@@ -67,10 +68,10 @@ test("model progress: reading shows the percent, writing shows tokens/s, idle is
 });
 
 test("web UI: a busy chat shows a visible 'working' line with live progress, and removes it when the model is done", { skip: !chromium && "Chromium is not installed", timeout: 60000 }, async () => {
-  const t = await setup();
+  const t = await setup(); t.rt.cfg.data.model.context_window = 64000;   // these tests are not about small windows
   const { writeFileSync } = await import("node:fs"); const { join } = await import("node:path");
   const { startServer } = await import(dist("server/http.js"));
-  const h = await startServer(t.rt, { port: 0 }); const br = await chromium.launch({ headless: true });
+  const h = await startServer(t.rt, { port: 0 }); const br = await launchChromium(chromium, { headless: true });
   try {
     writeFileSync(join(t.home, "model.log"), "0.11.000 I slot launch_slot_: id  0 | task 5 | processing task\n0.12.000 I slot print_timing: id  0 | task 5 | prompt processing, n_tokens =   6144, progress = 0.39, t = 90.8 s / 67.66 tokens per second\n");
     const s = t.rt.createSession({ source: "web", cwd: t.work });
@@ -90,10 +91,10 @@ test("web UI: a busy chat shows a visible 'working' line with live progress, and
 });
 
 test("web UI: the Kanban bar on the main screen shows which card is being worked and the attempt number", { skip: !chromium && "Chromium is not installed", timeout: 90000 }, async () => {
-  const t = await setup();
+  const t = await setup(); t.rt.cfg.data.model.context_window = 64000;   // these tests are not about small windows
   const { startServer } = await import(dist("server/http.js"));
   const h = await startServer(t.rt, { port: 0 });
-  const br = await chromium.launch({ headless: true });
+  const br = await launchChromium(chromium, { headless: true });
   try {
     const card = story(t.rt.kanban, { title: "Write the footer" });
     t.rt.kanban.update(card.id, { status: "running", attempts: 2 }, { by: "worker" });

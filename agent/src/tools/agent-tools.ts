@@ -175,6 +175,19 @@ export const sessionSearchTool: Tool = {
   },
 };
 
+/** Buttons under a finished reply. Unlike clarify it does not wait: a click is sent as the user's next message. */
+export const nextStepsTool: Tool = {
+  name: "next_steps", toolset: "interaction", tier: "standard",
+  description: "Buttons under your final reply for what the user may do next; a click is their next message. Call once, then reply without repeating them. Need an answer now: clarify.",
+  parameters: obj({ question: str("short"), choices: arr(str("1-5 words"), "2-4, best first") }, ["question", "choices"]),
+  async handler(a, ctx) {
+    const choices = [...new Set((Array.isArray(a.choices) ? a.choices : []).map((x: unknown) => String(x).trim().slice(0, 80)).filter(Boolean))].slice(0, 4);
+    if (choices.length < 2) return "error: give 2 to 4 different choices";
+    ctx.rt.emitEvent(ctx.session.id, { type: "next_steps", question: String(a.question).slice(0, 200), choices });
+    return "The buttons are shown under your reply. Now write the reply and end your turn.";
+  },
+};
+
 export const clarifyTool: Tool = {
   name: "clarify", toolset: "interaction", tier: "standard",
   description: "Ask the user a question when you are blocked on a decision only they can make (offer 2-4 choices when possible). Don't use it for things you can find out yourself.",

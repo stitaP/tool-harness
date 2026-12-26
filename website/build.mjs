@@ -15,7 +15,8 @@ const pages = readdirSync(join(HERE, "pages")).filter((f) => f.endsWith(".md")).
   const [, fm, body] = readFileSync(join(HERE, "pages", f), "utf8").match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
   return { file: f.replace(".md", ".html"), body, ...Object.fromEntries(fm.split("\n").map((l) => [l.slice(0, l.indexOf(":")), l.slice(l.indexOf(":") + 1).trim()])) };
 });
-const order = ["install", "api-keys", "playground", "run-gguf", "fine-tune-lora", "ai-agent-swarm", "faq"];
+const GITHUB = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>';
+const order = ["install", "getting-started", "api-keys", "github-builds", "playground", "run-gguf", "fine-tune-lora", "ai-agent-swarm", "faq"];
 const nav = order.map((o) => pages.find((p) => p.file === `${o}.html`));
 
 const SPROUT = `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 29V14" stroke="var(--leaf-3)" stroke-width="3" stroke-linecap="round"/><path class="lf a" d="M16 17C5 18 2 11 3 4c8 0 13 4 13 13Z" fill="var(--leaf-1)"/><path class="lf b" d="M16 14c0-7 5-11 13-11 0 8-4 12-13 11Z" fill="var(--leaf-2)"/></svg>`;
@@ -37,7 +38,7 @@ ${ld.map((x) => `<script type="application/ld+json">${json({ "@context": "https:
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="wrap"><a class="brand" href="${up || "./"}">${SPROUT}${site.name}</a>
-<nav aria-label="Main"><a href="${up}guides/"${path && !/^(privacy|404)/.test(path) ? ' aria-current="page"' : ""}>Documentation</a></nav></div></header>
+<nav aria-label="Main"><a href="${up}guides/"${path && !/^(privacy|404)/.test(path) ? ' aria-current="page"' : ""}>Documentation</a><a class="gh" href="${site.repo}">${GITHUB}GitHub</a><a class="btn" href="${up}getting-started.html">Get started</a></nav></div></header>
 ${body}
 <footer><canvas class="meadow" id="meadow" aria-hidden="true"></canvas><div class="wrap"><nav aria-label="Footer"><a href="${up}guides/">Documentation</a><a href="${site.repo}">GitHub</a><a href="${up}privacy.html">Privacy</a><a href="${site.repo}/issues">Report a problem</a><button class="link" type="button" id="still" hidden>Stop the motion</button></nav>
 ${site.name} is made by <a href="${site.maker.url}">${site.maker.name}</a>. Free for noncommercial use under the PolyForm Noncommercial license. Commercial use needs a separate license.</div></footer>
@@ -49,6 +50,8 @@ ${path === "guides/" || path === "" || body.includes('data-scene="seasons"') ? `
 /** The picture at the top of a page: one part of a tree's life, with the page's title beside it. */
 const SCENE = {
   "install.html": ["seed", "A seed needs water and a little time. So does the first start."],
+  "getting-started.html": ["seed", "You say what you want. That is the seed. The rest grows from it."],
+  "github-builds.html": ["seed", "Plant an idea as an issue. It grows on GitHub while your computer sleeps."],
   "api-keys.html": ["leaf", "Leaves let the light in. A key lets your agents reach a model."],
   "playground.html": ["seed", "Young trees start in a nursery. Try your team here first."],
   "run-gguf.html": ["leaf", "A leaf turns light into food. Your computer turns a model file into finished work."],
@@ -64,16 +67,22 @@ const docsNav = (up, path, tree = "") => `<nav class="side" aria-label="Document
 
 /** The most useful tools, by what they are for: [short name on the branch, heading, tools] */
 const KINDS = [
+  ["Shared", "Shared across your company's projects", ["<b>Context:</b> what one project learned about your business is there when the next one starts", "<b>Sessions:</b> any project can look up what was said and decided in another project's chats", "<b>Code:</b> a finished, tested part is offered to the next project before anyone writes it again", "<b>Kept apart:</b> give each company its own profile, and neither sees the other's work"]],
   ["Recording", "Sound and video", ["Records your screen, with your voice if you like", "Makes how-to videos with spoken steps and captions", "Turns text into speech and mixes sound"]],
   ["Papers", "Papers", ["Reads and converts PDF, Word and Excel", "Reads scanned pages in Indian languages", "Saves reports as PDF, Word or Excel"]],
   ["Numbers", "Numbers", ["Brings in tables and sums them up", "Draws charts", "Forecasts the months ahead"]],
   ["Web", "Web", ["Searches the web and reads pages", "Clicks and fills in forms like a person", "Takes screenshots to check a page"]],
   ["Building", "Building", ["Writes and changes code", "Runs the tests and reports what failed", "Shows past file versions and brings one back"]],
-  ["Context", "Shared context", ["Remembers you and your projects between chats", "Finds what was said and decided in earlier chats", "Gives every agent the lessons the others learned"]],
 ];
 
 /** The swarm that built PortalForge: finished pieces per AI model, from its own planning board (70 pieces, 26 of them sent back at least once). */
 const CREW = [["Inkling", 1], ["GLM", 4], ["Mistral", 7], ["Laguna", 25], ["MiniMax", 19], ["Kimi", 6], ["Nemotron", 6], ["Lightning", 2]];
+
+/** The hero's tree as a program: [part of the tree, part of a program, how far the job must be before it shows, side its pointer is on] */
+const PARTS = [["Roots", "saved data and sign-in", 0.2, "right"], ["Trunk", "the main code", 0.42, "left"], ["Branches", "the features", 0.52, "right"], ["Leaves", "the screens people use", 0.72, "down"], ["Rain", "clicks and requests", 0.88, "down"]];
+
+/** One turn of the year is one turn of building software with agents: [season, step, what happens] */
+const YEAR = [["New leaves", "Plan", "You say what you want. Agents split it into small pieces, and you approve them."], ["Figs", "Build", "Several AI models build at the same time, each in its own copy."], ["Falling leaves", "Test", "Work that fails its test falls away. Another agent tries again."], ["Monsoon rain", "Learn", "Lessons and finished parts soak in, and feed the next project."]];
 
 /** What it can do: [part of the tree, heading, text, points, link text, link] */
 const CAN = [
@@ -81,18 +90,18 @@ const CAN = [
   ["leaf", "Maybe not the fastest. Always yours.", "An online service may answer sooner. Here you still get the same kind of finished, tested result, with your privacy kept and your product in your own hands.", ["Private: with your own model, your files stay on your laptop or server", "In control: you approve the plan, and you can undo file changes", "In the open: the agents' planning board shows every piece of work"], "Run it with your own model", "run-gguf.html"],
   ["tools", "Tools that catch an agent's mistakes", "Every AI model slips. These six slips are real. They come from the records of six projects, and each one was caught by a tool before it did harm.", ["Agents asked to read or search files about 38,000 times", "They wrote or changed files about 10,600 times", "They ran tests about 6,500 times"], "Read common questions", "faq.html"],
   ["share", "Builds on what it already made", "Before an agent writes anything new, BuildBanyan looks through your earlier projects for a part that already works. The part moves over with its notes, so the next agent starts with what the last one learned.", ["Finds a matching part for each piece of work", "Shares the notes: what it does, how to use it, what to watch for", "Sends work back when it ignores a part you already have"], "See how the agents work together", "ai-agent-swarm.html"],
-  ["orchard", "367 tools, ready to pick", "One branch, many kinds of fruit. You say what you need, and the agents pick the tool.", KINDS, "Browse the documentation", "guides/"],
+  ["orchard", "Hundreds of tools, and one memory for the whole company", "One branch, many kinds of fruit. You say what you need, and the agents pick the tool. What they learn and build in one project is ready for your next one.", KINDS, "Browse the documentation", "guides/"],
 ];
 
 const home = `<main id="main"><div id="demo"><div class="hero"><div class="wrap"><div class="say">
-<h1>A swarm of AI agents that builds your project</h1>
-<p class="lead">Chatbots tell you how to do the work. This one does it. Describe what you want, and the agents plan it, build it together, test it and fix their own mistakes. Run them on your laptop or on your own server.</p>
+<h1>Describe it. A swarm of AI agents <span class="grown">builds it.<svg viewBox="0 0 200 22" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M3 15C30 3 46 19 72 11S118 4 140 12s36 4 57-5"/></svg></span></h1>
+<p class="lead punch"><b>They plan it, write it, test it and fix their own mistakes.</b> You approve the plan and keep the code. It runs on your laptop, your own server or GitHub.</p>
 <pre tabindex="0"><code>git clone https://github.com/stitaP/buildbanyan.git
 cd buildbanyan
 ./start.sh</code></pre>
-<div class="acts"><a class="btn" href="install.html">Get started</a><a class="btn plain" href="#can">See what it can do</a></div></div>
-<div class="stage"><div class="sun"></div><canvas id="tree" role="img" aria-label="A tree that grows from a seed as the sample job gets done"></canvas></div></div></div>
-<section class="soil" aria-label="Sample job"><div class="wrap"><div class="jobs"><h2>Watch a job grow</h2><div class="pick" id="pick"><button data-job="shop">An online shop</button><button data-job="form">A contact form</button><button data-job="report">A sales report</button></div><span class="note">A sample. <a href="guides/#project-builder/real-projects">See real projects</a></span></div>
+<div class="acts"><a class="btn" href="getting-started.html">Get started</a><a class="btn plain" href="#can">See what it can do</a><a class="btn plain gh" href="${site.repo}">${GITHUB}View on GitHub</a></div></div>
+<div class="stage"><div class="sun"></div><canvas id="tree" role="img" aria-label="A tree that grows from a seed as the sample job gets done"></canvas><ul class="parts" aria-label="The parts of a program, as parts of a tree">${PARTS.map(([part, what, from, side]) => `<li class="${part.toLowerCase()} ${side}" data-from="${from}"><b>${part}</b>${what}</li>`).join("")}</ul></div></div></div>
+<section class="soil" aria-label="Sample job"><div class="wrap"><ol class="year" aria-label="One year of the tree, one project">${YEAR.map(([season, step, text]) => `<li><i>${season}</i><b>${step}</b>${text}</li>`).join("")}</ol><div class="jobs"><h2>Watch a job grow</h2><div class="pick" id="pick"><button data-job="shop">An online shop</button><button data-job="form">A contact form</button><button data-job="report">A sales report</button></div><span class="note">A sample. <a href="guides/#project-builder/real-projects">See real projects</a></span></div>
 <div class="work"><ol class="steps" id="steps"></ol><div class="browser" id="site" role="img"></div></div><div class="scrub"><label for="growth">Drag to grow</label><input type="range" id="growth" min="0" max="100" value="0"><button class="again" id="again">Play again</button></div></div></section></div>
 <section class="swarm" id="swarm"><div class="wrap"><h2>One project.<br>A whole swarm of agents.</h2>
 <p class="lead">A banyan stands on many trunks, yet it is one tree. Hand over a design, and a swarm of AI models builds it the same way: many at once, each on its own piece, all holding up one project.</p></div>
@@ -105,7 +114,7 @@ cd buildbanyan
 <section class="wrap can" id="can"><h2 class="big">What it can do for you</h2><div class="ways">
 ${CAN.map(([kind, h, text, points, go, href]) => `<div class="way${kind === "orchard" ? " wide" : ""}">${kind === "share" ? '<div class="pic tools share" id="share"><div class="weak" role="group" aria-label="Choose a project"></div><ol></ol></div>' : kind === "tools" ? '<div class="pic tools" id="tools"><div class="weak" role="group" aria-label="Choose a mistake"></div><ol></ol></div>' : `<div class="pic ${kind}"><canvas data-scene="${kind}"${kind === "orchard" ? ` data-names="${KINDS.map((x) => x[0]).join("|")}"` : ""} aria-hidden="true"></canvas></div>`}${LEAF}<div class="txt"><h3>${h}</h3><p>${text}</p>${kind === "orchard" ? `<div class="kinds">${points.map(([, h4, list], i) => `<div data-kind="${i}"><h4>${h4}</h4><ul>${list.map((x) => `<li>${x}</li>`).join("")}</ul></div>`).join("")}</div>` : `<ul>${points.map((x) => `<li>${x}</li>`).join("")}</ul>`}<a href="${href}">${go}</a></div></div>`).join("\n")}
 </div></section>
-<section class="wrap begin"><canvas data-scene="seasons" role="img" aria-label="A tree going through the seasons: new leaves, red figs, falling leaves, monsoon rain"></canvas><div><h2 class="big">Plant yours today</h2><p class="lead">Setup is three installs and one command. The documentation walks you through it, then through everything else.</p><div class="acts"><a class="btn" href="guides/">Open the documentation</a><a class="btn plain" href="${site.repo}">View on GitHub</a></div><p class="hint">Free for noncommercial use.</p></div></section></main>`;
+<section class="wrap begin"><canvas data-scene="project" role="img" aria-label="A seed in the ground grows roots, labelled sign-in, data, payments, search and files: the backend. Then a tree rises with home, menu, cart, orders and dashboard: the frontend."></canvas><div><h2 class="big">Plant yours today</h2><p class="lead">Setup is three installs and one command. The documentation walks you through it, then through everything else.</p><div class="acts"><a class="btn" href="guides/">Open the documentation</a><a class="btn plain" href="${site.repo}">View on GitHub</a></div><p class="hint">Free for noncommercial use.</p></div></section></main>`;
 
 const IDP = { "google.com": ["Google", '<svg viewBox="0 0 18 18" aria-hidden="true"><path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62Z"/><path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.84.86-3.04.86-2.34 0-4.33-1.58-5.04-3.71H.96v2.33A9 9 0 0 0 9 18Z"/><path fill="#FBBC05" d="M3.96 10.71a5.41 5.41 0 0 1 0-3.42V4.96H.96a9 9 0 0 0 0 8.08l3-2.33Z"/><path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.59A9 9 0 0 0 .96 4.96l3 2.33C4.67 5.16 6.66 3.58 9 3.58Z"/></svg>'], "github.com": ["GitHub", '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.49c-2.23.48-2.7-.95-2.7-.95-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.81.06 1.23.83 1.23.83.72 1.23 1.88.88 2.34.67.07-.52.28-.88.5-1.08-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.01.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg>'] };
 const idps = (testApi ? Object.keys(IDP) : site.signIn).filter((id) => IDP[id]);

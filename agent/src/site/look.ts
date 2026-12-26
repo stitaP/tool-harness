@@ -9,6 +9,7 @@
  * The rule is "inspired by, never copied": no text, logo, image or brand name of the reference goes into the site.
  * Saved as content/look.json.
  */
+import { launchChromium } from "../util/launch.js";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ChatRequest, ChatResponse } from "../providers/types.js";
@@ -77,7 +78,7 @@ export const STYLE_PROBE = `(() => {
 export async function inspectPage(url: string, o: { timeoutMs?: number } = {}): Promise<PageStyle> {
   const { loadPlaywright } = await import("../tools/webtest.js");
   const pw = await loadPlaywright();
-  const browser = await pw.chromium.launch({ headless: true });
+  const browser = await launchChromium(pw.chromium, { headless: true });
   try {
     const tab = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await tab.goto(url, { waitUntil: "load", timeout: o.timeoutMs ?? 30_000 });

@@ -8,6 +8,7 @@
  * Switched on with web.search_provider: browser (searches) and web.extract_with: browser (page reading); both fall back
  * to plain HTTP when the browser is unavailable.
  */
+import { launchChromium } from "../util/launch.js";
 import { checkEgress } from "../safety/paths.js";
 import { truncateMiddle } from "../util/misc.js";
 import type { Runtime } from "../runtime/runtime.js";
@@ -25,7 +26,7 @@ async function browser(): Promise<any> {
       const pw = await loadPlaywright();
       const chromium = pw.chromium ?? pw.default?.chromium;
       // chromiumSandbox: true keeps Chromium's renderer sandbox on (Playwright turns it off by default)
-      return chromium.launch({ headless: true, chromiumSandbox: true, args: ["--disable-extensions", "--disable-background-networking", "--no-first-run"] });
+      return launchChromium(chromium, { headless: true, chromiumSandbox: true, args: ["--disable-extensions", "--disable-background-networking", "--no-first-run"] });
     })();
     shared.catch(() => { shared = null; });
   }

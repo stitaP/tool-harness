@@ -1,0 +1,59 @@
+# BuildBanyan on GitHub: add the "buildbanyan" label to an issue, or comment "/build ..." on one.
+# GitHub's machine does the work and opens a draft pull request. Nothing runs on your computer or phone.
+# Needs one secret in this repository: BUILDBANYAN_KEY, the key of your AI service.
+name: BuildBanyan
+on:
+  issues:
+    types: [labeled]
+  issue_comment:
+    types: [created]
+permissions: {}
+concurrency:
+  group: buildbanyan-${{ github.event.issue.number }}
+jobs:
+  agent:
+    # anyone can open an issue or comment on a public repository, so only people who can change it may start a build
+    if: >-
+      (github.event_name == 'issues' && github.event.label.name == 'buildbanyan') ||
+      (github.event_name == 'issue_comment' && startsWith(github.event.comment.body, '/build') &&
+       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:        # the agent can read the repository and cannot change it
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: repo, fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: git clone -q --depth 1 https://github.com/stitaP/buildbanyan.git bb
+      - run: node bb/agent/scripts/github-build.mjs agent
+        env:
+          BB_REPO: repo
+          BB_OUT: out
+          BUILDBANYAN_URL: __URL__
+          BUILDBANYAN_MODEL: __MODEL__
+          BUILDBANYAN_KEY: ${{ secrets.BUILDBANYAN_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@v4
+        with: { name: change, path: out, retention-days: 7 }
+  publish:
+    needs: agent
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:        # this job can write, and never runs the agent or the project's code
+      contents: write
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: repo, fetch-depth: 0 }
+      - uses: actions/download-artifact@v4
+        with: { name: change, path: out }
+      - run: git clone -q --depth 1 https://github.com/stitaP/buildbanyan.git bb
+      - run: node bb/agent/scripts/github-build.mjs publish
+        env:
+          BB_REPO: repo
+          BB_OUT: out
+          GH_TOKEN: ${{ github.token }}

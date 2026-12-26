@@ -23,7 +23,7 @@ import { handleChatCompletions, handleModels } from "./openai-api.js";
 import { activity, boardSummary, cardDetail, evidenceFile } from "../kanban/dashboard.js";
 import { enrichBoard, describeEnrich } from "../kanban/enrich.js";
 import { startDesignJob, designJob, stopDesignJob } from "../kanban/design.js";
-import { applyFeedback, reviewData, setApproval } from "../kanban/review.js";
+import { talkAboutStory, applyFeedback, reviewData, setApproval } from "../kanban/review.js";
 import { allSwarmAgentDefs, runSwarm, swarmProjectDir, testSwarmAgents } from "../kanban/swarm.js";
 import { executeProviderConsole, listProviderKeys, parseProviderSnippet, keyNameFor, saveProviderKeys } from "./provider-console.js";
 import { connectProvider, forgetProvider, keyNameForUrl, listProviderModels, listProviders } from "./provider-catalog.js";
@@ -339,6 +339,15 @@ export async function startServer(rt, opts = {}) {
                 res.end(html);
                 return;
             }
+            // "Add to Home Screen" on a phone: the app's name and picture (nothing private, so no token)
+            if (req.method === "GET" && p === "/manifest.webmanifest") {
+                res.writeHead(200, { "content-type": "application/manifest+json", "cache-control": "max-age=3600" });
+                return void res.end(JSON.stringify({ name: "BuildBanyan", short_name: "BuildBanyan", start_url: "./", scope: "./", display: "standalone", background_color: "#11181a", theme_color: "#11181a", icons: [{ src: "app-icon.png", sizes: "512x512", type: "image/png", purpose: "any maskable" }] }));
+            }
+            if (req.method === "GET" && p === "/app-icon.png" && existsSync(join(uiDir(), "app-icon.png"))) {
+                res.writeHead(200, { "content-type": "image/png", "cache-control": "max-age=86400" });
+                return void res.end(readFileSync(join(uiDir(), "app-icon.png")));
+            }
             if (p === "/favicon.ico") {
                 res.writeHead(204).end();
                 return;
@@ -404,8 +413,10 @@ export async function startServer(rt, opts = {}) {
                     rt.off("event", send);
                     if (sid) {
                         const n = (rt.attached.get(sid) ?? 1) - 1;
-                        if (n <= 0)
+                        if (n <= 0) {
                             rt.attached.delete(sid);
+                            rt.lastSeen.set(sid, Date.now());
+                        }
                         else
                             rt.attached.set(sid, n);
                     }
@@ -1386,6 +1397,7 @@ export async function startServer(rt, opts = {}) {
                             const c = rt.kanban.comment(String(b.key ?? ""), text, "user", b.reply_to || undefined);
                             return json(res, 200, { ok: true, comments: c.comments.length });
                         }
+                        case "talk": return json(res, 200, { ok: true, ...talkAboutStory(rt, String(b.key ?? "")) });
                         case "apply": return json(res, 200, { ok: true, ...(await applyFeedback(rt, board)) });
                         case "run": {
                             // only what the reviewer ticked runs: the board becomes the active one and the workers start

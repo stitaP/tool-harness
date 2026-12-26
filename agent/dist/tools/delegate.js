@@ -19,7 +19,7 @@ class Semaphore {
         next(); }
 }
 let sem = null;
-const BLOCKED_FOR_CHILDREN = new Set(["clarify", "memory", "skill_manage", "cronjob_manage", "pipeline_manage", "kanban"]);
+const BLOCKED_FOR_CHILDREN = new Set(["clarify", "next_steps", "memory", "skill_manage", "cronjob_manage", "pipeline_manage", "kanban"]);
 export const delegateTool = {
     name: "delegate_task", toolset: "delegation", tier: "standard",
     description: "Delegate work to subagents with their own fresh context (they don't see this conversation — give them everything they need). " +

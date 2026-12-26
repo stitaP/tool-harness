@@ -6,6 +6,7 @@
  * picture (1440 wide), a full-page phone picture (390 wide) and a desktop video that scrolls the page top to bottom (.webm, made by
  * the browser itself, so no ffmpeg is needed). An index.md lists them. No model is used.
  */
+import { launchChromium } from "../util/launch.js";
 import { createServer } from "node:http";
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync, readdirSync, rmSync } from "node:fs";
 import { extname, join, resolve, normalize } from "node:path";
@@ -111,8 +112,9 @@ export async function captureSite(target, o) {
     mkdirSync(dir, { recursive: true });
     const { loadPlaywright } = await import("../tools/webtest.js");
     const pw = await loadPlaywright();
-    const browser = await pw.chromium.launch({ headless: true });
+    const browser = await launchChromium(pw.chromium, { headless: true });
     const shots = [];
+    let video = o.video !== false;
     const timeout = o.timeoutMs ?? 30_000;
     try {
         const desk = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -142,20 +144,27 @@ export async function captureSite(target, o) {
                     await ptab.screenshot({ path: join(dir, `${name}-phone.png`), fullPage: true });
                     s.phone = `${name}-phone.png`;
                 }
-                if (o.video !== false) {
-                    const vc = await browser.newContext({ viewport: { width: 1440, height: 900 }, recordVideo: { dir: vidTmp, size: { width: 1280, height: 800 } } });
-                    const vt = await vc.newPage();
-                    await vt.goto(url, { waitUntil: "load", timeout });
-                    await vt.waitForTimeout(1200);
-                    await scrollThrough(vt);
-                    const v = vt.video();
-                    await vc.close();
-                    const raw = v ? await v.path() : undefined;
-                    if (raw && existsSync(raw)) {
-                        renameSync(raw, join(dir, `${name}-scroll.webm`));
-                        s.video = `${name}-scroll.webm`;
+                if (video)
+                    try {
+                        const vc = await browser.newContext({ viewport: { width: 1440, height: 900 }, recordVideo: { dir: vidTmp, size: { width: 1280, height: 800 } } });
+                        const vt = await vc.newPage();
+                        await vt.goto(url, { waitUntil: "load", timeout });
+                        await vt.waitForTimeout(1200);
+                        await scrollThrough(vt);
+                        const v = vt.video();
+                        await vc.close();
+                        const raw = v ? await v.path() : undefined;
+                        if (raw && existsSync(raw)) {
+                            renameSync(raw, join(dir, `${name}-scroll.webm`));
+                            s.video = `${name}-scroll.webm`;
+                        }
                     }
-                }
+                    catch (e) { // Playwright's video helper is a separate download; the pictures are still good without it
+                        if (!/ffmpeg/i.test(String(e?.message)))
+                            throw e;
+                        video = false;
+                        say("  no videos: Playwright's video helper is not installed (npx playwright install ffmpeg)");
+                    }
             }
             catch (e) {
                 s.error = String(e?.message ?? e).split("\n")[0];

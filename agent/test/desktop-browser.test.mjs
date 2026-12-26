@@ -124,7 +124,7 @@ test("tools.enabled forces browser/desktop into the small-model profile", () => 
 
 test("Chrome launcher arguments and lookup", () => {
   assert.deepEqual(chromeArgs(9333, "/p"), ["--remote-debugging-port=9333", "--user-data-dir=/p", "--no-first-run", "--no-default-browser-check"]);
-  assert.equal(findChrome("darwin", { HOME: "/nonexistent" }), null);
+  { const f = findChrome("darwin", { HOME: "/nonexistent" }); assert.ok(f === null || existsSync(f), "null, or a Chrome that is really there"); }
   assert.equal(findChrome("win32", { PROGRAMFILES: "/nonexistent" }), null);
 });
 

@@ -78,3 +78,15 @@ export declare function applyFeedback(rt: Runtime, boardRef: string): Promise<{
     session: string;
     tickets: number;
 }>;
+/** The tools a story talk needs, also on a small model that starts with only a few. */
+export declare const storyTools: (rt: Runtime, sid: string) => void;
+/** The words that open a talk about one story: what it says now, and how to talk about it. */
+export declare function storyPrompt(rt: Runtime, ref: string): {
+    prompt: string;
+    key: string;
+    title: string;
+    cwd: string;
+};
+export declare function talkAboutStory(rt: Runtime, ref: string): {
+    session: string;
+};

@@ -6,9 +6,10 @@ import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setup, dist, call } from "./helpers.mjs";
+const { launchChromium, hasChromium } = await import(new URL("../dist/util/launch.js", import.meta.url).href);
 
 let chromium = null;
-try { chromium = createRequire(import.meta.url)("playwright-core").chromium; if (!existsSync(chromium.executablePath())) chromium = null; } catch { chromium = null; }
+try { chromium = createRequire(import.meta.url)("playwright-core").chromium; if (!hasChromium(chromium)) chromium = null; } catch { chromium = null; }
 
 const blocked = mkdtempSync(join(tmpdir(), "stitap-blocked-"));
 
@@ -109,7 +110,7 @@ test("api/docs and /open: files the agent wrote and document paths it reported; 
 test("web UI: a path in a reply, the tool card's View button and /open show the document in the viewer", { skip: !chromium && "Chromium is not installed", timeout: 90000 }, async () => {
   const t = await setup();
   const { srv } = await server(t);
-  const br = await chromium.launch({ headless: true });
+  const br = await launchChromium(chromium, { headless: true });
   try {
     const s = t.rt.createSession({ source: "web", cwd: t.work });
     mkdirSync(join(t.work, "img"));

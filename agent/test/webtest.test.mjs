@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { dist } from "./helpers.mjs";
 
 const W = await import(dist("tools/webtest.js"));
+const { hasChromium } = await import(dist("util/launch.js"));
 const tmp = (p) => mkdtempSync(join(tmpdir(), `stitap-webtest-${p}-`));
 
 function fakeCtx(cwd, { approve = true } = {}) {
@@ -157,7 +158,7 @@ function chromiumReady() {
   try {
     const req = createRequire(import.meta.url);
     const pw = req("playwright-core");
-    return existsSync(pw.chromium.executablePath()) ? true : `chromium not downloaded (${pw.chromium.executablePath()}) — run: node node_modules/playwright-core/cli.js install chromium`;
+    return hasChromium(pw.chromium) ? true : `chromium not downloaded (${pw.chromium.executablePath()}) — run: node node_modules/playwright-core/cli.js install chromium`;
   } catch (e) { return `playwright-core not installed: ${e.message}`; }
 }
 const ready = chromiumReady();
@@ -210,8 +211,9 @@ describe("webtest scenario (chromium)", { skip: ready === true ? false : String(
     assert.equal(pngs.length, 11, files.join(","));
     assert.ok(files.includes("step-08-screenshot.png"));
     for (const p of pngs) assert.deepEqual([...readFileSync(join(r.outDir, p)).subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], p);
+    if (r.videoPath || existsSync(createRequire(import.meta.url)("playwright-core").chromium.executablePath()))   // the video helper comes with Playwright's own browser
     assert.ok(r.videoPath?.endsWith(".webm") && existsSync(r.videoPath), "video");
-    assert.ok(readFileSync(r.videoPath).length > 1000, "video has content");
+    if (r.videoPath) assert.ok(readFileSync(r.videoPath).length > 1000, "video has content");
     assert.ok(r.tracePath && existsSync(r.tracePath), "trace");
     assert.equal(readFileSync(r.tracePath).subarray(0, 2).toString(), "PK");
     const md = readFileSync(r.reportPath, "utf8");

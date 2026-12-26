@@ -78,7 +78,33 @@ export async function applyFeedback(rt: Runtime, boardRef: string): Promise<{ se
     "Do not approve, dispatch or run any ticket, do not create files or write code. When every comment is answered, list the changed tickets.",
   ].join("\n");
   const s = rt.createSession({ source: "web", cwd: K.cwdOf({ board: b.id } as any) });
+  storyTools(rt, s.id);
   rt.db.updateSession(s.id, { title: `Review: apply comments on ${b.name}` });
   void rt.send(s.id, prompt, { source: "web" });
   return { session: s.id, tickets: withFb.length };
+}
+
+const FOR_AGENT = "[How to talk about it]";   // the chat screen shows the message up to here
+/** The tools a story talk needs, also on a small model that starts with only a few. */
+export const storyTools = (rt: Runtime, sid: string): void => { const s = rt.db.getSession(sid)!; rt.db.updateSession(sid, { meta: { ...s.meta, tool_extras: [...new Set([...(s.meta?.tool_extras ?? []), "kanban", "clarify", "next_steps"])], tool_names: undefined } }); };
+/** The words that open a talk about one story: what it says now, and how to talk about it. */
+export function storyPrompt(rt: Runtime, ref: string): { prompt: string; key: string; title: string; cwd: string } {
+  const c = rt.kanban.get(ref);
+  if (!c) throw new Error(`no story ${ref}. Its key is on the card, such as US0016`);
+  const key = c.key ?? c.id, list = (h: string, a?: string[]) => (a?.length ? `${h}:\n${a.map((x) => `- ${x}`).join("\n")}` : "");
+  const prompt = [
+    `Let's talk about the story ${key} "${c.title}" (${c.status}).`,
+    (c.body ?? "").trim().slice(0, 6000), list("Done when", c.acceptance), list("Test cases", c.test_cases),
+    c.comments?.length ? list("Latest comments", c.comments.slice(-5).map((m) => `${m.by}: ${m.text.replace(/\s+/g, " ").slice(0, 400)}`)) : "",
+    `${FOR_AGENT} First tell me in two or three plain sentences what this story will give a user, and anything unclear or missing in it. Then ask me about one decision at a time with clarify, with 2-4 choices. Change the story only after I agree, with kanban action=update id=${key}, and tell me what you changed. Do not approve, start or build it unless I ask. End with next_steps.`,
+  ].filter(Boolean).join("\n\n");
+  return { prompt, key, title: c.title, cwd: rt.kanban.cwdOf(c) };
+}
+export function talkAboutStory(rt: Runtime, ref: string): { session: string } {
+  const p = storyPrompt(rt, ref), s = rt.createSession({ source: "web", cwd: p.cwd });
+  rt.db.updateSession(s.id, { title: `${p.key}: ${p.title}`.slice(0, 80) });
+  storyTools(rt, s.id);
+  // start when the chat is on a screen (or after 8 s): a question asked before that would find nobody
+  const t0 = Date.now(), tick = setInterval(() => { if ((rt.attached.get(s.id) ?? 0) > 0 || Date.now() - t0 > 8000) { clearInterval(tick); void rt.send(s.id, p.prompt, { source: "web" }); } }, 100);
+  return { session: s.id };
 }

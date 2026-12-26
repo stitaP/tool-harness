@@ -69,4 +69,4 @@ Click **📁**, choose a project folder, then type:
 | `port 7420 is in use` | Stop the other copy, or add `--port 7421` |
 | PowerShell says scripts are disabled | `powershell -ExecutionPolicy Bypass -File .\start.ps1` |
 
-Next: [run a GGUF file](run-gguf.html), or [sign up free](guides/) for the configuration reference and the full troubleshooting guide. Already use llama.cpp? [There is a guide for that](guides/#llama-cpp).
+Next: [learn to use it](getting-started.html), [run a GGUF file](run-gguf.html), or [sign up free](guides/) for the configuration reference and the full troubleshooting guide. Already use llama.cpp? [There is a guide for that](guides/#llama-cpp).

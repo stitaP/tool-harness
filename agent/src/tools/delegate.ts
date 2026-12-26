@@ -14,7 +14,7 @@ class Semaphore {
 }
 let sem: Semaphore | null = null;
 
-const BLOCKED_FOR_CHILDREN = new Set(["clarify", "memory", "skill_manage", "cronjob_manage", "pipeline_manage", "kanban"]);
+const BLOCKED_FOR_CHILDREN = new Set(["clarify", "next_steps", "memory", "skill_manage", "cronjob_manage", "pipeline_manage", "kanban"]);
 
 export const delegateTool: Tool = {
   name: "delegate_task", toolset: "delegation", tier: "standard",

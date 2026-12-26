@@ -13,7 +13,7 @@ import { killTree, NONINTERACTIVE_ENV, childEnv } from "./backends.js";
 import { truncateMiddle } from "../util/misc.js";
 import { type Tool, type ToolContext, obj, str, enm, int } from "./types.js";
 
-const NOT_VIA_RPC = new Set(["execute_code", "delegate_task", "clarify", "use_tool"]);
+const NOT_VIA_RPC = new Set(["execute_code", "delegate_task", "clarify", "next_steps", "use_tool"]);
 
 let pyCmd: string | null | undefined;
 export function findPython(): string | null {

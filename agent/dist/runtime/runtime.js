@@ -36,7 +36,7 @@ import { convertDocumentTool } from "../tools/convert.js";
 import { captureTools } from "../tools/capture.js";
 import { webtestTool } from "../tools/webtest.js";
 import { PipelineRunner, pipelineTool } from "../loop/pipeline.js";
-import { todoTool, memoryTool, skillsListTool, skillViewTool, skillManageTool, sessionSearchTool, clarifyTool, toolSearchTool, useToolTool } from "../tools/agent-tools.js";
+import { todoTool, memoryTool, skillsListTool, skillViewTool, skillManageTool, sessionSearchTool, clarifyTool, nextStepsTool, toolSearchTool, useToolTool } from "../tools/agent-tools.js";
 import { delegateTool } from "../tools/delegate.js";
 import { executeCodeTool, findPython } from "../tools/execute-code.js";
 import { visionTool } from "../tools/vision.js";
@@ -272,7 +272,7 @@ export class Runtime extends EventEmitter {
         for (const t of [
             terminalTool, processTool, runTestsTool, gitTool, githubTool, codeSearchTool, lspTool, fileHistoryTool, pageCheckTool, siteTemplateTool, siteContentTool, siteBuildTool, financeTool, strapiTool, readFileTool, writeFileTool, patchTool, searchFilesTool, listDirTool, officeTool, showDocumentTool, convertDocumentTool,
             webSearchTool, webExtractTool, docsLookupTool, todoTool, memoryTool, skillsListTool, skillViewTool, skillManageTool,
-            sessionSearchTool, clarifyTool, toolSearchTool, useToolTool, delegateTool, executeCodeTool, visionTool,
+            sessionSearchTool, clarifyTool, nextStepsTool, toolSearchTool, useToolTool, delegateTool, executeCodeTool, visionTool,
             cronTool, pipelineTool, kanbanTool, capabilityTool, adoptTool, ragSearchTool, ...browserTools, desktopTool, ...captureTools, webtestTool,
         ])
             this.tools.register(t);
@@ -531,9 +531,12 @@ export class Runtime extends EventEmitter {
         };
     }
     // ── clarify ───────────────────────────────────────────────────
+    /** when a screen last left a chat */
+    lastSeen = new Map();
     askClarify(sessionId, question, choices) {
         const s = this.db.getSession(sessionId);
-        const interactive = (this.attached.get(sessionId) ?? 0) > 0 || ["telegram", "discord", "slack"].includes(s?.source ?? "");
+        // a phone that just went to sleep comes back: the question waits and is shown when the chat is opened again
+        const interactive = (this.attached.get(sessionId) ?? 0) > 0 || Date.now() - (this.lastSeen.get(sessionId) ?? 0) < 10 * 60_000 || ["telegram", "discord", "slack"].includes(s?.source ?? "");
         if (!interactive)
             return Promise.resolve(null);
         const id = newId("cl_");

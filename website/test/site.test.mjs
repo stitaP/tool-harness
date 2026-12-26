@@ -92,3 +92,12 @@ test("Google and GitHub buttons appear only for providers that are switched on",
   const build = (SIGN_IN) => { const out = join(dir, `idp-${SIGN_IN}`); const r = spawnSync(process.execPath, [join(HERE, "..", "build.mjs")], { env: { ...process.env, SITE_OUT: out, SIGN_IN }, encoding: "utf8" }); assert.equal(r.status, 0, r.stderr); return [...readFileSync(join(out, "guides", "index.html"), "utf8").matchAll(/data-idp="([^"]+)"/g)].map((m) => m[1]); };
   assert.deepEqual(build(""), []); assert.deepEqual(build("google.com"), ["google.com"]); assert.deepEqual(build("google.com,nope"), ["google.com"]);
 });
+
+test("the getting started page covers a session, a prompt, an agent and where things are, and home links to it and to GitHub", () => {
+  const page = readFileSync(join(OUT, "getting-started.html"), "utf8"), home = readFileSync(join(OUT, "index.html"), "utf8");
+  for (const h of ["Start a session", "Write a prompt that works", "Add an agent", "Find finished work", "Find past questions and answers", "Use it on your phone"]) assert.match(page, new RegExp(`<h2[^>]*>[^<]*${h}`), h);
+  for (const x of ["~/.stitap/state.db", "~/.stitap/config.yaml", "~/.stitap/files/exports/"]) assert.ok(page.includes(x), x);
+  assert.equal((page.match(/<img class="shot"/g) ?? []).length, 2); assert.match(home, /class="btn" href="getting-started.html"/);
+  for (const f of [page, home]) assert.match(f, /<header[\s\S]*?class="gh" href="https:\/\/github\.com\/stitaP\/buildbanyan"[\s\S]*?<\/header>/);
+  assert.doesNotMatch(home, /\b\d{3} tools/); assert.match(home, /Shared across your company/);
+});

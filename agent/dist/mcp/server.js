@@ -9,7 +9,7 @@ import { errMsg } from "../util/misc.js";
 export async function serveMcp(rt) {
     const sess = rt.createSession({ source: "mcp", title: "MCP server" });
     const toolsets = new Set(rt.cfg.data.mcp_serve.toolsets ?? []);
-    const exposed = () => rt.tools.all().filter((t) => toolsets.has(t.toolset) && rt.tools.isAvailable(t, rt) && !["clarify", "use_tool", "tool_search"].includes(t.name));
+    const exposed = () => rt.tools.all().filter((t) => toolsets.has(t.toolset) && rt.tools.isAvailable(t, rt) && !["clarify", "next_steps", "use_tool", "tool_search"].includes(t.name));
     const extra = [
         { name: "stitap_agent", description: "Run a complete task with the stitaP agent (it plans, uses tools, and works until done). Returns the final answer.", inputSchema: { type: "object", properties: { task: { type: "string", description: "what to do" }, session_id: { type: "string", description: "continue an earlier agent session" } }, required: ["task"] } },
         ...(toolsets.has("store") ? [

@@ -9,6 +9,7 @@
  * Everything is written to <project>/.stitap/evidence/<KEY>/. generateVerifyTest() also writes a dependency-free
  * node:test file (tests/verify/<phase>.verify.test.mjs) so the static part of the check keeps running in `npm test`.
  */
+import { launchChromium } from "../util/launch.js";
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { GENERATED_MEDIA, fakeMediaReason } from "../util/media.js";
@@ -279,7 +280,7 @@ export async function verifyCard(board, ref, o = {}) {
             const pw = await loadPlaywright();
             const s = await serve(cwd);
             server = s.server;
-            browser = await pw.chromium.launch({ headless: true });
+            browser = await launchChromium(pw.chromium, { headless: true });
             const problems = [];
             for (const page of pages) {
                 const tab = await browser.newPage({ viewport: { width: 1280, height: 900 } });

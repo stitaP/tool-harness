@@ -1,8 +1,3 @@
-/**
- * page_check: open every HTML page of a static site in headless Chromium and report the ones that are broken:
- * a script error, a missing local file (CSS/JS/image), or an empty page. Tests that load pages in jsdom do not
- * notice a page whose content was wiped; this does. Used by the pipeline after each phase and by the agent.
- */
 import { type Server } from "node:http";
 import { type Tool } from "./types.js";
 export interface PageResult {

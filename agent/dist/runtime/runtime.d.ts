@@ -179,6 +179,8 @@ export declare class Runtime extends EventEmitter {
     }>;
     /** A tool context for calling tools outside an agent turn (MCP server, scripts, tests). */
     toolContext(sid: string, signal?: AbortSignal, approvalMode?: string): import("../tools/types.js").ToolContext;
+    /** when a screen last left a chat */
+    lastSeen: Map<string, number>;
     askClarify(sessionId: string, question: string, choices?: string[]): Promise<string | null>;
     respondClarify(id: string, answer: string | null): boolean;
     pendingClarify(sessionId: string): {

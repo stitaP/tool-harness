@@ -3,6 +3,7 @@
  * a script error, a missing local file (CSS/JS/image), or an empty page. Tests that load pages in jsdom do not
  * notice a page whose content was wiped; this does. Used by the pipeline after each phase and by the agent.
  */
+import { launchChromium } from "../util/launch.js";
 import { createServer } from "node:http";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join, normalize, relative, sep } from "node:path";
@@ -101,7 +102,7 @@ export async function checkUrls(base, pages, o = {}) {
     if (!pages.length)
         return [];
     const pw = await loadPlaywright();
-    const browser = await pw.chromium.launch({ headless: true });
+    const browser = await launchChromium(pw.chromium, { headless: true });
     const out = [];
     try {
         for (const page of pages) {

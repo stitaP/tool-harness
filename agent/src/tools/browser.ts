@@ -3,6 +3,7 @@
  * `playwright` package and a Chromium are installed). One browser page per
  * agent session. Snapshots number interactive elements as [ref] for clicking.
  */
+import { launchChromium } from "../util/launch.js";
 import { createRequire } from "node:module";
 import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
@@ -37,7 +38,7 @@ export async function loadPlaywright(): Promise<any> {
 /** Print an HTML page to a PDF file with a headless Chromium of its own (not the user's browser session). */
 export async function htmlToPdf(html: string, out: string): Promise<void> {
   const pw = await loadPlaywright();
-  const br = await (pw.chromium ?? pw.default?.chromium).launch({ headless: true });
+  const br = await launchChromium(pw.chromium ?? pw.default?.chromium, { headless: true });
   try {
     const pg = await br.newPage();
     await pg.setContent(html, { waitUntil: "load", timeout: 60_000 });
@@ -106,7 +107,7 @@ async function open(ctx: ToolContext): Promise<BrowserSession> {
     });
     p = context.pages()[0] ?? await context.newPage();
   } else {
-    browser = await chromium.launch({ headless: c.headless, executablePath: c.executable_path || undefined, channel: c.channel || undefined, args: c.args });
+    browser = await launchChromium(chromium, { headless: c.headless, executablePath: c.executable_path || undefined, channel: c.channel || undefined, args: c.args });
     context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     p = await context.newPage();
   }

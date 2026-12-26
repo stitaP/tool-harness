@@ -31,7 +31,7 @@ export async function startFake({ port = 0, root, docs = new Map() } = {}) {
       if (root) { let f = join(root, normalize(path)); if (existsSync(f) && statSync(f).isDirectory()) f = join(f, "index.html"); if (existsSync(f)) return { s: 200, f }; }
       return fail(404, "not found");
     })();
-    const type = out.f ? { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png" }[extname(out.f)] ?? "text/plain" : "application/json";
+    const type = out.f ? { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp" }[extname(out.f)] ?? "text/plain" : "application/json";
     r.writeHead(out.s, { "content-type": `${type}; charset=utf-8`, "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" }); r.end(out.f ? readFileSync(out.f) : JSON.stringify(out.b));
   });
   await new Promise((ok) => server.listen(port, "127.0.0.1", ok));

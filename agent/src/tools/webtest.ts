@@ -8,6 +8,7 @@
  *  - report:   summarize the latest results in a folder
  * playwright-core is optional and resolved at runtime (same lookup as browser.ts).
  */
+import { installedBrowser } from "../util/launch.js";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
@@ -262,7 +263,7 @@ export async function runScenario(opts: ScenarioOptions): Promise<ScenarioResult
   if (!steps.length) throw new Error("no steps (give url and/or steps)");
   const t = Math.max(500, Number(opts.stepTimeoutMs) || 10000);
   const viewport = opts.viewport?.width && opts.viewport?.height ? { width: Math.round(opts.viewport.width), height: Math.round(opts.viewport.height) } : { width: 1280, height: 800 };
-  const video = opts.video !== false, trace = opts.trace !== false, each = opts.screenshot_each_step !== false;
+  let video = opts.video !== false, trace = opts.trace !== false, each = opts.screenshot_each_step !== false;
   const started = new Date();
   const outDir = join(opts.dir, "test-results", `${slug(name)}-${started.toISOString().replace(/[:.]/g, "-").replace("Z", "")}`);
   mkdirSync(outDir, { recursive: true });
@@ -272,14 +273,18 @@ export async function runScenario(opts: ScenarioOptions): Promise<ScenarioResult
   const pw = await loadPlaywright();
   const bt = pw[browserName];
   if (!bt) throw new Error(`playwright has no ${browserName}`);
-  const exe = opts.executablePath || undefined;
+  let exe = opts.executablePath || undefined;
+  if (!exe && browserName === "chromium" && !existsSync(bt.executablePath())) exe = installedBrowser();
   if (!exe && !existsSync(bt.executablePath())) throw new Error(`${browserName} is not downloaded — run webtest action=install browsers=["${browserName}"]`);
 
   const results: StepResult[] = [];
   let videoPath: string | undefined, tracePath: string | undefined, failed: StepResult | undefined;
   const browser = await bt.launch({ headless: !opts.headed, executablePath: exe });
   try {
-    const context = await browser.newContext({ viewport, ...(video ? { recordVideo: { dir: outDir, size: viewport } } : {}) });
+    const plain = () => browser.newContext({ viewport });
+    let context = await (video ? browser.newContext({ viewport, ...{ recordVideo: { dir: outDir, size: viewport } } }) : plain());
+    if (video) try { const p = await context.newPage(); await p.close(); await p.video()?.delete(); }
+    catch (e: any) { if (!/ffmpeg/i.test(String(e?.message))) throw e; await context.close().catch(() => {}); video = false; context = await plain(); progress("no video: Playwright's video helper is not installed (npx playwright install ffmpeg)"); }
     if (trace) await context.tracing.start({ screenshots: true, snapshots: true, sources: false, title: name });
     const page = await context.newPage();
     const onAbort = () => { browser.close().catch(() => undefined); };

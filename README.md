@@ -28,7 +28,7 @@ runs on your laptop or on your own server, with your own AI models, online ones,
 | **Turn an idea into an app** | Reads your description, makes a plan for you to approve, then builds it piece by piece |
 | **Get more done at once** | Puts several AI models on one project and gives each the work it does best |
 | **Open a website or online shop** | Starts from proven templates, so you don't begin with a blank page |
-| **Handle everyday work** | Brings 367 ready-made tools for documents, finance, reports, scanned pages, web browsing and more |
+| **Handle everyday work** | Brings hundreds of ready-made tools for documents, finance, reports, scanned pages, web browsing and more |
 | **Have an AI that knows your business** | Teaches a small model from your own manual, then tests it on questions it has never seen |
 | **Keep using your favorite apps** | Connects to Claude Desktop, Cursor, VS Code, Telegram, Discord and Slack |
 

@@ -2,13 +2,14 @@
 import { importPlan } from "../kanban/plan.js";
 import { enrichBoard, describeEnrich } from "../kanban/enrich.js";
 import { designToBoard } from "../kanban/design.js";
-import { existsSync, readFileSync, statSync, watch, openSync, readSync, closeSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { existsSync, mkdirSync, readFileSync, writeFileSync, statSync, watch, openSync, readSync, closeSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { spawn } from "node:child_process";
 import { Runtime, VERSION } from "../runtime/runtime.js";
 import { ConfigStore, resolveHome } from "../config.js";
 import { repl } from "./repl.js";
+import { resourcePath } from "../util/resources.js";
 import { doctor } from "./doctor.js";
 import { browserCommand } from "./browser-cmd.js";
 import { setup } from "./setup.js";
@@ -124,6 +125,7 @@ ${bold("Automation")}
   harness kanban goldfish [board] [--card KEY | --epic KEY] [--scope board,epics,cards] [--max N] [--include-done] [--resolve] [--apply]   fresh-context review (Google Elephant-Goldfish Model personas): zoom-out on the board, design critic + structural on epics, implementation readiness + codebase fit on cards; comments on the cards and a report; --resolve proposes fixes, --apply writes them
   harness kanban done <key> | enrich [board] | import … [--enrich] | projects | project new|show|update|use|archive|unarchive|delete|folder add/set/rm|attach … | boards | board new <name> [--project <dir>] [--in <project>] [--desc ..] | board show|update <name> [--to ..] [--desc ..] [--project <dir>] [--in <project>] | board project <name> --project <dir> | update <key> [--title ..] [--status ..] [--folder ..] | rm <key> --yes | board use|rename|archive|unarchive|clear|delete|save|restore <name> [--yes] | move <keys> --to <board> | link <key> <type> <key> | list | board | report | show <key> | add "<title>" [--type epic | --parent MF001] [--goal ..] [--test "<cmd>"] | comment <key> "<text>" [--reply <id>] | run | resume | test <key> | verify <key> | gentests <key> | regression [key] | sync <key> | import <planDir> --project <dir> [--tests <dir>]
   harness kanban hybrid [--apply] [--external claude]   split the board: small self-contained cards to the local model, hard ones (UI, security, integration, money, no test) to an external worker; assign <key> local|claude|<name>; add … --assignee <name>
+  harness github setup [--cwd <repo>] [--base-url <url>] [-m <model>]   build on GitHub's machines: label an issue "buildbanyan" (or comment /build …) and get a pull request
   harness batch <prompts.jsonl> --out traj.jsonl [--concurrency 4]
 
 ${bold("Data")}
@@ -167,6 +169,7 @@ async function oneShot(f: Flags, prompt: string) {
     if (ev.type === "tool_end" && !ev.ok) process.stderr.write(red(`  ✗ ${String(ev.result).split("\n")[0].slice(0, 200)}\n`));
     if (ev.type === "approval_request") process.stderr.write(red(`  ⚠ needs approval (${ev.reason}): ${ev.command} — denied in one-shot mode (use --yolo or the interactive chat)\n`));
   });
+  rt.on("event", (ev) => { if (ev.sessionId === s.id && ev.type === "clarify_request") rt.respondClarify(ev.id, null); });   // nobody can answer in one-shot mode: without this it waits 15 minutes
   if (f.goal) rt.db.setMeta(`goal:${s.id}`, { text: f.goal === "true" ? prompt : f.goal, status: "active", turns: 0, max_turns: rt.cfg.data.goals.max_turns, created_at: Date.now() });
   const r = await rt.send(s.id, prompt, { source: "cli", approvalMode: f.yolo ? "yolo" : "deny" });
   await rt.waitIdle(s.id);
@@ -248,6 +251,18 @@ export async function main(argv: string[]): Promise<void> {
       else if (sub === "get") console.log(stringifyYaml(cfg.get(key) ?? null));
       else if (sub === "set") { cfg.set(key, parseScalar(v.join(" "))); console.log(green(`${key} = ${JSON.stringify(cfg.get(key))}`)); }
       else console.log(stringifyYaml(cfg.data));
+      return;
+    }
+    case "github": {
+      // builds on GitHub's machines, started from an issue: write the workflow into a repository
+      const dir = resolve(f.cwd ?? process.cwd());
+      if (cmd[1] !== "setup") throw new Error("usage: harness github setup [--cwd <repository folder>] [--base-url <service address>] [-m <model>]");
+      if (!existsSync(join(dir, ".git"))) throw new Error(`${dir} is not a git repository`);
+      const cfg = new ConfigStore(resolveHome(f.profile)), url = String(f["base-url"] ?? cfg.data.model.base_url), model = String(f.model ?? cfg.data.model.name);
+      if (/\/\/(localhost|127\.|\[::1\]|0\.0\.0\.0|10\.|192\.168\.)/.test(url)) throw new Error(`${url} is on your own computer, and GitHub's machines cannot reach it. Choose an online service: harness github setup --base-url https://openrouter.ai/api/v1 -m <model>`);
+      const out = join(dir, ".github", "workflows", "buildbanyan.yml"); mkdirSync(dirname(out), { recursive: true });
+      writeFileSync(out, readFileSync(resourcePath("templates/github-build.yml"), "utf8").replace("__URL__", () => JSON.stringify(url)).replace("__MODEL__", () => JSON.stringify(model)));
+      console.log(`Written: ${out}\n  service ${url}, model ${model}\n\nThen, in that folder:\n  1. gh secret set BUILDBANYAN_KEY        paste the service's key; it is stored by GitHub, never in the code\n  2. gh label create buildbanyan\n  3. commit and push the workflow file to the main branch\n  4. On GitHub: Settings, Actions, General, tick "Allow GitHub Actions to create and approve pull requests"\n\nNow write an issue that says what you want, and add the buildbanyan label.`);
       return;
     }
     case "secret": {

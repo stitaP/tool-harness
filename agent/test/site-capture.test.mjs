@@ -40,6 +40,6 @@ test("site capture: a folder is served locally and every sitemap page gets pictu
   const out = join(root, "..", `caps-${Date.now()}`);
   const res = await captureSite(root, { out, video: true });
   assert.deepEqual(res.shots.map((x) => [x.page, x.title, !!x.error]), [["/", "Home", false], ["/clay", "Clay", false]]);
-  for (const f of ["home-desktop.png", "home-phone.png", "home-scroll.webm", "clay-desktop.png", "index.md"]) assert.ok(existsSync(join(out, f)), f);
+  for (const f of ["home-desktop.png", "home-phone.png", ...(res.shots[0].video ? ["home-scroll.webm"] : []), "clay-desktop.png", "index.md"]) assert.ok(existsSync(join(out, f)), f);
   assert.match(readFileSync(join(out, "index.md"), "utf8"), /\| \/clay \| Clay \| clay-desktop\.png/);
 });

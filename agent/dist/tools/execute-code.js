@@ -12,7 +12,7 @@ import { randomBytes } from "node:crypto";
 import { killTree, NONINTERACTIVE_ENV, childEnv } from "./backends.js";
 import { truncateMiddle } from "../util/misc.js";
 import { obj, str, enm, int } from "./types.js";
-const NOT_VIA_RPC = new Set(["execute_code", "delegate_task", "clarify", "use_tool"]);
+const NOT_VIA_RPC = new Set(["execute_code", "delegate_task", "clarify", "next_steps", "use_tool"]);
 let pyCmd;
 export function findPython() {
     if (pyCmd !== undefined)

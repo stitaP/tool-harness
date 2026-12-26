@@ -11,6 +11,7 @@ import { compressSession, estimateMessages } from "../loop/compression.js";
 import { draftContract, goalKey, heartbeatKey, loopKey } from "../loop/autonomy.js";
 import { PERSONALITIES } from "../prompt/builder.js";
 import { fmtDuration, parseDuration, splitArgs } from "../util/misc.js";
+import { storyPrompt, storyTools } from "../kanban/review.js";
 import { exportSession } from "./export.js";
 import { benchText } from "./bench.js";
 import { RouterProvider } from "../providers/router.js";
@@ -84,6 +85,15 @@ const COMMANDS = [
                 c.rt.db.addMessage(s.id, { role: m.role, content: m.content, tool_calls: m.tool_calls, tool_call_id: m.tool_call_id, name: m.name, meta: m.meta });
             return { text: `Branched into ${s.id}`, switchTo: s.id };
         } },
+    { name: "story", group: "automation", usage: "/story <key>", help: "Talk about a story from the board, such as /story US0016", handler: (a, c) => { if (!a.trim())
+            return ok("Which story? Its key is on the card, such as /story US0016"); try {
+            const p = storyPrompt(c.rt, a.trim());
+            storyTools(c.rt, c.sid);
+            return { text: `Talking about ${p.key}: ${p.title}`, send: p.prompt };
+        }
+        catch (e) {
+            return ok(e.message);
+        } } },
     { name: "history", group: "session", usage: "/history [n]", help: "Show recent messages", handler: (a, c) => {
             const msgs = c.rt.db.getMessages(c.sid).filter((m) => m.role === "user" || (m.role === "assistant" && m.content)).slice(-(Number(a) || 10));
             return ok(msgs.map((m) => `${m.role === "user" ? "you" : "agent"}: ${(m.content ?? "").slice(0, 300)}`).join("\n\n") || "(empty)");

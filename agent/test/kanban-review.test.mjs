@@ -4,9 +4,10 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { existsSync } from "node:fs";
 import { setup, dist, call } from "./helpers.mjs";
+const { launchChromium, hasChromium } = await import(new URL("../dist/util/launch.js", import.meta.url).href);
 
 let chromium = null, devices = null;
-try { ({ chromium, devices } = createRequire(import.meta.url)("playwright-core")); if (!existsSync(chromium.executablePath())) chromium = null; } catch { chromium = null; }
+try { ({ chromium, devices } = createRequire(import.meta.url)("playwright-core")); if (!hasChromium(chromium)) chromium = null; } catch { chromium = null; }
 
 function draftBoard(t) {
   const K = t.rt.kanban;
@@ -21,7 +22,7 @@ function draftBoard(t) {
 }
 
 test("review API: grouped by feature, tick approves and unticks, comments and open feedback, apply starts a chat", async () => {
-  const t = await setup();
+  const t = await setup(); t.rt.cfg.data.model.context_window = 64000;   // these tests are not about small windows
   const { startServer } = await import(dist("server/http.js"));
   const srv = await startServer(t.rt, { port: 0 });
   const H = { "content-type": "application/json", "x-stitap-token": srv.token };
@@ -65,10 +66,10 @@ test("review API: grouped by feature, tick approves and unticks, comments and op
 });
 
 test("web UI (phone): Kanban tab › Review stories: tick, comment with a quick reply, filter", { skip: !chromium && "Chromium is not installed", timeout: 90000 }, async () => {
-  const t = await setup();
+  const t = await setup(); t.rt.cfg.data.model.context_window = 64000;   // these tests are not about small windows
   const { startServer } = await import(dist("server/http.js"));
   const srv = await startServer(t.rt, { port: 0 });
-  const br = await chromium.launch({ headless: true });
+  const br = await launchChromium(chromium, { headless: true });
   try {
     const { b, s1, s2 } = draftBoard(t);
     const pg = await br.newPage({ ...devices["iPhone 13"] });

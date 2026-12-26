@@ -10,7 +10,7 @@ export function inline(src, link = (h) => h) {
   s = s.replace(/<br\s*\/?>/g, () => hold("<br>")).replace(/<(https?:[^>\s]+)>/g, (_, u) => hold(`<a href="${esc(u)}">${esc(u)}</a>`));
   s = esc(s);
   const href = (h) => { const u = link(h.replace(/&amp;/g, "&")); return /^(https?:|mailto:|#|\.{0,2}\/|[\w-]+[/.#]|[\w-]+$)/i.test(u) && !/^(javascript|data|vbscript):/i.test(u) ? esc(u) : "#"; };
-  s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)[^)]*\)/g, (_, a, h) => hold(`<a href="${href(h)}">${a || "image"}</a>`));
+  s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)[^)]*\)/g, (_, a, h) => hold(/^assets\/shots\/[\w-]+\.webp$/.test(h) ? `<img class="shot" src="${h}" alt="${a}" loading="lazy">` : `<a href="${href(h)}">${a || "image"}</a>`));
   s = s.replace(/\[((?:[^[\]]|\[[^\]]*\])+)\]\(([^)\s]+)(?:\s[^)]*)?\)/g, (_, t, h) => `${hold(`<a href="${href(h)}">`)}${t}${hold("</a>")}`);
   s = s.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/(^|[^\w*])\*([^*\s][^*]*?)\*(?!\w)/g, "$1<em>$2</em>");
   while (/\u0001\d+\u0002/.test(s)) s = s.replace(/\u0001(\d+)\u0002/g, (_, i) => keep[i]);

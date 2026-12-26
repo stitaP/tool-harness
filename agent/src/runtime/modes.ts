@@ -13,7 +13,7 @@ import { estimateMessages } from "../loop/compression.js";
 /** Tools that never change anything. Tools with an `action` are checked per action below. */
 const READ_ONLY_TOOLS = new Set([
   "read_file", "search_files", "list_dir", "code_search", "lsp", "web_search", "web_extract", "docs_lookup", "todo_list",
-  "skills_list", "skill_view", "session_search", "clarify", "tool_search", "vision_analyze", "rag_search", "office_to_markdown",
+  "skills_list", "skill_view", "session_search", "clarify", "next_steps", "tool_search", "vision_analyze", "rag_search", "office_to_markdown",
   "browser_navigate", "browser_snapshot", "browser_screenshot", "browser_tabs", "browser_console", "browser_wait", "browser_back", "browser_scroll",
 ]);
 const READ_ONLY_ACTIONS: Record<string, (a: any) => boolean> = {
