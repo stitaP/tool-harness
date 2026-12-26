@@ -1,0 +1,16 @@
+{
+  "name": "buildbanyan-playground",
+  "private": true,
+  "type": "module",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=20.3"
+  },
+  "stackblitz": {
+    "installDependencies": false,
+    "startCommand": "npm start"
+  }
+}
